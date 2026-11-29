@@ -25,7 +25,8 @@ public final class CachedInboxRepository implements InboxRepository {
                     return new InboxItem(conversation.id(), group ? conversation.title() : row.peerName(),
                             conversation.lastMessageText(), group ? row.senderName() : null,
                             conversation.lastMessageAt(), conversation.unreadCount());
-                }).collect(java.util.stream.Collectors.toUnmodifiableList()))));
+                }).collect(java.util.stream.Collectors.collectingAndThen(
+                        java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList)))));
         return result;
     }
 }
