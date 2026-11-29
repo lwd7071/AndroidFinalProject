@@ -1,5 +1,13 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-11-29 — Phase 2 — Inbox đọc Room
+
+- **Trạng thái:** Đã triển khai local, chờ nhóm review; chưa merge.
+- **Đã làm:** Hợp đồng Inbox §3.1, danh sách đọc Room, lọc All/Unread kết hợp tìm tiêu đề/preview, badge, banner offline, Chat tạm nhận `conversationId`, nút Tin nhắn mới mở Danh bạ. Demo debug chọn bật, chỉ dùng Room in-memory.
+- **Bằng chứng:** `feat/tv3-inbox-contract` → `feat/tv3-inbox-ui` → `test/tv3-inbox-e2e` → `feat/tv3-inbox-demo`.
+- **Kiểm thử:** Unit test lọc và Unicode; Espresso chạy từ Room qua UI, kiểm tra thứ tự/preview/badge, tìm kiếm/lọc, khôi phục sau recreate, ID vào Chat, quay lại và mở Danh bạ.
+- **Bàn giao / cần phối hợp:** TV1 review contract và nối đồng bộ/refresh/retry; TV2 chốt xóa cache khi đổi phiên. Chat thật, phân trang, tablet hai pane, nhóm và FCM chưa thuộc gói này.
+
 ## 2026-11-28 — Phase 1 — Danh bạ và hồ sơ người khác
 
 - **Trạng thái:** Đã merge

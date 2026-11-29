@@ -23,6 +23,25 @@ Set-Location Q:/android
 
 Thư mục Firebase khi đó là `Q:/backend`. Sau khi dừng emulator và quay về đường dẫn gốc, gỡ ổ tạm bằng `subst Q: /d`.
 
+## Demo và kiểm thử Inbox (TV3)
+
+Bật Android Emulator rồi chạy từ `android/` (Linux):
+
+```bash
+bash ./gradlew :app:installDebug -PdemoInbox=true
+adb shell am start -n vn.edu.lwd7071.androidfinalproject/.ui.MainActivity
+```
+
+Nếu `adb` chưa có trong `PATH`, dùng `<Android SDK>/platform-tools/adb`. Demo hiển thị ba hội thoại mẫu trong tab Messages, không cần Firebase và chỉ dùng Room in-memory. Cài lại **không có** `-PdemoInbox=true` để quay về dữ liệu bình thường.
+
+Chạy E2E Inbox từ Room qua UI trên thiết bị test hoặc AVD (fixture tự dọn, không bật demo):
+
+```bash
+bash ./gradlew :app:testDebugUnitTest :app:lintDebug
+bash ./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=vn.edu.lwd7071.androidfinalproject.ui.inbox.InboxE2eTest
+```
+
 ## Firebase
 
 Để kiểm thử Firestore Rules, dùng JDK 21 và Node.js 20 trở lên, rồi chạy từ thư mục `backend`:
