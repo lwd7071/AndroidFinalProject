@@ -98,7 +98,7 @@ interface MediaRepository {
 
 ## 5. UI contract: màu, chữ và layout
 
-Hướng thiết kế: Material 3 gọn, ưu tiên nội dung trò chuyện. Dùng **palette cố định** để hai máy demo có cùng nhận diện; chưa bật Dynamic Color theo hình nền. `Theme.Material3.DayNight.NoActionBar` tự chọn bộ light/dark. Màu hex chỉ xuất hiện trong `res/values/colors.xml` và `res/values-night/colors.xml`; `themes.xml` ánh xạ chúng sang Material color roles, còn layout/component chỉ dùng `?attr/...` hoặc style chung. Không đặt màu trực tiếp trong Fragment, adapter hay layout. **Bố cục và hành vi từng màn xem `docs/UI_SPEC.md`**; HTML `docs/ui/` chỉ là mẫu Stitch.
+Hướng thiết kế: Material 3 gọn, ưu tiên nội dung trò chuyện. Dùng **palette cố định** để hai máy demo có cùng nhận diện; chưa bật Dynamic Color theo hình nền. `Theme.Material3.DayNight.NoActionBar` tự chọn bộ light/dark. Màu hex chỉ xuất hiện trong `res/values/colors.xml` và `res/values-night/colors.xml`; `themes.xml` ánh xạ chúng sang Material color roles, còn layout/component chỉ dùng `?attr/...` hoặc style chung. Không đặt màu trực tiếp trong Fragment, adapter hay layout. **Bố cục và hành vi từng màn xem `docs/UI_SPEC.md`**.
 
 | Material color role | Light | Dark | Dùng cho |
 |---|---|---|---|

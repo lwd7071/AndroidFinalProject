@@ -61,13 +61,12 @@ JDK chạy build và mức ngôn ngữ của app là hai cấu hình riêng: dù
 d:\adrproject\
 ├── README.md                                    # Hướng dẫn cài đặt, cấu hình local.properties & Khai báo AI
 ├── .gitignore                                   # Bỏ qua TaiLieu/, build/, .gradle/, keystore, local.properties
-├── docs/                                        # README điều hướng + 6 tài liệu chính + mẫu Stitch
+├── docs/                                        # README điều hướng + 6 tài liệu chính
 │   ├── README.md                                # Thứ tự đọc, vai trò tài liệu và điểm bắt đầu cho TV1–TV4
 │   ├── SPEC.md                                  # 1. Đặc tả tổng thể dự án (Master Single Source of Truth)
 │   ├── CONTRACTS.md                             # 2. Hợp đồng code chung (Repo Interfaces, UiState/ApiResult, UI & Git Rules)
 │   ├── UI_SPEC.md                               # 3. Bố cục, trạng thái, thao tác của từng màn Android
 │   ├── progress/                                # Mẫu cập nhật + nhật ký riêng của TV1–TV4
-│   ├── ui/                                      # HTML/design system Stitch chỉ để tham khảo, không là nguồn chuẩn
 │   └── phases/                                  # 4–6. Kế hoạch 3 giai đoạn (Mỗi giai đoạn chia 4 gói việc cho 4 thành viên)
 │       ├── phase-1-foundation.md                # GĐ 1: Khung App, Room DB, Auth, Hồ sơ, Danh bạ & Tìm SĐT
 │       ├── phase-2-core-chat.md                 # GĐ 2: Inbox (All/Unread), Chat 1-1 & Nhóm Realtime, Paging 50, Outbox
@@ -434,7 +433,7 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
 
 ### 8.2 Đa ngôn ngữ & Giao diện Thích ứng
 - **Đa ngôn ngữ:** Toàn bộ chữ hiển thị nằm trong `res/values/strings.xml` (Tiếng Anh) và `res/values-vi/strings.xml` (Tiếng Việt có dấu đầy đủ). Đổi ngôn ngữ trong màn Cài đặt/Hồ sơ qua `AppCompatDelegate.setApplicationLocales(...)`.
-- **Dark/Light Mode & UI contract:** Theme kế thừa `Theme.Material3.DayNight.NoActionBar`, dùng palette cố định và thuộc tính theme (`?attr/colorSurface`, `?attr/colorOnSurface`, `?attr/colorPrimaryContainer`), ghi đè màu tối trong `res/values-night/`. Token/component chung nằm trong `docs/CONTRACTS.md` §5; bố cục, trạng thái và thao tác **từng màn** nằm trong `docs/UI_SPEC.md`. HTML Stitch ở `docs/ui/` chỉ là tham khảo.
+- **Dark/Light Mode & UI contract:** Theme kế thừa `Theme.Material3.DayNight.NoActionBar`, dùng palette cố định và thuộc tính theme (`?attr/colorSurface`, `?attr/colorOnSurface`, `?attr/colorPrimaryContainer`), ghi đè màu tối trong `res/values-night/`. Token/component chung nằm trong `docs/CONTRACTS.md` §5; bố cục, trạng thái và thao tác **từng màn** nằm trong `docs/UI_SPEC.md`.
 - **Xoay màn hình & Màn hình lớn:**
   - Nháp tin nhắn đang nhập (`draftText`), bộ lọc tìm kiếm/chưa đọc, trạng thái đang phát video được giữ trong `ViewModel` + `SavedStateHandle`.
   - Hỗ trợ `layout-land/` cho các màn hình form/chi tiết và `layout-sw600dp/` (`SlidingPaneLayout` hiển thị danh sách hội thoại bên trái và khung chat bên phải song song trên máy tính bảng).
@@ -509,11 +508,11 @@ Sử dụng **JUnit 4 + Mockito + `InstantTaskExecutorRule` + `FakeRepository`**
 ## 11. Định hướng Tài liệu Theo Giai đoạn (`docs/`) & Phân công Nhóm 4 Người
 
 ### 11.1 Kiến trúc Tài liệu (6 File chính)
-Đọc từ **`docs/README.md`**; giữ **6 file đặc tả/kế hoạch chính** để nghiệp vụ, hợp đồng code, thiết kế màn hình và phase có vai trò rõ ràng. `docs/ui/` chứa mẫu Stitch, không tính là tài liệu nguồn chuẩn:
+Đọc từ **`docs/README.md`**; giữ **6 file đặc tả/kế hoạch chính** để nghiệp vụ, hợp đồng code, thiết kế màn hình và phase có vai trò rõ ràng:
 
 1. **`docs/SPEC.md`** *(File này)*: Đặc tả tổng thể toàn dự án (Kiến trúc, Schema Firestore/Room, Luồng nghiệp vụ, Bảo mật, Kiểm thử).
 2. **`docs/CONTRACTS.md`**: Khóa hợp đồng code và `POST /api/messages` (request/response/error, retry theo `clientId`), interface đồng bộ/cursor, 5 Repository interfaces, `ApiResult<T>` / `UiState`, UI contract (light/dark tokens, typography, spacing, component states, responsive), i18n và Git/PR.
-3. **`docs/UI_SPEC.md`**: Đặc tả từng màn và luồng nhìn thấy được; là chuẩn thực thi UI, dùng HTML Stitch làm tham khảo có chọn lọc.
+3. **`docs/UI_SPEC.md`**: Đặc tả từng màn và luồng nhìn thấy được; là chuẩn thực thi UI.
 4. **`docs/phases/phase-1-foundation.md`** *(Nền móng, Auth & Danh bạ)*: Gradle/`AppContainer`, Room DB + `firestore.rules`, Auth, hồ sơ dạng chữ, EN/VI, danh bạ & tìm SĐT; chưa nghiệm thu upload avatar.
 5. **`docs/phases/phase-2-core-chat.md`** *(Chat Realtime & Offline Outbox)*: Inbox, chat 1-1/nhóm, phân trang 50, sync mọi phòng, `SendMessageWorker`, Vercel `POST /api/messages`, FCM/token thiết bị và Rules Emulator tests.
 6. **`docs/phases/phase-3-media-and-release.md`** *(Multimedia, Maps, Test & Nộp bài)*: Cloudinary, ảnh đại diện hồ sơ, Ảnh/Camera/Voice/Video/File, Maps, gọi điện, chia sẻ, kiểm thử và đóng gói.

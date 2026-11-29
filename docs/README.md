@@ -13,8 +13,7 @@ Thư mục này dành cho **4 thành viên** trước khi chia nhánh và trong 
    - [Phase 1 — Nền móng, Auth, Danh bạ](phases/phase-1-foundation.md)
    - [Phase 2 — Chat, Outbox, Vercel, FCM](phases/phase-2-core-chat.md)
    - [Phase 3 — Media, Maps, kiểm thử, nộp bài](phases/phase-3-media-and-release.md)
-5. **[ui/](ui/)** — Sáu HTML và design system xuất từ Stitch để **tham khảo hình ảnh**. Chúng thiếu một số màn, dark mode/tablet thật và có link HTML không chạy trong cấu trúc export. Không chép HTML/Tailwind vào app Android; khi khác tài liệu chính, theo `UI_SPEC.md` và `CONTRACTS.md`.
-6. **[progress/](progress/README.md)** — Mẫu cập nhật và 4 nhật ký riêng TV1–TV4. Khi hoàn thành một gói việc hoặc bàn giao cho người khác, cập nhật file của mình cùng PR theo mẫu trước khi nhờ review.
+5. **[progress/](progress/README.md)** — Mẫu cập nhật và 4 nhật ký riêng TV1–TV4. Khi hoàn thành một gói việc hoặc bàn giao cho người khác, cập nhật file của mình cùng PR theo mẫu trước khi nhờ review.
 
 ## Mỗi thành viên bắt đầu từ đâu?
 
@@ -29,7 +28,7 @@ Mọi thành viên vẫn đọc phần tổng quan SPEC và tài liệu phase c�
 
 ## Khi tài liệu không khớp
 
-Thứ tự ưu tiên: **SPEC → CONTRACTS → UI_SPEC → tài liệu phase → mẫu Stitch**. Tài liệu phase chỉ chia việc, không được thay đổi nghiệp vụ hoặc interface đã chốt. Nếu phát hiện mâu thuẫn, ghi rõ hai vị trí trong PR và sửa các file liên quan **trong cùng PR**, để người review thấy một quyết định thống nhất. Không tự áp dụng hành vi từ HTML mẫu nếu SPEC chưa có chức năng đó; ví dụ, mẫu Stitch có “Đang hoạt động” và “Quên mật khẩu” nhưng project chưa đặc tả presence hoặc đặt lại mật khẩu.
+Thứ tự ưu tiên: **SPEC → CONTRACTS → UI_SPEC → tài liệu phase**. Tài liệu phase chỉ chia việc, không được thay đổi nghiệp vụ hoặc interface đã chốt. Nếu phát hiện mâu thuẫn, ghi rõ hai vị trí trong PR và sửa các file liên quan **trong cùng PR**, để người review thấy một quyết định thống nhất. Không thêm chức năng chưa được SPEC đặc tả, ví dụ trạng thái presence hoặc đặt lại mật khẩu.
 
 ## Trước khi mở PR
 

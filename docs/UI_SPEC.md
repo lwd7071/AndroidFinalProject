@@ -1,10 +1,10 @@
 # UI_SPEC.md — Đặc tả thiết kế từng màn hình Android
 
-Tài liệu này quy định **màn hình và hành vi nhìn thấy được** của ứng dụng. Thứ tự ưu tiên khi có khác biệt: `SPEC.md` (nghiệp vụ) → `CONTRACTS.md` §5 (token, component, accessibility) → file này (bố cục từng màn) → HTML trong `docs/ui/` (ảnh tham khảo từ Stitch). HTML không phải mã Android để chép vào app và chưa bao phủ đủ màn/dark mode/tablet.
+Tài liệu này quy định **màn hình và hành vi nhìn thấy được** của ứng dụng. Thứ tự ưu tiên khi có khác biệt: `SPEC.md` (nghiệp vụ) → `CONTRACTS.md` §5 (token, component, accessibility) → file này (bố cục từng màn).
 
 ## 1. Khung chung và điều hướng
 
-- Giao diện Android XML Views + View Binding, Material 3 DayNight. Dùng palette, typography, spacing và component styles của `CONTRACTS.md` §5; không lấy màu `light-*` trong HTML Stitch làm màu cố định cho dark mode.
+- Giao diện Android XML Views + View Binding, Material 3 DayNight. Dùng palette, typography, spacing và component styles của `CONTRACTS.md` §5; dark mode dùng color roles tương ứng.
 - `MainActivity` chứa NavHost. Bottom navigation **Tin nhắn / Danh bạ / Cá nhân** chỉ xuất hiện ở ba màn gốc; màn form, chat, nhóm, media và map có toolbar với nút Quay lại. Khi đăng xuất, xóa back stack và về Đăng nhập.
 - Điện thoại: một màn mỗi lần, nội dung cuộn trong vùng giữa toolbar và system navigation. Chat có composer bám phía trên bàn phím. Tablet `sw600dp`: màn Tin nhắn là hai pane (danh sách trái, chat phải); khi chưa chọn phòng, pane phải hiển thị lời mời chọn cuộc trò chuyện. Các màn khác dùng bề rộng đọc hợp lý, không kéo form ra toàn màn.
 - Không vẽ giả status bar hoặc gesture bar trong layout Android; dùng edge-to-edge/insets thật. Không hiện trạng thái online/“Đang hoạt động” khi chưa có dữ liệu presence. Không tạo nút “Quên mật khẩu” trừ khi bổ sung nghiệp vụ đặt lại mật khẩu vào SPEC.
@@ -31,14 +31,12 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 - **Bố cục:** logo chữ “Chat” nhỏ, tiêu đề “Đăng nhập”, mô tả ngắn; hai `TextInputLayout` Email và Mật khẩu (nút hiện/ẩn); nút “Đăng nhập”; liên kết “Đăng ký tài khoản”. Form nằm trong vùng cuộn, rộng tối đa khoảng 480dp trên tablet.
 - **Hành vi:** validate email/rỗng trước khi gửi; Enter ở mật khẩu có thể submit. Đăng nhập thành công mở Tin nhắn, xóa back stack auth. Nếu hồ sơ Firestore chưa hoàn tất, mở màn 2.3.
 - **Trạng thái:** sai thông tin báo lỗi tại form; mất mạng giữ input và hiện Thử lại; nút có loading khi đang xác thực. Không hiển thị mật khẩu mẫu trong bản chạy thật.
-- **Tham khảo:** `docs/ui/1._ng_nh_p.html`; bỏ nút “Quên mật khẩu” mô phỏng vì ngoài phạm vi SPEC hiện tại.
 
 ### 2.2 Đăng ký — `RegisterFragment`
 
 - **Bố cục:** toolbar Quay lại; các field Tên hiển thị, Email, Số điện thoại Việt Nam, Mật khẩu; helper cho định dạng SĐT; nút “Tạo tài khoản”.
 - **Hành vi:** trim tên/email, chuẩn hóa SĐT theo `Validators`, mật khẩu tối thiểu 6 ký tự. Thành công vào Tin nhắn; email/SĐT đã tồn tại báo ngay cạnh field tương ứng.
 - **Trạng thái:** đang tạo tài khoản khóa submit; transaction lỗi/mất mạng giữ nguyên dữ liệu để thử lại. Nếu rollback Auth không hoàn tất, chỉ dẫn đăng nhập để hoàn tất hồ sơ; không nói “đăng ký thành công” khi chưa có user profile.
-- **Tham khảo:** Stitch chưa có màn này; dùng cùng style form của Đăng nhập.
 
 ### 2.3 Hoàn tất hồ sơ — `CompleteProfileFragment`
 
@@ -54,28 +52,24 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 - **Hành vi:** tìm tên phòng/người chat hoặc preview từ Room; tab Chưa đọc chỉ lọc `unreadCount > 0`; kéo làm mới đồng bộ; chạm dòng mở chat. “Tin nhắn mới” mở Danh bạ để chọn người. Badge cập nhật sau sync mọi phòng.
 - **Trạng thái:** offline giữ list và banner nhỏ; không có hội thoại hiện lời mời mở Danh bạ; không khớp tìm kiếm hiện “Không tìm thấy cuộc trò chuyện”; lỗi không cache có Thử lại. Không dùng nút giả lập online/offline trong sản phẩm.
 - **Tablet:** list chiếm khoảng 320–360dp bên trái, chat ở pane phải; chọn phòng đổi pane phải và giữ list/filter.
-- **Tham khảo:** `docs/ui/2._h_p_th_n.html` cho bố cục mobile light.
 
 ### 3.2 Danh bạ — `ContactsFragment`
 
 - **Bố cục:** toolbar “Danh bạ” với nút Thêm; ô tìm kiếm; hành động “Tạo nhóm”; danh sách avatar, tên, SĐT; bottom navigation. Không dùng card bao quanh từng liên hệ.
 - **Hành vi:** tìm trong danh bạ local theo tên/SĐT; Thêm mở màn 3.3; chạm người mở Hồ sơ người khác; Tạo nhóm mở 5.1.
 - **Trạng thái:** danh bạ rỗng có CTA “Thêm liên hệ”; tìm không thấy có mô tả riêng; offline giữ cache, việc tra cứu SĐT mới báo cần mạng.
-- **Tham khảo:** `docs/ui/3._danh_b.html`.
 
 ### 3.3 Thêm liên hệ — `AddContactDialog` hoặc `AddContactFragment`
 
 - **Bố cục:** một field “Số điện thoại Việt Nam”, ví dụ định dạng, hai nút “Hủy” và “Tìm”. Kết quả tìm hiện avatar/tên/SĐT và nút “Thêm vào danh bạ”; không thêm ngay khi chỉ bấm Tìm.
 - **Hành vi:** chuẩn hóa SĐT, tra `phone_index`, không cho thêm chính mình hoặc liên hệ đã có. Thêm thành công trở về Danh bạ và hiển thị dòng mới.
 - **Trạng thái:** số sai, không tìm thấy, trùng liên hệ, mất mạng là bốn thông báo khác nhau; giữ số đã nhập sau lỗi.
-- **Tham khảo:** sheet Thêm liên hệ trong `docs/ui/3._danh_b.html`, nhưng tách bước Tìm và Thêm để người dùng xác nhận đúng người.
 
 ### 3.4 Cá nhân và Cài đặt — `ProfileFragment`
 
 - **Bố cục:** avatar, tên, email, SĐT; nhóm “Tài khoản” (Chỉnh sửa hồ sơ, Đổi mật khẩu); nhóm “Giao diện & Ngôn ngữ” (Tiếng Việt/English, Sáng/Tối/Theo hệ thống); Đăng xuất ở cuối; bottom navigation.
 - **Hành vi:** đổi ngôn ngữ/theme áp dụng ngay và lưu cài đặt; mở màn 6.1/6.2; Đăng xuất xác nhận rồi xóa session/cache theo SPEC. Phase 1 avatar chỉ xem; Phase 3 mới hiện nút đổi ảnh.
 - **Trạng thái:** cập nhật setting có thông báo nhỏ; nếu hồ sơ cache cũ, vẫn hiển thị và báo offline.
-- **Tham khảo:** `docs/ui/6._c_nh_n_c_i_t.html`; mẫu HTML chưa thực sự đổi dark/English nên cần thiết kế biến thể thật.
 
 ## 4. Hồ sơ người khác và chat — Phase 1–3
 
@@ -90,14 +84,13 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 - **Bố cục:** toolbar Quay lại, avatar/tên người kia, nút Gọi điện; danh sách tin có ngày ngăn nhóm; composer gồm Đính kèm, ô nhập, Gửi. Tin mình bên phải, tin nhận bên trái, max 80% chiều rộng. Không hiện “Đang hoạt động” vì chưa có presence trong schema.
 - **Hành vi:** cuộn lên tải trang cũ 50 tin; chạm ảnh/video/file/vị trí mở màn tương ứng; giữ tin mở menu “Sao chép” / “Chia sẻ”; Đính kèm mở sheet 4.4. Gửi text trim, rỗng thì nút disabled. Draft giữ qua xoay màn hình.
 - **Trạng thái:** `SENDING` = icon + “Đang gửi”, `SENT` = icon + “Đã gửi”, `FAILED` = icon lỗi + “Gửi thất bại · Thử lại”; retry giữ bubble và `clientId`. Offline vẫn cho nhập/gửi vào outbox; lỗi không có cache có Thử lại. Tin media chờ upload hiện preview local và tiến trình đơn giản.
-- **Tham khảo:** `docs/ui/4._tr_chuy_n_1_1.html`. Nút retry trong mẫu chỉ mô phỏng chuyển ngay sang “Đã gửi”; app thật chờ kết quả Worker/API.
+- **Retry:** chỉ chuyển sang “Đã gửi” sau khi Worker/API xác nhận thành công.
 
 ### 4.3 Trò chuyện nhóm — `ChatFragment` với `GROUP`
 
 - **Bố cục:** cùng component chat 1-1; toolbar tên nhóm, avatar nhóm, số thành viên và nút Thông tin nhóm. Tin nhận có tên/avatar ở đầu cụm tin cùng người, không lặp trên từng bubble.
 - **Hành vi:** Thông tin nhóm mở 5.2; nhắn tin, media, phân trang, long-press giống 1-1. Người rời/ bị xóa khỏi nhóm không còn composer và được đưa về Inbox sau thông báo quyền.
 - **Trạng thái:** giữ đúng `SENDING/SENT/FAILED`, offline và empty như chat 1-1. Không giả lập “thành viên đang hoạt động”.
-- **Tham khảo:** `docs/ui/5._tr_chuy_n_nh_m.html`.
 
 ### 4.4 Sheet đính kèm — trong `ChatFragment`
 
@@ -165,8 +158,8 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ## 7. Kiểm tra trước khi coi là thiết kế hoàn tất
 
-1. Có màn/biến thể cho toàn bộ mục 2–6; sáu HTML Stitch hiện tại chỉ làm mẫu cho 2.1, 3.1, 3.2, 3.4, 4.2, 4.3. File `chat_material_3_design_system.md` trong `docs/ui/` chỉ tham khảo; token chính thức nằm ở `CONTRACTS.md` §5.
+1. Có màn/biến thể cho toàn bộ mục 2–6; token chính thức nằm ở `CONTRACTS.md` §5.
 2. Mỗi màn có ảnh light/dark, EN/VI, chiều rộng 360dp, landscape; Inbox + Chat có thêm tablet `sw600dp`. Kiểm tra font scale 1.3, bàn phím, status/navigation insets và tên dài.
 3. Chứng minh các trạng thái Empty/Loading/Refreshing/Stale/Error trên màn có tải dữ liệu; chat có `SENDING/SENT/FAILED`, media có lỗi upload/phát/tải.
 4. Đi hết luồng Đăng nhập → Inbox → Danh bạ → Hồ sơ người khác → Chat 1-1; Tạo nhóm → Chat nhóm → Thông tin nhóm; Profile → Chỉnh sửa/Đổi mật khẩu/Đổi EN/VI. Back và bottom navigation không dẫn tới màn trắng.
-5. Screenshot Stitch không phải nguồn hành vi. Chức năng giả lập, link HTML hỏng, status bar vẽ trong HTML và chỉ đổi màu nút thay vì đổi theme phải được thay bằng hành vi Android thật theo SPEC.
+5. Không dùng chức năng giả lập hoặc status bar vẽ trong layout; đổi theme phải áp dụng cho toàn bộ màn hình theo SPEC.
