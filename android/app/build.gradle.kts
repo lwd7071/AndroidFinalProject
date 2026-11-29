@@ -38,6 +38,7 @@ android {
         buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", configValue("CLOUDINARY_UPLOAD_PRESET"))
         buildConfigField("String", "MESSAGE_API_BASE_URL", configValue("MESSAGE_API_BASE_URL"))
         buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
+        buildConfigField("boolean", "DEMO_INBOX", "false")
         manifestPlaceholders["mapsApiKey"] = localProperties.getProperty("MAPS_API_KEY") ?: ""
     }
 
@@ -45,6 +46,8 @@ android {
         debug {
             val useEmulators = providers.gradleProperty("useFirebaseEmulators").orNull == "true"
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", useEmulators.toString())
+            val demoInbox = providers.gradleProperty("demoInbox").orNull == "true"
+            buildConfigField("boolean", "DEMO_INBOX", demoInbox.toString())
         }
         release {
             isMinifyEnabled = true
