@@ -22,9 +22,7 @@ public final class PlaceholderFragment extends Fragment {
             @Nullable Bundle savedInstanceState) {
         binding = FragmentPlaceholderBinding.inflate(inflater, container, false);
         int destination = NavHostFragment.findNavController(this).getCurrentDestination().getId();
-        binding.placeholderMessage.setText(destination == R.id.inboxFragment
-                ? R.string.inbox_phase_two
-                : destination == R.id.profileFragment ? R.string.profile_pending
+        binding.placeholderMessage.setText(destination == R.id.profileFragment ? R.string.profile_pending
                 : R.string.screen_pending);
         return binding.getRoot();
     }

@@ -1,0 +1,112 @@
+package vn.edu.lwd7071.androidfinalproject.ui.inbox;
+
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Bundle;
+import android.view.View;
+import androidx.annotation.NonNull;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.SavedStateHandleSupport;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.lifecycle.viewmodel.ViewModelInitializer;
+import androidx.navigation.fragment.NavHostFragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import vn.edu.lwd7071.androidfinalproject.ChatApplication;
+import vn.edu.lwd7071.androidfinalproject.R;
+import vn.edu.lwd7071.androidfinalproject.databinding.FragmentInboxBinding;
+
+public final class ConversationListFragment extends Fragment {
+    private FragmentInboxBinding binding;
+    private ConnectivityManager connectivity;
+    private ConnectivityManager.NetworkCallback callback;
+    private InboxViewModel.Screen screen;
+
+    public ConversationListFragment() { super(R.layout.fragment_inbox); }
+
+    @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
+        binding = FragmentInboxBinding.bind(view);
+        var app = (ChatApplication) requireActivity().getApplication();
+        var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(InboxViewModel.class,
+                extras -> new InboxViewModel(app.container().inboxRepository(),
+                        SavedStateHandleSupport.createSavedStateHandle(extras))));
+        var model = new ViewModelProvider(this, factory).get(InboxViewModel.class);
+        var nav = NavHostFragment.findNavController(this);
+        var adapter = new InboxAdapter(id -> {
+            if (nav.getCurrentDestination() != null && nav.getCurrentDestination().getId() == R.id.inboxFragment) {
+                nav.navigate(ConversationListFragmentDirections.actionInboxToConversation(id));
+            }
+        });
+        adapter.setStateRestorationPolicy(androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
+        binding.inboxList.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.inboxList.setAdapter(adapter);
+        binding.inboxSearch.setSaveEnabled(false);
+        binding.inboxSearch.setText(model.query());
+        binding.inboxSearch.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                model.setQuery(s.toString());
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+        binding.inboxFilters.check(model.unreadOnly() ? R.id.inbox_unread : R.id.inbox_all);
+        binding.inboxFilters.setOnCheckedStateChangeListener((group, ids) ->
+                model.setUnreadOnly(ids.contains(R.id.inbox_unread)));
+        binding.inboxNewMessage.setOnClickListener(v -> {
+            BottomNavigationView bottom = requireActivity().findViewById(R.id.bottom_navigation);
+            bottom.setSelectedItemId(R.id.contactsFragment);
+        });
+        connectivity = requireContext().getSystemService(ConnectivityManager.class);
+        model.screen().observe(getViewLifecycleOwner(), next -> {
+            screen = next;
+            adapter.submitList(next.items());
+            binding.inboxProgress.setVisibility(next.loading() ? View.VISIBLE : View.GONE);
+            boolean empty = !next.loading() && next.items().isEmpty();
+            binding.inboxStatus.setVisibility(empty ? View.VISIBLE : View.GONE);
+            binding.inboxStatus.setText(next.failed() && !next.hasCache() ? R.string.inbox_error
+                    : next.filtered() ? R.string.inbox_no_matches : R.string.inbox_empty);
+            updateBanner();
+        });
+    }
+
+    @Override public void onStart() {
+        super.onStart();
+        callback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(@NonNull Network network) { scheduleBanner(this); }
+            @Override public void onLost(@NonNull Network network) { scheduleBanner(this); }
+            @Override public void onCapabilitiesChanged(@NonNull Network network,
+                    @NonNull NetworkCapabilities capabilities) { scheduleBanner(this); }
+        };
+        if (connectivity != null) connectivity.registerDefaultNetworkCallback(callback);
+        updateBanner();
+    }
+
+    private void scheduleBanner(ConnectivityManager.NetworkCallback source) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            if (source == callback) updateBanner();
+        });
+    }
+
+    private void updateBanner() {
+        if (binding == null) return;
+        var caps = connectivity == null ? null : connectivity.getNetworkCapabilities(connectivity.getActiveNetwork());
+        boolean offline = caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        boolean stale = screen != null && screen.hasCache() && screen.failed();
+        binding.inboxBanner.setVisibility(offline || stale ? View.VISIBLE : View.GONE);
+        binding.inboxBanner.setText(offline ? R.string.inbox_offline : R.string.inbox_stale);
+    }
+
+    @Override public void onStop() {
+        if (connectivity != null && callback != null) connectivity.unregisterNetworkCallback(callback);
+        callback = null;
+        super.onStop();
+    }
+
+    @Override public void onDestroyView() {
+        binding.inboxList.setAdapter(null);
+        binding = null;
+        screen = null;
+        super.onDestroyView();
+    }
+}
