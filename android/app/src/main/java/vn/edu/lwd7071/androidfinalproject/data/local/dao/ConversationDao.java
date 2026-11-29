@@ -2,6 +2,7 @@ package vn.edu.lwd7071.androidfinalproject.data.local.dao;
 
 import androidx.lifecycle.LiveData;
 import androidx.room.Dao;
+import androidx.room.Embedded;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
@@ -31,6 +32,17 @@ public interface ConversationDao {
             ORDER BY c.lastMessageAt DESC, c.id
             """)
     LiveData<List<ConversationEntity>> observeInbox(String query, boolean unreadOnly);
+
+    record InboxRow(@Embedded ConversationEntity conversation, String peerName, String senderName) {}
+
+    @Query("""
+            SELECT c.*, p.displayName AS peerName, s.displayName AS senderName
+            FROM conversations c
+            LEFT JOIN users p ON p.uid = c.peerUserId
+            LEFT JOIN users s ON s.uid = c.lastMessageSenderId
+            ORDER BY c.lastMessageAt DESC, c.id ASC
+            """)
+    LiveData<List<InboxRow>> observeInboxRows();
 
     @Query("DELETE FROM conversations WHERE id = :id")
     void delete(String id);
