@@ -61,8 +61,8 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 3.3 Thêm liên hệ — `AddContactDialog` hoặc `AddContactFragment`
 
-- **Bố cục:** một field “Số điện thoại Việt Nam”, ví dụ định dạng, hai nút “Hủy” và “Tìm”. Kết quả tìm hiện avatar/tên/SĐT và nút “Thêm vào danh bạ”; không thêm ngay khi chỉ bấm Tìm.
-- **Hành vi:** chuẩn hóa SĐT, tra `phone_index`, không cho thêm chính mình hoặc liên hệ đã có. Thêm thành công trở về Danh bạ và hiển thị dòng mới.
+- **Bố cục:** mặc định có một field “Số điện thoại Việt Nam”, ví dụ định dạng và nút “Tìm”; toolbar Quay lại để hủy. Công tắc “Tìm theo tên” đổi sang field tên hiển thị. Nếu tìm theo tên, chọn người từ danh sách kết quả để xem trước avatar/tên/SĐT và nút “Thêm liên hệ”.
+- **Hành vi:** chuẩn hóa SĐT và tra `phone_index`, hoặc tra tiền tố `displayNameLower` trên Firestore. Không tự thêm khi chỉ tìm/chọn kết quả, không cho thêm chính mình hoặc liên hệ đã có. Thêm thành công trở về Danh bạ và hiển thị dòng mới.
 - **Trạng thái:** số sai, không tìm thấy, trùng liên hệ, mất mạng là bốn thông báo khác nhau; giữ số đã nhập sau lỗi.
 
 ### 3.4 Cá nhân và Cài đặt — `ProfileFragment`

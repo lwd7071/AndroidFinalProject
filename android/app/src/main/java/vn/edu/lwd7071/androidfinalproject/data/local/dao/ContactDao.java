@@ -29,5 +29,11 @@ public interface ContactDao {
     @Upsert
     void upsert(ContactEntity contact);
 
+    @Query("DELETE FROM contacts")
+    void clear();
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    void insertIfAbsent(ContactEntity contact);
+
     record ContactRow(@Embedded UserEntity user, long addedAt) {}
 }
