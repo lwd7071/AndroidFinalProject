@@ -55,7 +55,36 @@ npm.cmd test
 
 ## Bàn giao nền Phase 1
 
-TV2 có thể lấy `ChatDatabase`, `AppExecutors`, `FirebaseAuth` và `FirebaseFirestore` qua `ChatApplication.container()` để dựng triển khai repository. TV3 lấy hợp đồng từ package `data.repository` để kết nối UI và fake repository. [CONTRACTS](docs/CONTRACTS.md) quy định điều hướng phiên và cách hoàn tất hồ sơ.
+`AppContainer.accounts()` cấp triển khai tài khoản Firebase/Room; `userRepository()` cấp interface dùng chung cho Danh bạ. [CONTRACTS](docs/CONTRACTS.md) quy định điều hướng phiên và cách hoàn tất hồ sơ.
+
+### Chạy thử Phase 1: Auth, Hồ sơ và Danh bạ (TV2)
+
+Cần JDK 21, Android SDK 36 / Build Tools 36.0.0, Node.js và một Android Emulator đang chạy (`adb devices` phải báo `device`). Từ thư mục gốc, mở hai terminal:
+
+```bash
+# Terminal 1: giữ tiến trình Firebase Emulator chạy
+cd backend
+npm ci
+npm run emulators
+```
+
+```bash
+# Terminal 2: build, cài và mở app (Linux/macOS, với adb trong PATH)
+cd android
+bash ./gradlew :app:assembleDebug :app:installDebug -PuseFirebaseEmulators=true
+adb shell am start -n vn.edu.lwd7071.androidfinalproject/.ui.MainActivity
+
+# Unit test + lint
+bash ./gradlew :app:testDebugUnitTest :app:lintDebug -PuseFirebaseEmulators=true
+
+# Smoke Android: Firebase thật trên emulator + kiểm tra màn đăng nhập/đăng ký
+bash ./gradlew :app:connectedDebugAndroidTest -PuseFirebaseEmulators=true \
+  -Pandroid.testInstrumentationRunnerArguments.class=vn.edu.lwd7071.androidfinalproject.ui.account.AccountsSmokeTest
+```
+
+Trên Windows PowerShell, thay `bash ./gradlew` bằng `.\gradlew.bat`. Không dùng `-PdemoInbox=true` khi thử Auth. Khi Auth + Firestore Emulator đang chạy, có thể chạy `node --test smoke/accounts.mjs` trong `backend/` để kiểm tra luồng Firebase mà không cần Android Emulator. Test Firestore Rules riêng bằng `npm test` trong `backend/` sau khi dừng Firebase Emulator đang chạy để tránh trùng cổng. Nếu dùng Firebase thật, cài bản không có `-PuseFirebaseEmulators=true` và cấu hình Firebase ở trên.
+
+**Smoke thủ công:** Tạo A và B với hai số khác nhau (nếu emulator còn dữ liệu, dùng số mới); đăng xuất B, vào A tìm B bằng SĐT hoặc bật **Tìm theo tên**, chọn người rồi bấm Thêm. Tắt mạng để kiểm tra danh bạ vẫn hiển thị và tra số mới báo lỗi; bật mạng lại, sửa tên/SĐT, đổi mật khẩu, chuyển EN/VI và sáng/tối. Đăng xuất A và vào B để xác nhận danh bạ của A không lộ sang B. Xem [ảnh kiểm thử UI](screenshots/phase-1-tv2/) cho chế độ sáng EN và tối VI xoay ngang ở cỡ chữ 1.3.
 
 ## Sử dụng công cụ AI
 
