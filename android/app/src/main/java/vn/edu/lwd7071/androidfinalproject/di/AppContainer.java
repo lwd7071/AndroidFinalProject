@@ -14,7 +14,10 @@ import com.google.firebase.firestore.MemoryCacheSettings;
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.core.AppExecutors;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
+import vn.edu.lwd7071.androidfinalproject.data.local.InboxDemoData;
+import vn.edu.lwd7071.androidfinalproject.data.repository.CachedInboxRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.CachedUserRepository;
+import vn.edu.lwd7071.androidfinalproject.data.repository.InboxRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.UserRepository;
 
 public final class AppContainer {
@@ -25,11 +28,20 @@ public final class AppContainer {
     private FirebaseAuth auth;
     private FirebaseFirestore firestore;
     private final UserRepository userRepository;
+    private final InboxRepository inboxRepository;
 
     public AppContainer(Context context) {
         this.context = context.getApplicationContext();
-        database = Room.databaseBuilder(this.context, ChatDatabase.class, "chat.db").build();
+        database = BuildConfig.DEMO_INBOX
+                ? Room.inMemoryDatabaseBuilder(this.context, ChatDatabase.class).build()
+                : Room.databaseBuilder(this.context, ChatDatabase.class, "chat.db").build();
+        if (BuildConfig.DEMO_INBOX) executors.diskIO().execute(() -> InboxDemoData.seed(database));
         userRepository = new CachedUserRepository(database);
+        inboxRepository = new CachedInboxRepository(database.conversations());
+    }
+
+    public InboxRepository inboxRepository() {
+        return inboxRepository;
     }
 
     public ChatDatabase database() {

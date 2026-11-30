@@ -12,7 +12,22 @@
     <string name="add_contact_title">Add contact</string>
     <string name="user_profile_title">Contact profile</string>
     <string name="chat_title">Chat</string>
-    <string name="inbox_phase_two">Your conversations will appear here in Phase 2.</string>
+    <string name="inbox_search">Search conversations</string>
+    <string name="inbox_all">All</string>
+    <string name="inbox_unread">Unread</string>
+    <string name="inbox_empty">No conversations yet. Open Contacts to start one.</string>
+    <string name="inbox_no_matches">No matching conversations.</string>
+    <string name="inbox_new_message">New message</string>
+    <string name="inbox_offline">Offline. Showing saved conversations.</string>
+    <string name="inbox_stale">Could not update. Showing saved conversations.</string>
+    <string name="inbox_error">Could not load conversations.</string>
+    <string name="inbox_unknown_title">Conversation</string>
+    <string name="inbox_no_preview">No messages yet</string>
+    <string name="inbox_sender_preview">%1$s: %2$s</string>
+    <plurals name="inbox_unread_count">
+        <item quantity="one">%d unread message</item>
+        <item quantity="other">%d unread messages</item>
+    </plurals>
     <string name="profile_pending">Profile is being built by the account team.</string>
     <string name="screen_pending">This screen is being built.</string>
     <string name="search_contacts">Search by name or phone</string>

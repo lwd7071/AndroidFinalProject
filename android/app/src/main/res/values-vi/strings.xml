@@ -12,7 +12,21 @@
     <string name="add_contact_title">Thêm liên hệ</string>
     <string name="user_profile_title">Hồ sơ liên hệ</string>
     <string name="chat_title">Trò chuyện</string>
-    <string name="inbox_phase_two">Các cuộc trò chuyện sẽ hiển thị ở đây trong Phase 2.</string>
+    <string name="inbox_search">Tìm cuộc trò chuyện</string>
+    <string name="inbox_all">Tất cả</string>
+    <string name="inbox_unread">Chưa đọc</string>
+    <string name="inbox_empty">Chưa có cuộc trò chuyện. Mở Danh bạ để bắt đầu.</string>
+    <string name="inbox_no_matches">Không tìm thấy cuộc trò chuyện.</string>
+    <string name="inbox_new_message">Tin nhắn mới</string>
+    <string name="inbox_offline">Đang offline. Hiển thị cuộc trò chuyện đã lưu.</string>
+    <string name="inbox_stale">Không thể cập nhật. Hiển thị cuộc trò chuyện đã lưu.</string>
+    <string name="inbox_error">Không thể tải cuộc trò chuyện.</string>
+    <string name="inbox_unknown_title">Cuộc trò chuyện</string>
+    <string name="inbox_no_preview">Chưa có tin nhắn</string>
+    <string name="inbox_sender_preview">%1$s: %2$s</string>
+    <plurals name="inbox_unread_count">
+        <item quantity="other">%d tin nhắn chưa đọc</item>
+    </plurals>
     <string name="profile_pending">Nhóm tài khoản đang xây dựng màn cá nhân.</string>
     <string name="screen_pending">Màn hình này đang được xây dựng.</string>
     <string name="search_contacts">Tìm theo tên hoặc số điện thoại</string>

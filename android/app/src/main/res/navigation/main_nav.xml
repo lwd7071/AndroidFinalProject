@@ -4,8 +4,16 @@
     android:id="@+id/main_nav"
     app:startDestination="@id/inboxFragment">
     <fragment android:id="@+id/inboxFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment"
+        android:label="@string/chat_title">
+        <action android:id="@+id/action_inbox_to_conversation"
+            app:destination="@id/inboxChatFragment" />
+    </fragment>
+    <fragment android:id="@+id/inboxChatFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.PlaceholderFragment"
-        android:label="@string/nav_inbox" />
+        android:label="@string/chat_title">
+        <argument android:name="conversationId" app:argType="string" />
+    </fragment>
     <fragment android:id="@+id/contactsFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.contacts.ContactsFragment"
         android:label="@string/nav_contacts">

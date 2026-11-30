@@ -92,6 +92,13 @@ interface MediaRepository {
 
 `MessageDraft` chứa `conversationId`, `type`, các field nội dung phù hợp, `localMediaPath` tùy chọn; không chứa `senderId`, `clientId` hay server time. `send()` tự sinh ID và chỉ enqueue Worker sau khi ghi Room thành công. `retry()` kiểm tra lại message trên Firestore trước khi enqueue; đã tồn tại thì cập nhật `SENT`.
 
+### 3.1 Bàn giao Inbox TV3 → TV1
+
+- PR Inbox dùng `InboxRepository.observeInbox()` (đọc Room, theo vòng đời màn), một phần chỉ đọc của hợp đồng `ConversationRepository` ở trên. Mỗi `InboxItem` có ID phòng, tên hiển thị (tên nhóm hoặc tên peer), preview và tên người gửi nếu có, thời điểm epoch millis (`0` nếu chưa có tin), `unreadCount`. Không lấy UID làm tên hiển thị. Room phải được cô lập theo phiên trước khi nối Auth/sync; không giữ cache tài khoản trước khi đổi UID.
+- Snapshot sắp `lastMessageAt DESC, id ASC`. ViewModel lọc trên snapshot: `unreadCount > 0`; tìm chuỗi con theo tiêu đề hoặc preview, trim, chuẩn hóa Unicode NFC và không phân biệt hoa thường; vẫn phân biệt dấu. Kết hợp tìm kiếm và bộ lọc bằng AND. Danh sách rỗng khác với không khớp bộ lọc.
+- `UiState`: Loading trước snapshot đầu tiên; Content kể cả rỗng; Stale giữ snapshot khi lỗi đồng bộ; Error chỉ khi không có snapshot. Bản đọc Room không tự giả lập sync/lỗi; banner offline theo kết nối hệ thống. Pull-to-refresh và retry đồng bộ sẽ nối khi TV1 bàn giao `syncAll`; không báo đã đồng bộ khi chưa có triển khai.
+- Chọn dòng truyền `conversationId` bắt buộc từ Inbox; Chat hiện là màn tạm, không ghi read marker. Luồng từ hồ sơ người khác chưa có ID giữ điểm điều hướng cũ đến khi có `getOrCreateDirectConversation`.
+
 ## 4. Đồng bộ, cursor và chưa đọc
 
 - `loadOlder`: `orderBy(createdAt, DESC)`, trang 50, `startAfter(DocumentSnapshot cuối trang)`. Sau process death, lấy document theo `clientId` của tin server cũ nhất trong Room để khôi phục snapshot. Không dùng mỗi `createdAt` làm cursor.
