@@ -78,7 +78,8 @@ public final class InboxE2eTest {
                 assertEquals(peerTitle, ((android.widget.TextView) second.itemView.findViewById(R.id.inbox_title)).getText().toString());
             });
             onView(withText(peerTitle + ": " + preview)).check(matches(isDisplayed()));
-            onView(allOf(withId(R.id.inbox_count), isDisplayed())).check(matches(withText("2")));
+            onView(allOf(withId(R.id.inbox_count), withText("2"), isDisplayed()))
+                    .check(matches(isDisplayed()));
             onView(withId(R.id.inbox_unread)).perform(click());
             eventually(() -> onView(withId(R.id.inbox_list)).check((view, missing) -> {
                 if (missing != null) throw missing;

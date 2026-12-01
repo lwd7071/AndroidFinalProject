@@ -34,11 +34,20 @@ adb shell am start -n vn.edu.lwd7071.androidfinalproject/.ui.MainActivity
 
 Nếu `adb` chưa có trong `PATH`, dùng `<Android SDK>/platform-tools/adb`. Demo hiển thị ba hội thoại mẫu trong tab Messages, không cần Firebase và chỉ dùng Room in-memory. Cài lại **không có** `-PdemoInbox=true` để quay về dữ liệu bình thường.
 
-Chạy E2E Inbox từ Room qua UI trên thiết bị test hoặc AVD (fixture tự dọn, không bật demo):
+Chạm Mai hoặc An để thử Chat chữ: hai phòng có lịch sử riêng, nút Gửi chuyển từ Đang gửi sang Đã gửi; phòng Mai có một tin thất bại để chạm Thử lại. Đây là tương tác cục bộ trong ViewModel, không lưu hoặc gửi mạng. Phòng nhóm và bản build thường hiện thông báo chưa khả dụng, khóa ô nhập. Xoay màn hình giữ draft; gửi rỗng hoặc dài quá 4000 ký tự bị khóa.
+
+Chạy kiểm thử luồng Inbox → Chat demo trên AVD:
 
 ```bash
-bash ./gradlew :app:testDebugUnitTest :app:lintDebug
-bash ./gradlew :app:connectedDebugAndroidTest \
+bash ./gradlew :app:connectedDebugAndroidTest -PdemoInbox=true \
+  -Pandroid.testInstrumentationRunnerArguments.class=vn.edu.lwd7071.androidfinalproject.ui.chat.InboxToChatEspressoTest
+```
+
+Chạy E2E Inbox từ Room qua UI trên thiết bị test hoặc AVD (fixture test tự dọn; bật demo để bỏ qua cổng Auth khi kiểm tra Inbox):
+
+```bash
+bash ./gradlew :app:testDebugUnitTest :app:lintDebug -PdemoInbox=true
+bash ./gradlew :app:connectedDebugAndroidTest -PdemoInbox=true \
   -Pandroid.testInstrumentationRunnerArguments.class=vn.edu.lwd7071.androidfinalproject.ui.inbox.InboxE2eTest
 ```
 

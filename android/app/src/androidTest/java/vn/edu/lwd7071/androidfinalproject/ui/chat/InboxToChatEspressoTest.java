@@ -1,0 +1,46 @@
+package vn.edu.lwd7071.androidfinalproject.ui.chat;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.*;
+import static org.hamcrest.Matchers.allOf;
+
+import android.os.SystemClock;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import org.junit.Assume;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import vn.edu.lwd7071.androidfinalproject.BuildConfig;
+import vn.edu.lwd7071.androidfinalproject.R;
+import vn.edu.lwd7071.androidfinalproject.ui.MainActivity;
+
+@RunWith(AndroidJUnit4.class)
+public final class InboxToChatEspressoTest {
+    @Test public void demoInboxOpensRoomSendsTextAndRetriesFailedBubble() {
+        Assume.assumeTrue(BuildConfig.DEMO_INBOX);
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> onView(withText("Mai")).check(matches(isDisplayed())));
+            onView(withText("Mai")).perform(click());
+            eventually(() -> onView(withText("Tin nhắn này cần gửi lại.")).check(matches(isDisplayed())));
+            onView(withText(R.string.chat_failed_retry)).perform(click());
+            onView(withId(R.id.chat_input)).perform(replaceText("  Test chat  "));
+            onView(withId(R.id.chat_send)).perform(click());
+            eventually(() -> onView(withText("Test chat")).check(matches(isDisplayed())));
+            onView(withId(R.id.chat_input)).check(matches(withText("")));
+        }
+    }
+
+    private static void eventually(Runnable check) {
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        while (true) {
+            try { check.run(); return; }
+            catch (AssertionError | androidx.test.espresso.NoMatchingViewException pending) {
+                if (SystemClock.elapsedRealtime() >= deadline) throw pending;
+                SystemClock.sleep(40);
+            }
+        }
+    }
+}

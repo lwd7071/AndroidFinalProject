@@ -97,7 +97,7 @@ interface MediaRepository {
 - PR Inbox dùng `InboxRepository.observeInbox()` (đọc Room, theo vòng đời màn), một phần chỉ đọc của hợp đồng `ConversationRepository` ở trên. Mỗi `InboxItem` có ID phòng, tên hiển thị (tên nhóm hoặc tên peer), preview và tên người gửi nếu có, thời điểm epoch millis (`0` nếu chưa có tin), `unreadCount`. Không lấy UID làm tên hiển thị. Room phải được cô lập theo phiên trước khi nối Auth/sync; không giữ cache tài khoản trước khi đổi UID.
 - Snapshot sắp `lastMessageAt DESC, id ASC`. ViewModel lọc trên snapshot: `unreadCount > 0`; tìm chuỗi con theo tiêu đề hoặc preview, trim, chuẩn hóa Unicode NFC và không phân biệt hoa thường; vẫn phân biệt dấu. Kết hợp tìm kiếm và bộ lọc bằng AND. Danh sách rỗng khác với không khớp bộ lọc.
 - `UiState`: Loading trước snapshot đầu tiên; Content kể cả rỗng; Stale giữ snapshot khi lỗi đồng bộ; Error chỉ khi không có snapshot. Bản đọc Room không tự giả lập sync/lỗi; banner offline theo kết nối hệ thống. Pull-to-refresh và retry đồng bộ sẽ nối khi TV1 bàn giao `syncAll`; không báo đã đồng bộ khi chưa có triển khai.
-- Chọn dòng truyền `conversationId` bắt buộc từ Inbox; Chat hiện là màn tạm, không ghi read marker. Luồng từ hồ sơ người khác chưa có ID giữ điểm điều hướng cũ đến khi có `getOrCreateDirectConversation`.
+- Chọn dòng truyền `conversationId` bắt buộc từ Inbox. Chat chữ hiện có bản demo cục bộ cho hai phòng DIRECT mẫu khi bật `-PdemoInbox=true`: tin gửi và retry chỉ sống trong ViewModel, không ghi Room/API, không ghi read marker. Bản thường và phòng GROUP chưa có composer hoạt động. Luồng từ hồ sơ người khác chưa có ID giữ điểm điều hướng cũ đến khi có `getOrCreateDirectConversation`.
 
 ## 4. Đồng bộ, cursor và chưa đọc
 
