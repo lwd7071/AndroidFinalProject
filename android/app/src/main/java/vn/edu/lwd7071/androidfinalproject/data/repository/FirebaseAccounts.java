@@ -24,6 +24,8 @@ import com.google.firebase.firestore.MetadataChanges;
 import com.google.firebase.firestore.Source;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -174,7 +176,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
                         || snapshot.getMetadata().hasPendingWrites()) return;
                 int revision = ++contactsRevision;
                 List<Task<DocumentSnapshot>> profiles = new ArrayList<>();
-                var addedAt = new java.util.HashMap<String, com.google.firebase.Timestamp>();
+                var addedAt = new HashMap<String, com.google.firebase.Timestamp>();
                 for (DocumentSnapshot contact : snapshot) {
                     addedAt.put(contact.getId(), contact.getTimestamp("addedAt"));
                     profiles.add(profile(contact.getId()).get(Source.SERVER));
@@ -280,12 +282,31 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
             var entry = tx.get(phoneIndex);
             if (entry.exists() && !owner.equals(entry.getString("uid"))) throw new AccountError("PHONE_ALREADY_EXISTS");
             Object now = FieldValue.serverTimestamp();
-            if (!entry.exists()) tx.set(phoneIndex, Map.of("uid", owner, "phone", phone, "createdAt", now));
-            tx.set(user, Map.of("uid", owner, "phone", phone, "displayName", name,
-                    "displayNameLower", name.toLowerCase(Locale.ROOT), "createdAt", now, "updatedAt", now));
+            if (!entry.exists()) tx.set(phoneIndex, phoneIndexData(owner, phone, now));
+            Map<String, Object> data = profileFields(name, phone, now);
+            data.put("uid", owner);
+            data.put("createdAt", now);
+            tx.set(user, data);
             return null;
         }));
     }
+    private static Map<String, Object> phoneIndexData(String owner, String phone, Object now) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("uid", owner);
+        data.put("phone", phone);
+        data.put("createdAt", now);
+        return data;
+    }
+
+    private static Map<String, Object> profileFields(String name, String phone, Object now) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("displayName", name);
+        data.put("displayNameLower", name.toLowerCase(Locale.ROOT));
+        data.put("phone", phone);
+        data.put("updatedAt", now);
+        return data;
+    }
+
     private static boolean validName(String name) { return name != null && !name.trim().isEmpty(); }
 
     @Override public void completeProfile(String name, String phone, ResultCallback<User> cb) {
@@ -368,7 +389,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         int ticket = epoch;
         if (owner == null || session.getValue() != SessionState.READY) { fail(cb, "UNAUTHENTICATED"); return; }
         String key = query.trim().toLowerCase(Locale.ROOT);
-        if (key.isEmpty()) { ok(cb, List.of()); return; }
+        if (key.isEmpty()) { ok(cb, Collections.emptyList()); return; }
         firestore.collection("users").orderBy("displayNameLower").startAt(key).endAt(key + "\uf8ff")
                 .limit(30).get(Source.SERVER).addOnCompleteListener(task -> {
             if (!current(ticket, owner)) return;
@@ -392,7 +413,10 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
             if (tx.get(contact).exists()) throw new AccountError("CONTACT_EXISTS");
             var other = tx.get(profile(target));
             if (!other.exists()) throw new AccountError("NOT_FOUND");
-            tx.set(contact, Map.of("contactUid", target, "addedAt", FieldValue.serverTimestamp()));
+            Map<String, Object> data = new HashMap<>();
+            data.put("contactUid", target);
+            data.put("addedAt", FieldValue.serverTimestamp());
+            tx.set(contact, data);
             return read(other, null);
         }).addOnCompleteListener(task -> {
             if (!current(ticket, owner)) return;
@@ -428,11 +452,10 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
                 var next = tx.get(newIndex);
                 if (!owner.equals(old.getString("uid"))) throw new AccountError("INDEX_MISMATCH");
                 if (next.exists() && !owner.equals(next.getString("uid"))) throw new AccountError("PHONE_ALREADY_EXISTS");
-                if (!next.exists()) tx.set(newIndex, Map.of("uid", owner, "phone", normalized, "createdAt", now));
+                if (!next.exists()) tx.set(newIndex, phoneIndexData(owner, normalized, now));
                 tx.delete(oldIndex);
             }
-            tx.update(ref, Map.of("displayName", trimmed, "displayNameLower", trimmed.toLowerCase(Locale.ROOT),
-                    "phone", normalized, "updatedAt", now));
+            tx.update(ref, profileFields(trimmed, normalized, now));
             return (Void) null;
         }).addOnCompleteListener(task -> {
             if (!current(ticket, owner)) return;

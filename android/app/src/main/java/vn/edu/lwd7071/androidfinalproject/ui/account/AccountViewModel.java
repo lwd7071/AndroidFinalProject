@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -14,7 +15,7 @@ import vn.edu.lwd7071.androidfinalproject.model.User;
 public final class AccountViewModel extends ViewModel {
     record State(boolean busy, String error, boolean close, User match, List<User> results) {}
     private final MutableLiveData<State> state = new MutableLiveData<>(empty());
-    private static State empty() { return new State(false, null, false, null, List.of()); }
+    private static State empty() { return new State(false, null, false, null, Collections.emptyList()); }
     LiveData<State> state() { return state; }
     void clear() {
         if (!state.getValue().busy()) state.setValue(empty());
@@ -27,10 +28,10 @@ public final class AccountViewModel extends ViewModel {
     }
     void search(Consumer<ResultCallback<List<User>>> operation) {
         if (state.getValue().busy()) return;
-        state.setValue(new State(true, null, false, null, List.of()));
+        state.setValue(new State(true, null, false, null, Collections.emptyList()));
         operation.accept(result -> {
             if (result instanceof ApiResult.Failure<?> error) {
-                state.setValue(new State(false, error.code(), false, null, List.of()));
+                state.setValue(new State(false, error.code(), false, null, Collections.emptyList()));
             } else {
                 List<User> results = ((ApiResult.Success<List<User>>) result).value();
                 state.setValue(new State(false, results.isEmpty() ? "NAME_NOT_FOUND" : null, false, null, results));
@@ -41,7 +42,7 @@ public final class AccountViewModel extends ViewModel {
         State previous = state.getValue();
         if (previous.busy()) return;
         User match = showMatch ? null : previous.match();
-        List<User> results = showMatch ? List.of() : previous.results();
+        List<User> results = showMatch ? Collections.emptyList() : previous.results();
         state.setValue(new State(true, null, false, match, results));
         operation.accept(result -> {
             if (result instanceof ApiResult.Failure<?> error) {
