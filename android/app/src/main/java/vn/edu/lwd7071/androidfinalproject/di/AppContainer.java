@@ -17,6 +17,7 @@ import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.local.InboxDemoData;
 import vn.edu.lwd7071.androidfinalproject.data.repository.CachedInboxRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.CachedUserRepository;
+import vn.edu.lwd7071.androidfinalproject.data.repository.FirebaseAccounts;
 import vn.edu.lwd7071.androidfinalproject.data.repository.InboxRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.UserRepository;
 
@@ -28,6 +29,7 @@ public final class AppContainer {
     private FirebaseAuth auth;
     private FirebaseFirestore firestore;
     private final UserRepository userRepository;
+    private FirebaseAccounts accounts;
     private final InboxRepository inboxRepository;
 
     public AppContainer(Context context) {
@@ -49,11 +51,23 @@ public final class AppContainer {
     }
 
     public UserRepository userRepository() {
-        return userRepository;
+        return BuildConfig.DEMO_INBOX ? userRepository : accounts();
+    }
+
+    public FirebaseAccounts accounts() {
+        if (accounts == null) {
+            accounts = new FirebaseAccounts(
+                    context, auth(), firestore(), database, executors.diskIO(), executors.mainThread());
+        }
+        return accounts;
     }
 
     public AppExecutors executors() {
         return executors;
+    }
+
+    public boolean isFirebaseConfigured() {
+        return BuildConfig.USE_FIREBASE_EMULATORS || FirebaseOptions.fromResource(context) != null;
     }
 
     public synchronized FirebaseAuth auth() {
