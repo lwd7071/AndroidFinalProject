@@ -25,6 +25,7 @@ import com.google.firebase.firestore.Source;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.ByteArrayOutputStream;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
@@ -253,7 +254,13 @@ public final class AccountsSmokeTest {
     private static String shell(String command) throws java.io.IOException {
         try (var stream = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
                 InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command))) {
-            return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
+            var output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = stream.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
+            }
+            return new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).trim();
         }
     }
 
