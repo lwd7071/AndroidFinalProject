@@ -1,3 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Chat" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.Chat" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Semantic Color Roles (CONTRACTS.md §5) -->
+        <item name="colorPrimary">@color/color_primary</item>
+        <item name="colorOnPrimary">@color/color_on_primary</item>
+        <item name="colorPrimaryContainer">@color/color_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/color_on_primary_container</item>
+        <item name="colorSurface">@color/color_surface</item>
+        <item name="colorOnSurface">@color/color_on_surface</item>
+        <item name="colorSurfaceVariant">@color/color_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/color_on_surface_variant</item>
+        <item name="colorOutline">@color/color_outline</item>
+        <item name="colorOutlineVariant">@color/color_outline_variant</item>
+        <item name="colorError">@color/color_error</item>
+        <item name="colorOnError">@color/color_on_error</item>
+
+        <!-- Background & Surface -->
+        <item name="android:colorBackground">?attr/colorSurface</item>
+
+        <!-- System Bars (Light Mode: dark icons on light surface) -->
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+
+        <!-- Typography Appearances -->
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Chat.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Chat.TitleMedium</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Chat.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Chat.BodyMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Chat.LabelSmall</item>
+
+        <!-- Component Style Overrides -->
+        <item name="materialButtonStyle">@style/Widget.Chat.PrimaryButton</item>
+        <item name="textInputStyle">@style/Widget.Chat.Input</item>
+        <item name="toolbarStyle">@style/Widget.Chat.Toolbar</item>
+        <item name="bottomNavigationStyle">@style/Widget.Chat.BottomNavigationView</item>
+    </style>
 </resources>

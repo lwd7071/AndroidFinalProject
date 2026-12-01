@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing Tokens (Multiples of 4dp - CONTRACTS.md §5) -->
+    <dimen name="spacing_4">4dp</dimen>
+    <dimen name="spacing_8">8dp</dimen>
+    <dimen name="spacing_12">12dp</dimen>
+    <dimen name="spacing_16">16dp</dimen>
+    <dimen name="spacing_24">24dp</dimen>
+    <dimen name="spacing_32">32dp</dimen>
+
+    <!-- Semantic Spacing -->
+    <dimen name="screen_margin_horizontal">16dp</dimen>
+    <dimen name="spacing_section">24dp</dimen>
+    <dimen name="touch_target_min">48dp</dimen>
+    <dimen name="list_item_min_height">72dp</dimen>
+
+    <!-- Chat Bubble Tokens -->
+    <dimen name="chat_bubble_radius">16dp</dimen>
+    <dimen name="chat_bubble_spacing_same_sender">4dp</dimen>
+    <dimen name="chat_bubble_spacing_diff_sender">12dp</dimen>
+    <dimen name="chat_bubble_padding_horizontal">16dp</dimen>
+    <dimen name="chat_bubble_padding_vertical">10dp</dimen>
+    <dimen name="avatar_size_default">48dp</dimen>
+    <dimen name="avatar_size_large">80dp</dimen>
+
+    <!-- Typography Text Sizes (CONTRACTS.md §5) -->
+    <dimen name="text_size_title_large">22sp</dimen>
+    <dimen name="text_size_title_medium">16sp</dimen>
+    <dimen name="text_size_body_large">16sp</dimen>
+    <dimen name="text_size_body_medium">14sp</dimen>
+    <dimen name="text_size_label_small">12sp</dimen>
+</resources>
