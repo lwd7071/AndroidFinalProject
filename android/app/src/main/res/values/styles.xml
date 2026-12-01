@@ -23,7 +23,7 @@
     </style>
 
     <!-- Outgoing Chat Bubble (Sender / Mình gửi) -->
-    <style name="Widget.Chat.MessageOutgoing">
+    <style name="Widget.Chat.MessageOutgoing" parent="">
         <item name="android:background">@drawable/bg_message_outgoing</item>
         <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
         <item name="android:paddingStart">@dimen/chat_bubble_padding_horizontal</item>
@@ -34,7 +34,7 @@
     </style>
 
     <!-- Incoming Chat Bubble (Receiver / Nhận) -->
-    <style name="Widget.Chat.MessageIncoming">
+    <style name="Widget.Chat.MessageIncoming" parent="">
         <item name="android:background">@drawable/bg_message_incoming</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:paddingStart">@dimen/chat_bubble_padding_horizontal</item>

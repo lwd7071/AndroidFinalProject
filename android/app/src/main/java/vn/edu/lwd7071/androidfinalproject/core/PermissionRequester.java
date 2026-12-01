@@ -20,6 +20,7 @@ import androidx.fragment.app.Fragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -168,7 +169,7 @@ public final class PermissionRequester {
     ) {
         Activity activity = activityProvider.getActivity();
         if (activity == null) {
-            callback.onDenied(List.of(permissions));
+            callback.onDenied(Collections.unmodifiableList(Arrays.asList(permissions.clone())));
             return;
         }
 
@@ -179,7 +180,8 @@ public final class PermissionRequester {
         }
 
         this.pendingCallback = callback;
-        this.pendingPermissions = permissions.clone();
+        String[] requestedPermissions = permissions.clone();
+        this.pendingPermissions = requestedPermissions;
 
         // 2. Check if rationale is needed for any permission
         boolean shouldShowRationale = false;
@@ -191,13 +193,23 @@ public final class PermissionRequester {
         }
 
         if (shouldShowRationale && rationaleMessage != null && !rationaleMessage.isEmpty()) {
-            showRationaleDialog(activity, rationaleMessage, () -> launcher.launch(permissions), () -> {
+            showRationaleDialog(activity, rationaleMessage, () -> launcher.launch(requestedPermissions), () -> {
                 this.pendingCallback = null;
                 this.pendingPermissions = null;
-                callback.onDenied(List.of(permissions));
+                List<String> denied = new ArrayList<>();
+                for (String permission : requestedPermissions) {
+                    if (!hasPermission(activity, permission)) {
+                        denied.add(permission);
+                    }
+                }
+                if (denied.isEmpty()) {
+                    callback.onGranted();
+                } else {
+                    callback.onDenied(Collections.unmodifiableList(denied));
+                }
             });
         } else {
-            launcher.launch(permissions);
+            launcher.launch(requestedPermissions);
         }
     }
 
