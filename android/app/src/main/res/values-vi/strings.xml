@@ -36,4 +36,12 @@
     <string name="contact_unavailable">Không thể xem liên hệ này.</string>
     <string name="message_contact">Nhắn tin</string>
     <string name="go_back">Quay lại</string>
+
+    <!-- Permission Requester Strings -->
+    <string name="permission_dialog_title">Yêu cầu cấp quyền</string>
+    <string name="permission_settings_title">Cần cấp quyền</string>
+    <string name="permission_settings_message">Tính năng này cần quyền đã bị từ chối. Vui lòng cấp quyền trong phần Cài đặt ứng dụng.</string>
+    <string name="permission_action_settings">Cài đặt</string>
+    <string name="permission_action_cancel">Hủy</string>
+    <string name="permission_action_continue">Tiếp tục</string>
 </resources>

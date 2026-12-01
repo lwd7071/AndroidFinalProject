@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primitive Color Tokens - Light Mode (CONTRACTS.md §5) -->
+    <color name="color_primary">#2458A5</color>
+    <color name="color_on_primary">#FFFFFF</color>
+    <color name="color_primary_container">#D9E7FF</color>
+    <color name="color_on_primary_container">#0D2F60</color>
+    <color name="color_surface">#FAFBFF</color>
+    <color name="color_on_surface">#191C20</color>
+    <color name="color_surface_variant">#E0E4EC</color>
+    <color name="color_on_surface_variant">#424750</color>
+    <color name="color_outline">#727781</color>
+    <color name="color_outline_variant">#C2C6D0</color>
+    <color name="color_error">#BA1A1A</color>
+    <color name="color_on_error">#FFFFFF</color>
+</resources>
