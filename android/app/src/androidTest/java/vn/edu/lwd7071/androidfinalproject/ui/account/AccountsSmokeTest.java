@@ -341,6 +341,15 @@ public final class AccountsSmokeTest {
             onView(withId(android.R.id.button1)).perform(click());
             awaitView(scenario, R.id.account_sign_out, android.view.View::hasWindowFocus);
             capture(app, "11-password-saved", () -> onView(withText(R.string.account_done)).check(matches(isDisplayed())));
+            // On older Android, the confirmation can cover the bottom navigation.
+            var snackbarGone = new java.util.concurrent.atomic.AtomicBoolean();
+            await(() -> {
+                scenario.onActivity(activity -> {
+                    var snackbar = activity.findViewById(com.google.android.material.R.id.snackbar_text);
+                    snackbarGone.set(snackbar == null || !snackbar.isShown());
+                });
+                return snackbarGone.get();
+            });
             onView(withId(R.id.contactsFragment)).perform(click());
             onView(withId(R.id.button_add_contact)).perform(click());
             onView(withId(R.id.search_by_name)).perform(click());
