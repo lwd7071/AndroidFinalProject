@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingHorizontal="16dp">
+    <TextView android:id="@+id/chat_notice" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:paddingVertical="8dp"
+        android:accessibilityLiveRegion="polite" />
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/chat_messages"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:clipToPadding="false"
+        android:paddingVertical="8dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="bottom|center_vertical"
+        android:paddingVertical="8dp">
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.Chat.Input" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            app:boxBackgroundMode="none" app:hintEnabled="false">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/chat_input"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_chat_input" android:hint="@string/chat_message_hint"
+                android:padding="16dp"
+                android:inputType="textCapSentences|textMultiLine" android:maxLength="4001"
+                android:minLines="1" android:maxLines="4" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/chat_send"
+            style="@style/Widget.Chat.PrimaryButton" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:text="@string/chat_send" />
+    </LinearLayout>
+</LinearLayout>

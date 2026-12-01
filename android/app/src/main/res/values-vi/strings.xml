@@ -12,6 +12,14 @@
     <string name="add_contact_title">Thêm liên hệ</string>
     <string name="user_profile_title">Hồ sơ liên hệ</string>
     <string name="chat_title">Trò chuyện</string>
+    <string name="chat_message_hint">Tin nhắn</string>
+    <string name="chat_send">Gửi</string>
+    <string name="chat_sending">◷ Đang gửi</string>
+    <string name="chat_sent">✓ Đã gửi</string>
+    <string name="chat_failed_retry">⚠ Gửi thất bại · Chạm để thử lại</string>
+    <string name="chat_demo_notice">Chat demo · Tin nhắn chỉ ở màn này</string>
+    <string name="chat_unavailable">Chưa thể nhắn tin trong cuộc trò chuyện này.</string>
+    <string name="chat_missing">Cuộc trò chuyện không còn. Quay lại Tin nhắn.</string>
     <string name="inbox_search">Tìm cuộc trò chuyện</string>
     <string name="inbox_all">Tất cả</string>
     <string name="inbox_unread">Chưa đọc</string>

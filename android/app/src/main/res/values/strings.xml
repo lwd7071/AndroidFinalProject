@@ -12,6 +12,14 @@
     <string name="add_contact_title">Add contact</string>
     <string name="user_profile_title">Contact profile</string>
     <string name="chat_title">Chat</string>
+    <string name="chat_message_hint">Message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_sending">◷ Sending</string>
+    <string name="chat_sent">✓ Sent</string>
+    <string name="chat_failed_retry">⚠ Failed · Tap to retry</string>
+    <string name="chat_demo_notice">Demo chat · Messages stay on this screen</string>
+    <string name="chat_unavailable">Messaging is not available for this conversation yet.</string>
+    <string name="chat_missing">Conversation unavailable. Go back to Messages.</string>
     <string name="inbox_search">Search conversations</string>
     <string name="inbox_all">All</string>
     <string name="inbox_unread">Unread</string>

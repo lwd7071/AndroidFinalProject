@@ -16,7 +16,7 @@
             app:destination="@id/inboxChatFragment" />
     </fragment>
     <fragment android:id="@+id/inboxChatFragment"
-        android:name="vn.edu.lwd7071.androidfinalproject.ui.PlaceholderFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragment"
         android:label="@string/chat_title">
         <argument android:name="conversationId" app:argType="string" />
     </fragment>

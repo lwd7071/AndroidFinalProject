@@ -1,8 +1,15 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-01 — Phase 2 — Chat chữ demo
+
+- **Trạng thái:** Đã triển khai trên `feat/tv3-chat-text-ui`, chờ review.
+- **Đã làm:** Inbox mở Chat theo `conversationId`; hai phòng DIRECT mẫu có lịch sử tách biệt, gửi chữ thử, trạng thái gửi và retry cùng ID, giữ draft qua xoay. Phòng nhóm và build thường khóa composer; không ghi Room/API/read marker.
+- **Kiểm thử:** `assembleDebug`, `testDebugUnitTest`, `lintDebug`; Espresso Inbox → Chat và 2 test Inbox E2E trên Pixel API 36 với `-PdemoInbox=true`. Ảnh phone light/dark EN/VI, landscape và tablet trong `screenshots/phase-2-tv3-chat/`. Chạy Inbox E2E ở build thường cần phiên Auth test; nếu chưa có, app dừng tại Đăng nhập.
+- **Bàn giao / cần phối hợp:** TV1 nối message repository/outbox và xác nhận gửi thật. TV3 sau đó triển khai nhóm, media, phân trang và tablet hai pane.
+
 ## 2026-11-29 — Phase 2 — Inbox đọc Room
 
-- **Trạng thái:** Đã triển khai local, chờ nhóm review; chưa merge.
+- **Trạng thái:** Đã merge vào `dev` qua PR #4.
 - **Đã làm:** Hợp đồng Inbox §3.1, danh sách đọc Room, lọc All/Unread kết hợp tìm tiêu đề/preview, badge, banner offline, Chat tạm nhận `conversationId`, nút Tin nhắn mới mở Danh bạ. Demo debug chọn bật, chỉ dùng Room in-memory.
 - **Bằng chứng:** `feat/tv3-inbox-contract` → `feat/tv3-inbox-ui` → `test/tv3-inbox-e2e` → `feat/tv3-inbox-demo`.
 - **Kiểm thử:** Unit test lọc và Unicode; Espresso chạy từ Room qua UI, kiểm tra thứ tự/preview/badge, tìm kiếm/lọc, khôi phục sau recreate, ID vào Chat, quay lại và mở Danh bạ.
