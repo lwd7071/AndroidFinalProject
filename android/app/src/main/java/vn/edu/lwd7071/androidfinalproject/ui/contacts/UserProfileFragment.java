@@ -11,8 +11,11 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
+import com.google.android.material.snackbar.Snackbar;
 
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
+import vn.edu.lwd7071.androidfinalproject.R;
+import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.core.UiState;
 import vn.edu.lwd7071.androidfinalproject.data.repository.UserRepository;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentUserProfileBinding;
@@ -32,8 +35,8 @@ public final class UserProfileFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         String userId = UserProfileFragmentArgs.fromBundle(requireArguments()).getUserId();
-        UserRepository repository = ((ChatApplication) requireActivity().getApplication())
-                .container().userRepository();
+        var container = ((ChatApplication) requireActivity().getApplication()).container();
+        UserRepository repository = container.userRepository();
         UserProfileViewModel model = new ViewModelProvider(this, new ViewModelProvider.Factory() {
             @NonNull
             @Override
@@ -42,8 +45,23 @@ public final class UserProfileFragment extends Fragment {
             }
         }).get(UserProfileViewModel.class);
         binding.buttonBack.setOnClickListener(v -> NavHostFragment.findNavController(this).popBackStack());
-        binding.buttonMessage.setOnClickListener(v -> NavHostFragment.findNavController(this)
-                .navigate(UserProfileFragmentDirections.actionUserProfileToChat()));
+        binding.buttonMessage.setOnClickListener(v -> {
+            var conversations = container.chat();
+            if (conversations == null) {
+                NavHostFragment.findNavController(this).navigate(UserProfileFragmentDirections.actionUserProfileToChat());
+                return;
+            }
+            binding.buttonMessage.setEnabled(false);
+            model.openChat(conversations, result -> {
+                if (binding == null) return;
+                binding.buttonMessage.setEnabled(true);
+                var nav = NavHostFragment.findNavController(this);
+                if (nav.getCurrentDestination() == null || nav.getCurrentDestination().getId() != R.id.userProfileFragment) return;
+                if (result instanceof ApiResult.Success<String> success) {
+                    nav.navigate(UserProfileFragmentDirections.actionUserProfileToDirect(success.value()));
+                } else Snackbar.make(binding.getRoot(), R.string.chat_action_error, Snackbar.LENGTH_SHORT).show();
+            });
+        });
         model.state().observe(getViewLifecycleOwner(), this::render);
     }
 

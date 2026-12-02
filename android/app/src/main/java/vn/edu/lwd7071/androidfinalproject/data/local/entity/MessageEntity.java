@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.ForeignKey;
+import androidx.room.Ignore;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
@@ -17,4 +18,16 @@ public record MessageEntity(@PrimaryKey @NonNull String clientId, @NonNull Strin
         @Nullable String fileName, @Nullable Long fileSize, @Nullable String mimeType,
         @Nullable Long durationMs, @Nullable Double latitude, @Nullable Double longitude,
         long createdAt, @Nullable Long serverCreatedAt, @NonNull String status,
-        @ColumnInfo(defaultValue = "0") int retryCount) {}
+        @ColumnInfo(defaultValue = "0") int retryCount, @Nullable Long serverOrderMicros) {
+    @Ignore
+    public MessageEntity(@NonNull String clientId, @NonNull String conversationId,
+            @NonNull String senderId, @NonNull String senderName, @NonNull String type,
+            @Nullable String text, @Nullable String mediaUrl, @Nullable String localMediaPath,
+            @Nullable String fileName, @Nullable Long fileSize, @Nullable String mimeType,
+            @Nullable Long durationMs, @Nullable Double latitude, @Nullable Double longitude,
+            long createdAt, @Nullable Long serverCreatedAt, @NonNull String status, int retryCount) {
+        this(clientId, conversationId, senderId, senderName, type, text, mediaUrl, localMediaPath,
+                fileName, fileSize, mimeType, durationMs, latitude, longitude, createdAt,
+                serverCreatedAt, status, retryCount, null);
+    }
+}

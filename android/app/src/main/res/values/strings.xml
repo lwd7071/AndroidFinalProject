@@ -29,6 +29,8 @@
     <string name="inbox_offline">Offline. Showing saved conversations.</string>
     <string name="inbox_stale">Could not update. Showing saved conversations.</string>
     <string name="inbox_error">Could not load conversations.</string>
+    <string name="inbox_retry">Try again</string>
+    <string name="chat_action_error">Could not complete the chat action. Try again.</string>
     <string name="inbox_unknown_title">Conversation</string>
     <string name="inbox_no_preview">No messages yet</string>
     <string name="inbox_sender_preview">%1$s: %2$s</string>

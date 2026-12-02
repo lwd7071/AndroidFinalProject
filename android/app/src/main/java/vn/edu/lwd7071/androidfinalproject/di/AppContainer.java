@@ -15,8 +15,12 @@ import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.core.AppExecutors;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.local.InboxDemoData;
+import vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote;
+import vn.edu.lwd7071.androidfinalproject.data.remote.HttpMessageApi;
+import vn.edu.lwd7071.androidfinalproject.data.repository.AuthRepository.SessionState;
 import vn.edu.lwd7071.androidfinalproject.data.repository.CachedInboxRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.CachedUserRepository;
+import vn.edu.lwd7071.androidfinalproject.data.repository.ChatRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.FirebaseAccounts;
 import vn.edu.lwd7071.androidfinalproject.data.repository.InboxRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.UserRepository;
@@ -30,13 +34,15 @@ public final class AppContainer {
     private FirebaseFirestore firestore;
     private final UserRepository userRepository;
     private FirebaseAccounts accounts;
-    private final InboxRepository inboxRepository;
+    private final CachedInboxRepository inboxRepository;
+    private ChatRepository chat;
 
     public AppContainer(Context context) {
         this.context = context.getApplicationContext();
         database = BuildConfig.DEMO_INBOX
                 ? Room.inMemoryDatabaseBuilder(this.context, ChatDatabase.class).build()
-                : Room.databaseBuilder(this.context, ChatDatabase.class, "chat.db").build();
+                : Room.databaseBuilder(this.context, ChatDatabase.class, "chat.db")
+                        .addMigrations(ChatDatabase.MIGRATION_1_2).build();
         if (BuildConfig.DEMO_INBOX) executors.diskIO().execute(() -> InboxDemoData.seed(database));
         userRepository = new CachedUserRepository(database);
         inboxRepository = new CachedInboxRepository(database.conversations());
@@ -58,8 +64,27 @@ public final class AppContainer {
         if (accounts == null) {
             accounts = new FirebaseAccounts(
                     context, auth(), firestore(), database, executors.diskIO(), executors.mainThread());
+            var repository = chat();
+            if (repository != null) {
+                accounts.observeSession().observeForever(state ->
+                        repository.setSession(state == SessionState.READY ? auth().getCurrentUser() : null));
+            }
         }
         return accounts;
+    }
+
+    public synchronized ChatRepository chat() {
+        if (BuildConfig.DEMO_INBOX || !isFirebaseConfigured()) return null;
+        if (chat == null) {
+            chat = new ChatRepository(context, auth(), new ChatRemote(firestore()), database,
+                    executors, new HttpMessageApi(BuildConfig.MESSAGE_API_BASE_URL, BuildConfig.PHASE2_LOCAL_API));
+            inboxRepository.setChat(chat);
+        }
+        return chat;
+    }
+
+    public void startConfiguredSession() {
+        if (!BuildConfig.DEMO_INBOX && isFirebaseConfigured()) accounts();
     }
 
     public AppExecutors executors() {

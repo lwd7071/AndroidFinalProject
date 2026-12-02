@@ -20,6 +20,7 @@ public final class ChatApplication extends Application {
                     .detectLeakedClosableObjects().penaltyLog().build());
         }
         container = new AppContainer(this);
+        container.startConfiguredSession();
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(
                 "messages", getString(R.string.notification_channel_messages),
                 NotificationManager.IMPORTANCE_HIGH));

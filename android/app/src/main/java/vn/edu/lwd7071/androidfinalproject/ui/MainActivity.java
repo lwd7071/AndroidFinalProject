@@ -22,6 +22,11 @@ import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.databinding.ActivityMainBinding;
 
 public final class MainActivity extends AppCompatActivity {
+    @Override protected void onStart() {
+        super.onStart();
+        var chat = ((ChatApplication) getApplication()).container().chat();
+        if (chat != null && chat.hasSession()) chat.syncAll(null);
+    }
     private static void reset(NavController nav, int destination) {
         nav.navigate(destination, null, new NavOptions.Builder()
                 .setPopUpTo(R.id.main_nav, true).build());

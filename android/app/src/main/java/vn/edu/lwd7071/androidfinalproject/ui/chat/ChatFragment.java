@@ -10,6 +10,8 @@ import androidx.lifecycle.SavedStateHandleSupport;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.snackbar.Snackbar;
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
@@ -17,6 +19,9 @@ import vn.edu.lwd7071.androidfinalproject.databinding.FragmentChatBinding;
 
 public final class ChatFragment extends Fragment {
     private FragmentChatBinding binding;
+    private ChatViewModel model;
+    private String restoreAnchor;
+    private int restoreOffset;
 
     public ChatFragment() { super(R.layout.fragment_chat); }
 
@@ -26,13 +31,64 @@ public final class ChatFragment extends Fragment {
         var app = (ChatApplication) requireActivity().getApplication();
         var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(ChatViewModel.class,
                 extras -> new ChatViewModel(id, BuildConfig.DEMO_INBOX,
-                        app.container().inboxRepository(), SavedStateHandleSupport.createSavedStateHandle(extras))));
-        var model = new ViewModelProvider(this, factory).get(ChatViewModel.class);
+                        app.container().inboxRepository(), SavedStateHandleSupport.createSavedStateHandle(extras),
+                        app.container().chat())));
+        model = new ViewModelProvider(this, factory).get(ChatViewModel.class);
+        restoreAnchor = model.anchorId();
+        restoreOffset = model.anchorOffset();
         var adapter = new MessageAdapter(model::retry);
         var layout = new LinearLayoutManager(requireContext());
         layout.setStackFromEnd(true);
         binding.chatMessages.setLayoutManager(layout);
+        // SavedStateHandle restores the message ID along with the Room window limit.
+        binding.chatMessages.setSaveEnabled(false);
         binding.chatMessages.setAdapter(adapter);
+        Runnable markVisible = () -> {
+            if (binding == null || !isResumed()) return;
+            int position = layout.findLastCompletelyVisibleItemPosition();
+            int firstVisible = layout.findFirstCompletelyVisibleItemPosition();
+            while (position >= 0 && position >= firstVisible && position < adapter.getItemCount()) {
+                var row = adapter.getCurrentList().get(position--);
+                if (row.confirmed()) { model.markVisible(row.id()); return; }
+            }
+        };
+        binding.chatMessages.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            private boolean requestedPage;
+
+            private void requestPageAtTop(RecyclerView recycler) {
+                int first = layout.findFirstVisibleItemPosition();
+                if (!requestedPage && first >= 0 && first <= 1
+                        && recycler.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+                    requestedPage = true;
+                    model.loadOlder();
+                }
+            }
+
+            @Override public void onScrolled(@NonNull RecyclerView recycler, int dx, int dy) {
+                int first = layout.findFirstVisibleItemPosition();
+                View firstView = layout.findViewByPosition(first);
+                if (restoreAnchor != null && first >= 0) {
+                    int last = Math.min(layout.findLastVisibleItemPosition(), adapter.getItemCount() - 1);
+                    for (int i = first; i <= last; i++) {
+                        if (restoreAnchor.equals(adapter.getCurrentList().get(i).id())) {
+                            restoreAnchor = null;
+                            break;
+                        }
+                    }
+                }
+                if (restoreAnchor == null && firstView != null && first >= 0 && first < adapter.getItemCount()) {
+                    model.rememberPosition(adapter.getCurrentList().get(first).id(),
+                            firstView.getTop() - recycler.getPaddingTop());
+                }
+                markVisible.run();
+                if (dy < 0) requestPageAtTop(recycler);
+            }
+
+            @Override public void onScrollStateChanged(@NonNull RecyclerView recycler, int state) {
+                if (state == RecyclerView.SCROLL_STATE_IDLE) requestedPage = false;
+                else if (state == RecyclerView.SCROLL_STATE_DRAGGING) requestPageAtTop(recycler);
+            }
+        });
         binding.chatInput.setSaveEnabled(false);
         binding.chatInput.setText(model.draft());
         binding.chatInput.addTextChangedListener(new TextWatcher() {
@@ -44,8 +100,14 @@ public final class ChatFragment extends Fragment {
             @Override public void afterTextChanged(Editable s) {}
         });
         binding.chatSend.setOnClickListener(v -> {
-            model.send(binding.chatInput.getText() == null ? "" : binding.chatInput.getText().toString());
-            binding.chatInput.setText("");
+            model.send(binding.chatInput.getText() == null ? "" : binding.chatInput.getText().toString(), () -> {
+                if (binding != null && model.draft().isEmpty()) binding.chatInput.setText("");
+            });
+        });
+        Integer displayedErrors = model.errors().getValue();
+        model.errors().observe(getViewLifecycleOwner(), count -> {
+            if (!count.equals(displayedErrors)) Snackbar.make(binding.getRoot(), R.string.chat_action_error,
+                    Snackbar.LENGTH_SHORT).show();
         });
         model.screen().observe(getViewLifecycleOwner(), screen -> {
             if (screen.found() && screen.title() != null) {
@@ -57,14 +119,58 @@ public final class ChatFragment extends Fragment {
             binding.chatNotice.setText(!screen.found() ? R.string.chat_missing
                     : screen.demo() && id.startsWith("demo-direct-") ? R.string.chat_demo_notice
                     : R.string.chat_unavailable);
-            boolean enabled = screen.found() && screen.demo() && id.startsWith("demo-direct-");
+            boolean enabled = model.composerAvailable();
+            binding.chatNotice.setVisibility(enabled && !screen.demo() ? View.GONE : View.VISIBLE);
             binding.chatInput.setEnabled(enabled);
             updateSend(model);
+            var before = adapter.getCurrentList();
+            int first = layout.findFirstVisibleItemPosition();
+            View firstView = layout.findViewByPosition(first);
+            boolean restoring = restoreAnchor != null;
+            String anchorId = restoring ? restoreAnchor
+                    : first >= 0 && first < before.size() ? before.get(first).id() : null;
+            int offset = restoring ? restoreOffset
+                    : firstView == null ? 0 : firstView.getTop() - binding.chatMessages.getPaddingTop();
+            boolean bottom = before.isEmpty() || first >= 0 && !binding.chatMessages.canScrollVertically(1);
             adapter.submitList(screen.messages(), () -> {
-                if (binding != null && adapter.getItemCount() > 0)
-                    binding.chatMessages.scrollToPosition(adapter.getItemCount() - 1);
+                if (binding == null || adapter.getItemCount() == 0) return;
+                int anchor = -1;
+                if (anchorId != null) {
+                    for (int i = 0; i < adapter.getItemCount(); i++) {
+                        if (anchorId.equals(adapter.getCurrentList().get(i).id())) { anchor = i; break; }
+                    }
+                }
+                boolean prepended = anchor >= 0 && (restoring || anchor > first);
+                if (restoring && anchor < 0) restoreAnchor = null;
+                if (bottom && !prepended) binding.chatMessages.scrollToPosition(adapter.getItemCount() - 1);
+                else if (anchor >= 0) layout.scrollToPositionWithOffset(anchor, offset);
+                binding.chatMessages.postOnAnimation(markVisible);
             });
         });
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle outState) {
+        if (binding != null && restoreAnchor == null
+                && binding.chatMessages.getLayoutManager() instanceof LinearLayoutManager layout
+                && binding.chatMessages.getAdapter() instanceof MessageAdapter adapter) {
+            int first = layout.findFirstVisibleItemPosition();
+            View row = layout.findViewByPosition(first);
+            if (row != null && first >= 0 && first < adapter.getItemCount()) {
+                model.rememberPosition(adapter.getCurrentList().get(first).id(),
+                        row.getTop() - binding.chatMessages.getPaddingTop());
+            }
+        }
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override public void onStart() {
+        super.onStart();
+        model.startWatching();
+    }
+
+    @Override public void onStop() {
+        model.stopWatching();
+        super.onStop();
     }
 
     private void updateSend(ChatViewModel model) {
