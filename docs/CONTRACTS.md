@@ -6,7 +6,7 @@
 
 - Fragment chỉ gọi ViewModel; ViewModel gọi Repository interface; UI quan sát Room bằng `LiveData`. FirebaseAuth được quan sát riêng để điều hướng phiên đăng nhập.
 - `clientId` là UUIDv4 do Android sinh **một lần** khi đưa tin vào Room. Retry, kể cả sau khi khởi động lại app, giữ nguyên ID đó.
-- `SendMessageWorker` tải Cloudinary trước nếu cần, lưu `mediaUrl` vào Room, rồi gọi Vercel API. HTTP 2xx nghĩa là message đã có trên Firestore; FCM thất bại không làm tin `FAILED`.
+- Phase 2 gửi tin chữ qua `SendMessageWorker` và Vercel API. Client đối chiếu ID và thời gian trong phản hồi thành công trước khi cập nhật Room. FCM thất bại không làm tin `FAILED`. Upload Cloudinary và gửi media thuộc Phase 3.
 - `senderId`, `senderName`, `createdAt`, `lastMessageAt` và trạng thái FCM do server quyết định. Android không gửi hoặc ghi trực tiếp các field này.
 - Với chat 1-1 mới, `getOrCreateDirectConversation` tạo dòng Room trước khi điều hướng. API Vercel tạo document Firestore cha và message đầu trong một transaction.
 
@@ -67,18 +67,18 @@ interface UserRepository {
 }
 
 interface ConversationRepository {
-    LiveData<List<Conversation>> observeInbox(String query, boolean unreadOnly);
     void getOrCreateDirectConversation(User peer, ResultCallback<String> callback);
-    void createGroup(String title, List<String> memberUids, ResultCallback<String> callback);
-    void markAsRead(String conversationId, ResultCallback<Void> callback);
+    void markAsRead(String conversationId, String visibleClientId, ResultCallback<Void> callback);
     void syncAll(ResultCallback<Void> callback);
 }
 
 interface MessageRepository {
-    LiveData<List<Message>> observeMessages(String conversationId);
-    void send(MessageDraft draft, ResultCallback<String> callback); // lưu Room, trả clientId
+    record Message(String clientId, String text, String type, boolean outgoing,
+                   String status, boolean serverConfirmed) {}
+    LiveData<List<Message>> observeMessages(String conversationId, int limit);
+    void sendText(String conversationId, String text, ResultCallback<String> callback);
     void retry(String clientId, ResultCallback<Void> callback);     // giữ nguyên clientId
-    void loadOlder(String conversationId, ResultCallback<Boolean> callback); // true nếu còn trang
+    void loadOlder(String conversationId, int visibleLimit, ResultCallback<Boolean> callback); // true nếu còn tin để hiện
     void syncMissedMessages(String conversationId, ResultCallback<Void> callback);
 }
 
@@ -90,20 +90,21 @@ interface MediaRepository {
 
 `NEEDS_PROFILE` chỉ được phát khi Firebase Auth đã có phiên và server xác nhận chưa có hồ sơ. Khi khôi phục phiên chưa biết trạng thái hồ sơ, dùng `CHECKING_PROFILE` đến khi có kết quả hoặc hồ sơ cache của cùng UID. `signIn` trả `Failure("PROFILE_REQUIRED", ...)` khi cần điều hướng sang Hoàn tất hồ sơ. `completeProfile` sử dụng UID của phiên hiện tại và chỉ phát `READY` sau khi transaction thành công và Room đã nhận hồ sơ. `User.email` chỉ lấy từ Firebase Auth cho chính tài khoản đang đăng nhập. Hồ sơ người khác và kết quả danh bạ có `email = null`.
 
-`MessageDraft` chứa `conversationId`, `type`, các field nội dung phù hợp, `localMediaPath` tùy chọn; không chứa `senderId`, `clientId` hay server time. `send()` tự sinh ID và chỉ enqueue Worker sau khi ghi Room thành công. `retry()` kiểm tra lại message trên Firestore trước khi enqueue; đã tồn tại thì cập nhật `SENT`.
+`sendText()` tự sinh ID và enqueue Worker sau khi Room ghi thành công. `retry()` giữ ID và đối chiếu Firestore trước khi gửi lại. Khi app mở lại, Room là nguồn khôi phục các dòng `SENDING` của UID hiện tại. TV2 giữ thao tác tạo/sửa/rời nhóm trong repository quản lý nhóm. `MessageDraft` cho media sẽ mở rộng hợp đồng ở Phase 3.
 
 ### 3.1 Bàn giao Inbox TV3 → TV1
 
 - PR Inbox dùng `InboxRepository.observeInbox()` (đọc Room, theo vòng đời màn), một phần chỉ đọc của hợp đồng `ConversationRepository` ở trên. Mỗi `InboxItem` có ID phòng, tên hiển thị (tên nhóm hoặc tên peer), preview và tên người gửi nếu có, thời điểm epoch millis (`0` nếu chưa có tin), `unreadCount`. Không lấy UID làm tên hiển thị. Room phải được cô lập theo phiên trước khi nối Auth/sync; không giữ cache tài khoản trước khi đổi UID.
 - Snapshot sắp `lastMessageAt DESC, id ASC`. ViewModel lọc trên snapshot: `unreadCount > 0`; tìm chuỗi con theo tiêu đề hoặc preview, trim, chuẩn hóa Unicode NFC và không phân biệt hoa thường; vẫn phân biệt dấu. Kết hợp tìm kiếm và bộ lọc bằng AND. Danh sách rỗng khác với không khớp bộ lọc.
-- `UiState`: Loading trước snapshot đầu tiên; Content kể cả rỗng; Stale giữ snapshot khi lỗi đồng bộ; Error chỉ khi không có snapshot. Bản đọc Room không tự giả lập sync/lỗi; banner offline theo kết nối hệ thống. Pull-to-refresh và retry đồng bộ sẽ nối khi TV1 bàn giao `syncAll`; không báo đã đồng bộ khi chưa có triển khai.
-- Chọn dòng truyền `conversationId` bắt buộc từ Inbox. Chat chữ hiện có bản demo cục bộ cho hai phòng DIRECT mẫu khi bật `-PdemoInbox=true`: tin gửi và retry chỉ sống trong ViewModel, không ghi Room/API, không ghi read marker. Bản thường và phòng GROUP chưa có composer hoạt động. Luồng từ hồ sơ người khác chưa có ID giữ điểm điều hướng cũ đến khi có `getOrCreateDirectConversation`.
+- `UiState`: Loading trước snapshot đầu tiên; Content kể cả rỗng; Refreshing giữ Room; Stale giữ danh sách khi lỗi đồng bộ; Error khi lỗi và chưa có hội thoại cache. Pull-to-refresh và Thử lại gọi `syncAll`. Banner offline theo kết nối hệ thống.
+- Inbox và hồ sơ người khác mở Chat bằng `conversationId`; hồ sơ người khác gọi `getOrCreateDirectConversation()` trước khi mở. Build thường quan sát Room và dùng composer gửi chữ khi có `MESSAGE_API_BASE_URL`. Build `-PdemoInbox=true` giữ luồng demo riêng với dữ liệu trong bộ nhớ. Màn tạo và quản lý nhóm được tích hợp từ phần việc TV2–TV3.
 
 ## 4. Đồng bộ, cursor và chưa đọc
 
-- `loadOlder`: `orderBy(createdAt, DESC)`, trang 50, `startAfter(DocumentSnapshot cuối trang)`. Sau process death, lấy document theo `clientId` của tin server cũ nhất trong Room để khôi phục snapshot. Không dùng mỗi `createdAt` làm cursor.
-- `syncMissedMessages`: lấy document theo `clientId` của tin server mới nhất trong Room, query `orderBy(createdAt, ASC).startAfter(snapshot).limit(50)` lặp đến hết; phòng chưa có cache bắt đầu từ trang đầu. `syncAll()` gọi hàm này cho mọi phòng còn tham gia sau đăng nhập/mở app/kết nối lại.
-- Room là nguồn hiển thị. Sau khi tải đủ tin mới hơn read marker, DAO tính `unreadCount` từ message server của người khác sau `myLastReadAt`; `markAsRead` cập nhật đúng key của user trên Firestore và phản chiếu vào Room. `SENDING`/`FAILED` của chính mình không tính chưa đọc.
+- Chat quan sát tối đa 50 tin mới nhất lúc mở màn và tăng giới hạn theo từng lượt vuốt. `loadOlder()` tận dụng Room trước. Nếu Room chưa có thêm tin, truy vấn theo `createdAt DESC, documentId DESC`, trang 50, `startAfter(DocumentSnapshot cuối trang)`. Giới hạn và dòng đang xem được giữ khi Activity tạo lại. Tin server cũ nhất trong Room cung cấp `clientId` để khôi phục snapshot.
+- `syncMissedMessages()` dùng thứ tự tăng của cặp đó và lưu riêng `catchUpClientId` theo phòng trong Room, cùng giao dịch với mỗi trang đã lưu liên tục. Listener 50 tin mới nhất chỉ cập nhật message. Khi chưa có checkpoint hoặc document biên đã mất, bắt đầu từ trang ASC đầu và upsert an toàn. `syncAll()` làm việc này cho mọi phòng còn tham gia sau đăng nhập, mở app hoặc kết nối lại.
+- `markAsRead()` nhận ID của tin đã hiển thị và chỉ tiến qua đoạn lịch sử đã bắt kịp. Firestore ghi đúng cặp `lastReadAt[uid]` và `lastReadIds[uid]` theo timestamp tài liệu và ID tin. DAO tính `unreadCount` của tin server do người khác gửi trong đoạn đã đồng bộ liên tục, dùng thứ tự chính xác theo microsecond rồi `clientId`.
+- Truy vấn danh sách phòng chỉ dùng `array-contains` theo UID và sắp xếp Inbox trong Room. Truy vấn tin dùng `createdAt` và ID theo cùng chiều. Các truy vấn hiện tại dùng index mặc định. Bổ sung composite index cùng PR khi có truy vấn yêu cầu thêm index.
 
 ## 5. UI contract: màu, chữ và layout
 

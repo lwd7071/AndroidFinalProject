@@ -95,6 +95,42 @@ Trên Windows PowerShell, thay `bash ./gradlew` bằng `.\gradlew.bat`. Không d
 
 **Smoke thủ công:** Tạo A và B với hai số khác nhau (nếu emulator còn dữ liệu, dùng số mới); đăng xuất B, vào A tìm B bằng SĐT hoặc bật **Tìm theo tên**, chọn người rồi bấm Thêm. Tắt mạng để kiểm tra danh bạ vẫn hiển thị và tra số mới báo lỗi; bật mạng lại, sửa tên/SĐT, đổi mật khẩu, chuyển EN/VI và sáng/tối. Đăng xuất A và vào B để xác nhận danh bạ của A không lộ sang B. Xem [ảnh kiểm thử UI](screenshots/phase-1-tv2/) cho chế độ sáng EN và tối VI xoay ngang ở cỡ chữ 1.3.
 
+## Kiểm tra Chat Phase 2 (TV1)
+
+Để gửi tin thật, đặt `MESSAGE_API_BASE_URL` thành base URL HTTPS của API test do TV4 bàn giao và cấu hình Firebase cùng dự án. Build thường đọc tin từ Room, gửi qua WorkManager và giữ cùng `clientId` khi kết nối lại. Luồng demo Inbox/Chat vẫn chạy được bằng `-PdemoInbox=true`.
+
+Kiểm thử bộ dữ liệu 101 tin cùng timestamp, mốc đọc và outbox với API giả trên Firebase Emulator. Chạy `npm.cmd run emulators` từ `backend` trong terminal riêng, sau đó chạy:
+
+```powershell
+# Từ thư mục gốc repo, với Android Emulator đã bật
+Set-Location backend
+node smoke/seed-phase2.mjs
+Set-Location ../android
+.\gradlew.bat :app:connectedDebugAndroidTest -PuseFirebaseEmulators=true `
+  '-Pandroid.testInstrumentationRunnerArguments.phase2Fixture=true' `
+  '-Pandroid.testInstrumentationRunnerArguments.class=vn.edu.lwd7071.androidfinalproject.data.repository.ChatSyncEmulatorTest'
+```
+
+Fixture ghi dữ liệu thử vào `demo-android-final-project` trên Auth và Firestore Emulator cục bộ. Android test dùng riêng Room in-memory. Để chạy kiểm thử phân quyền, dừng Firebase Emulator đang chạy rồi dùng `npm.cmd test` ở `backend`.
+
+Để kiểm tra UI phân trang và luồng gửi lại khi AVD mất mạng, chạy thêm `node smoke/phase2-local-api.mjs` từ `backend` ở terminal riêng. Sau khi nạp lại fixture như trên, chạy bài sau từ `android/` với **một AVD kiểm thử**. Bài kiểm thử bật/tắt chế độ máy bay trên AVD và khôi phục cấu hình mạng khi kết thúc.
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest -PuseFirebaseEmulators=true -Pphase2LocalApi=true `
+  '-Pandroid.testInstrumentationRunnerArguments.class=vn.edu.lwd7071.androidfinalproject.ui.chat.ChatUiEmulatorTest'
+```
+
+Cờ `phase2LocalApi` chỉ bật cùng Firebase Emulator trên bản debug, với API giả tại `10.0.2.2:8089`. Máy chủ fixture chỉ lắng nghe loopback, ghi vào Firestore Emulator và dùng hai tài khoản mẫu. API test của TV4 dùng cấu hình HTTPS như trên.
+
+Để thử trên hai AVD, nạp lại fixture rồi build bằng `.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest -PuseFirebaseEmulators=true -Pphase2LocalApi=true`. Cài `app/build/outputs/apk/debug/app-debug.apk` và `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` trên cả hai AVD. Nếu dùng cùng một AVD profile, khởi động cả hai bằng `-read-only` với cổng riêng. Chạy hai lệnh sau song song và thay serial theo kết quả `adb devices`.
+
+```powershell
+# Máy nhận
+adb -s emulator-5556 shell am instrument -w -e phase2TwoDevices true -e class 'vn.edu.lwd7071.androidfinalproject.ui.chat.ChatUiEmulatorTest#secondEmulatorReceivesDirectAndRepliesInGroup' vn.edu.lwd7071.androidfinalproject.test/androidx.test.runner.AndroidJUnitRunner
+# Máy gửi
+adb -s emulator-5554 shell am instrument -w -e phase2TwoDevices true -e class 'vn.edu.lwd7071.androidfinalproject.ui.chat.ChatUiEmulatorTest#workerSendsFirstDirectMessageOnceAfterAirplaneMode' vn.edu.lwd7071.androidfinalproject.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 ## Sử dụng công cụ AI
 
-Codex hỗ trợ thiết lập Gradle và ứng dụng nền, Room, hợp đồng repository, Firestore Rules, các bộ kiểm thử và tài liệu bàn giao Phase 1. Các thay đổi đi qua review của nhóm theo [SPEC §11.3](docs/SPEC.md#113-quy-chuẩn-git--khai-báo-ai).
+Codex hỗ trợ phần nền Phase 1 và triển khai Room, outbox, đồng bộ, Firestore Rules, kiểm thử và tài liệu bàn giao của TV1 trong Phase 2. Các thay đổi đi qua review của nhóm theo [SPEC §11.3](docs/SPEC.md#113-quy-chuẩn-git--khai-báo-ai).
