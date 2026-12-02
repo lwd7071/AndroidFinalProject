@@ -4,7 +4,7 @@
 
 - **Trạng thái** Chờ review.
 - **Đã làm** Chat mở 50 tin gần nhất và giữ vị trí khi tải thêm hoặc khi Activity tạo lại. Truy vấn xác nhận gửi chỉ đọc các phòng thuộc tài khoản hiện hành, kể cả khi DIRECT chưa có trên Firestore. Bổ sung API giả chạy cục bộ cho bản debug dùng Firebase Emulator.
-- **Bằng chứng** Nhánh cục bộ `feat/tv1-phase-2-chat`. Xem [cách chạy kiểm thử](../../README.md#kiểm-tra-chat-phase-2-tv1).
+- **Bằng chứng** Nhánh `feat/tv1-phase-2-chat` gửi vào `dev`. [PR #8](https://github.com/lwd7071/AndroidFinalProject/pull/8) · [Cách chạy kiểm thử](../../README.md#kiểm-tra-chat-phase-2-tv1)
 - **Kiểm thử** Cả 7 bài `AccountsSmokeTest` qua. Kiểm thử Chat qua ca mở 50 rồi tải 100 tin, tạo lại Activity và nhận tin trực tiếp với mốc đọc cập nhật. Hai emulator qua ca lưu tin DIRECT trong Room khi mất mạng, gửi lại cùng `clientId`, đối chiếu một bản ghi trên Firestore Emulator và badge 1 trên máy nhận. Máy nhận gửi tin vào nhóm mẫu và máy gửi đồng bộ được tin cùng badge 102. Qua 15/15 unit test. Android Lint có 0 lỗi, 39 cảnh báo.
 - **Còn lại** Tích hợp URL HTTPS test của TV4, kiểm tra FCM mở đúng phòng và nghiệm thu với nhóm.
 - **Bàn giao** TV2 xác nhận payload quản lý nhóm và mốc đọc. TV3 review trạng thái Chat/Inbox, phân trang và vị trí cuộn. TV4 đối chiếu hợp đồng gửi tin với API HTTPS.
