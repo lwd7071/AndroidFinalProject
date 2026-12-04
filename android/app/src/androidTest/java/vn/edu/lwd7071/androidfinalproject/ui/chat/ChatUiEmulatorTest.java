@@ -15,8 +15,10 @@ import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Source;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -26,9 +28,12 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
@@ -154,8 +159,9 @@ public final class ChatUiEmulatorTest {
                     memberships.getDocuments().stream().noneMatch(document -> direct.equals(document.getId())));
 
             try (var scenario = ActivityScenario.launch(MainActivity.class)) {
-                await("Inbox navigation", () -> visible(scenario, R.id.bottom_navigation));
-                onView(withId(R.id.contactsFragment)).perform(click());
+                await("New message in Inbox", () -> visible(scenario, R.id.inbox_new_message));
+                onView(withId(R.id.inbox_new_message)).perform(click());
+                await("contacts list", () -> visible(scenario, R.id.recycler_contacts));
                 onView(withText("Phase 2 peer")).perform(click());
                 await("peer profile", () -> visible(scenario, R.id.button_message));
                 onView(withId(R.id.button_message)).perform(click());
@@ -189,13 +195,13 @@ public final class ChatUiEmulatorTest {
                     return row != null && "SENT".equals(row.status());
                 });
                 var parent = app.container().firestore().collection("conversations").document(direct);
-                var remoteRoom = Tasks.await(parent.get(Source.SERVER), 15, TimeUnit.SECONDS);
+                var remoteRoom = awaitServerRead(() -> parent.get(Source.SERVER));
                 assertTrue(remoteRoom.exists());
                 var names = (java.util.Map<?, ?>) remoteRoom.get("memberNames");
                 assertNotNull(names);
                 assertEquals("Sync test", names.get(owner.getUid()));
                 assertEquals("Phase 2 peer", names.get(peer.uid()));
-                var serverRows = Tasks.await(parent.collection("messages").get(Source.SERVER), 15, TimeUnit.SECONDS);
+                var serverRows = awaitServerRead(() -> parent.collection("messages").get(Source.SERVER));
                 assertEquals(1, serverRows.size());
                 assertEquals(clientId, serverRows.getDocuments().get(0).getId());
             }
@@ -289,6 +295,25 @@ public final class ChatUiEmulatorTest {
     private static boolean networkAvailable(Context context) {
         var connectivity = context.getSystemService(ConnectivityManager.class);
         return connectivity.getActiveNetwork() != null;
+    }
+
+    private static <T> T awaitServerRead(Supplier<Task<T>> read) throws Exception {
+        long deadline = SystemClock.uptimeMillis() + 35_000;
+        Exception lastFailure;
+        do {
+            try {
+                long remaining = deadline - SystemClock.uptimeMillis();
+                return Tasks.await(read.get(), Math.max(1, Math.min(remaining, 5_000)), TimeUnit.MILLISECONDS);
+            } catch (TimeoutException error) {
+                lastFailure = error;
+            } catch (ExecutionException error) {
+                if (!(error.getCause() instanceof FirebaseFirestoreException firestoreError)
+                        || firestoreError.getCode() != FirebaseFirestoreException.Code.UNAVAILABLE) throw error;
+                lastFailure = error;
+            }
+            SystemClock.sleep(250);
+        } while (SystemClock.uptimeMillis() < deadline);
+        throw new AssertionError("Firestore server read did not recover after reconnect", lastFailure);
     }
 
     private static String shell(String command) throws IOException {
