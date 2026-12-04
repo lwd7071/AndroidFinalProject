@@ -42,6 +42,13 @@ Phase 2 đang tích hợp, còn chờ nghiệm thu. [PR #8](https://github.com/l
 
 Review mã còn ghi nhận ba trường hợp cần kiểm thử riêng: phân trang khi phòng đã chạm đầu lịch sử rồi nhận thêm tin, mốc đọc với bong bóng dài hơn vùng chat, và tiêu đề Inbox của người nhận chưa lưu liên hệ khi fixture DIRECT thiếu `memberNames`.
 
+### Thay đổi sau chẩn đoán
+
+- Room v3 lưu mã lỗi từ chối và đưa nhóm trống đã cache về mốc `0`. Worker tiếp tục retry khi gặp lỗi tạm thời và xác minh theo `clientId` trước khi báo thất bại nếu kết quả lần gửi trước chưa rõ.
+- Chat có thể tải lại trang khi tin mới đẩy dòng cũ khỏi cửa sổ hiện tại. Với bong bóng cao hơn màn hình, mốc đọc cập nhật khi cuộn đến cuối bong bóng.
+- Fixture DIRECT ghi tên cả hai thành viên. Bài gửi sau chế độ máy bay đợi Firestore đọc được từ server rồi kiểm tra số bản ghi, `clientId` và tên thành viên.
+- Kiểm tra bản sửa qua 18/18 unit test và 10 bài trên một Android Emulator, gồm migration v1/v2, chat sync, nhóm trống, phân trang, tin dài và gửi sau chế độ máy bay với API fixture.
+
 ### Việc còn chờ trước nghiệm thu
 
 - TV4 bàn giao endpoint Vercel HTTPS, chốt payload DIRECT và kiểm thử xác thực, idempotency và FCM. TV1 chạy lại outbox với endpoint này.
