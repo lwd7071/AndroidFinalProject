@@ -28,7 +28,7 @@ public final class InboxToChatEspressoTest {
             onView(withText(R.string.chat_failed_retry)).perform(click());
             onView(withId(R.id.chat_input)).perform(replaceText("  Test chat  "));
             onView(withId(R.id.chat_send)).perform(click());
-            eventually(() -> onView(withText("Test chat")).check(matches(isDisplayed())));
+            eventually(() -> onView(allOf(withId(R.id.chat_bubble), withText("Test chat"))).check(matches(isDisplayed())));
             onView(withId(R.id.chat_input)).check(matches(withText("")));
         }
     }
