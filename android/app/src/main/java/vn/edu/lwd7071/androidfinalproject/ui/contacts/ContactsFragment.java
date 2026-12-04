@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Collections;
 
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
+import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.core.UiState;
 import vn.edu.lwd7071.androidfinalproject.data.repository.UserRepository;
@@ -59,6 +60,9 @@ public final class ContactsFragment extends Fragment {
         binding.recyclerContacts.setAdapter(adapter);
         binding.buttonAddContact.setOnClickListener(v -> NavHostFragment.findNavController(this)
                 .navigate(ContactsFragmentDirections.actionContactsToAddContact()));
+        binding.buttonCreateGroup.setVisibility(BuildConfig.DEMO_INBOX ? View.VISIBLE : View.GONE);
+        binding.buttonCreateGroup.setOnClickListener(v -> NavHostFragment.findNavController(this)
+                .navigate(R.id.createGroupFragment));
         binding.inputSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {

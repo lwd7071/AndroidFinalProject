@@ -28,6 +28,19 @@
         <action android:id="@+id/action_contacts_to_add_contact"
             app:destination="@id/addContactFragment" />
     </fragment>
+    <fragment android:id="@+id/createGroupFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.group.CreateGroupFragment"
+        android:label="@string/group_create" />
+    <fragment android:id="@+id/groupInfoFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.group.GroupInfoFragment"
+        android:label="@string/group_info">
+        <argument android:name="conversationId" app:argType="string" />
+    </fragment>
+    <fragment android:id="@+id/addMemberFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.group.AddMemberFragment"
+        android:label="@string/group_add">
+        <argument android:name="conversationId" app:argType="string" />
+    </fragment>
     <fragment android:id="@+id/profileFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
         android:label="@string/nav_profile" />

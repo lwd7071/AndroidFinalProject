@@ -40,6 +40,11 @@ public final class ChatFragment extends Fragment {
         String id = conversationId();
         boolean embedded = getParentFragment() instanceof vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment;
         binding.chatPaneTitle.setVisibility(embedded ? View.VISIBLE : View.GONE);
+        binding.chatGroupInfo.setVisibility(BuildConfig.DEMO_INBOX && id.startsWith("demo-group") ? View.VISIBLE : View.GONE);
+        binding.chatGroupInfo.setOnClickListener(v ->
+                androidx.navigation.fragment.NavHostFragment.findNavController(this)
+                        .navigate(R.id.groupInfoFragment,
+                                new vn.edu.lwd7071.androidfinalproject.ui.group.GroupInfoFragmentArgs.Builder(id).build().toBundle()));
         var app = (ChatApplication) requireActivity().getApplication();
         var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(ChatViewModel.class,
                 extras -> new ChatViewModel(id, BuildConfig.DEMO_INBOX,

@@ -7,6 +7,10 @@
         android:layout_height="wrap_content" android:paddingVertical="12dp"
         android:accessibilityHeading="true" android:textAppearance="?attr/textAppearanceTitleLarge"
         android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/chat_group_info"
+        style="?attr/borderlessButtonStyle" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:minHeight="48dp"
+        android:text="@string/group_info" android:visibility="gone" />
     <TextView android:id="@+id/chat_notice" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:paddingVertical="8dp"
         android:accessibilityLiveRegion="polite" />
