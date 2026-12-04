@@ -139,7 +139,7 @@ public final class ChatRemote {
 
     private static RoomHeader header(DocumentSnapshot doc, String uid) {
         List<?> participants = doc.get("participantIds") instanceof List<?> values ? values : java.util.Collections.emptyList();
-        List<?> admins = doc.get("adminIds") instanceof List<?> values ? values : List.of();
+        List<?> admins = doc.get("adminIds") instanceof List<?> values ? values : java.util.Collections.emptyList();
         Map<?, ?> names = map(doc.get("memberNames"));
         Map<?, ?> avatars = map(doc.get("memberAvatars"));
         String type = Objects.requireNonNull(doc.getString("type"), "Missing conversation type");
