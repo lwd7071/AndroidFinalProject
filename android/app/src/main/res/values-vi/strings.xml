@@ -1,4 +1,5 @@
 <resources>
+    <string name="inbox_select_conversation">Chọn một cuộc trò chuyện</string>
     <string name="app_name">Chat</string>
     <string name="foundation_title">Thiết lập Chat</string>
     <string name="foundation_description">Phần nền Android đã sẵn sàng. Đăng nhập và danh bạ sẽ hiển thị sau khi tích hợp.</string>

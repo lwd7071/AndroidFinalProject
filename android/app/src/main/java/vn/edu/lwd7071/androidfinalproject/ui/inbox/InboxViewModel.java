@@ -27,6 +27,11 @@ public final class InboxViewModel extends ViewModel {
         render();
         screen.addSource(repository.observeInbox(), state -> {
             snapshot = state;
+            String selected = selectedConversation().getValue();
+            if (selected != null && state instanceof UiState.Content<List<InboxItem>> content
+                    && content.data().stream().noneMatch(room -> selected.equals(room.conversationId()))) {
+                selectConversation(null);
+            }
             render();
         });
     }
@@ -36,6 +41,8 @@ public final class InboxViewModel extends ViewModel {
     void refresh() { repository.refresh(); }
     String query() { return saved.contains("query") ? saved.get("query") : ""; }
     boolean unreadOnly() { return Boolean.TRUE.equals(saved.get("unreadOnly")); }
+    LiveData<String> selectedConversation() { return saved.getLiveData("selectedConversation"); }
+    void selectConversation(String id) { saved.set("selectedConversation", id); }
 
     void setQuery(String query) {
         saved.set("query", query);

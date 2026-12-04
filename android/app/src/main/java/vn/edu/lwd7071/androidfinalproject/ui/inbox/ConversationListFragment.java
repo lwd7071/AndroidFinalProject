@@ -15,10 +15,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
-import vn.edu.lwd7071.androidfinalproject.databinding.FragmentInboxBinding;
+import vn.edu.lwd7071.androidfinalproject.databinding.InboxContentBinding;
+import vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragment;
 
 public final class ConversationListFragment extends Fragment {
-    private FragmentInboxBinding binding;
+    private InboxContentBinding binding;
     private ConnectivityManager connectivity;
     private ConnectivityManager.NetworkCallback callback;
     private InboxViewModel.Screen screen;
@@ -26,16 +27,28 @@ public final class ConversationListFragment extends Fragment {
     public ConversationListFragment() { super(R.layout.fragment_inbox); }
 
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
-        binding = FragmentInboxBinding.bind(view);
+        binding = InboxContentBinding.bind(view.findViewById(R.id.inbox_content));
         var app = (ChatApplication) requireActivity().getApplication();
         var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(InboxViewModel.class,
                 extras -> new InboxViewModel(app.container().inboxRepository(),
                         SavedStateHandleSupport.createSavedStateHandle(extras))));
         var model = new ViewModelProvider(this, factory).get(InboxViewModel.class);
         var nav = NavHostFragment.findNavController(this);
+        View pane = view.findViewById(R.id.inbox_chat_pane);
+        if (pane != null) model.selectedConversation().observe(getViewLifecycleOwner(), id -> {
+            view.findViewById(R.id.inbox_select_conversation).setVisibility(id == null ? View.VISIBLE : View.GONE);
+            var manager = getChildFragmentManager();
+            Fragment current = manager.findFragmentById(R.id.inbox_chat_pane);
+            if (id == null && current != null) manager.beginTransaction().remove(current).commit();
+            else if (id != null && (!(current instanceof ChatFragment chat) || !id.equals(chat.conversationId()))) {
+                manager.beginTransaction().setReorderingAllowed(true)
+                        .replace(R.id.inbox_chat_pane, ChatFragment.forPane(id)).commit();
+            }
+        });
         var adapter = new InboxAdapter(id -> {
             if (nav.getCurrentDestination() != null && nav.getCurrentDestination().getId() == R.id.inboxFragment) {
-                nav.navigate(ConversationListFragmentDirections.actionInboxToConversation(id));
+                if (pane != null) model.selectConversation(id);
+                else nav.navigate(ConversationListFragmentDirections.actionInboxToConversation(id));
             }
         });
         adapter.setStateRestorationPolicy(androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);

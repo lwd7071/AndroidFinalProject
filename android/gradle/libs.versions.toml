@@ -14,6 +14,7 @@ testCore = "1.7.0"
 espresso = "3.7.0"
 work = "2.11.2"
 swiperefresh = "1.2.0"
+slidingpane = "1.2.0"
 
 [libraries]
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
@@ -28,6 +29,7 @@ androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 guava-android = { module = "com.google.guava:guava", version = "33.5.0-android" }
 androidx-swiperefresh = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefresh" }
+androidx-slidingpane = { module = "androidx.slidingpanelayout:slidingpanelayout", version.ref = "slidingpane" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-firestore = { module = "com.google.firebase:firebase-firestore" }

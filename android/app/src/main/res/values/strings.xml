@@ -1,4 +1,5 @@
 <resources>
+    <string name="inbox_select_conversation">Select a conversation</string>
     <string name="app_name">Chat</string>
     <string name="foundation_title">Chat setup</string>
     <string name="foundation_description">The Android foundation is ready. Sign-in and contacts will appear here after integration.</string>

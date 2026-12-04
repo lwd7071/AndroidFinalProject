@@ -87,6 +87,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.guava.android)
     implementation(libs.androidx.swiperefresh)
+    implementation(libs.androidx.slidingpane)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))
