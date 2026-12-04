@@ -81,10 +81,12 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 4.2 Trò chuyện 1-1 — `ChatFragment` với `DIRECT`
 
-**Phạm vi bản demo TV3:** Từ Inbox mở Chat bằng `conversationId`, tiêu đề lấy theo snapshot Inbox. Hai phòng mẫu Mai/An có lịch sử chữ riêng, gửi thử với `SENDING → SENT` và một tin `FAILED` để thử lại cùng ID. Draft giữ qua xoay màn hình, tin gửi thử chỉ tồn tại trong ViewModel, không ghi Room hay gửi mạng. Khi tắt `-PdemoInbox=true`, hoặc mở phòng GROUP/chưa tồn tại, màn báo chưa khả dụng và khóa composer. Những hành vi bên dưới là đặc tả đích cho Chat thật, chưa được bản demo triển khai.
+**Phạm vi bản demo TV3 (`-PdemoInbox=true`).** Từ Inbox mở Chat bằng `conversationId`, tiêu đề lấy theo snapshot Inbox. Hai phòng mẫu Mai/An có lịch sử chữ riêng, gửi thử với `SENDING → SENT` và một tin `FAILED` để thử lại cùng ID. Draft giữ qua xoay màn hình, tin gửi thử chỉ tồn tại trong ViewModel.
+
+**Chat chữ Phase 2.** Khi Firebase và API gửi tin đã được cấu hình, composer dùng outbox cho DIRECT và GROUP. Phòng chưa có trong Room hoặc bản build thiếu cấu hình gửi sẽ khóa composer.
 
 - **Bố cục:** toolbar Quay lại, avatar/tên người kia, nút Gọi điện; danh sách tin có ngày ngăn nhóm; composer gồm Đính kèm, ô nhập, Gửi. Tin mình bên phải, tin nhận bên trái, max 80% chiều rộng. Không hiện “Đang hoạt động” vì chưa có presence trong schema.
-- **Hành vi:** cuộn lên tải trang cũ 50 tin; chạm ảnh/video/file/vị trí mở màn tương ứng; giữ tin mở menu “Sao chép” / “Chia sẻ”; Đính kèm mở sheet 4.4. Gửi text trim, rỗng thì nút disabled. Draft giữ qua xoay màn hình.
+- **Hành vi.** Khi mở Chat hiển thị tối đa 50 tin gần nhất. Vuốt lên đầu danh sách để tải thêm tối đa 50 tin và giữ vị trí đang đọc. Activity tạo lại giữ số trang đã mở, vị trí cuộn và draft. Cập nhật mốc đọc tới tin đã xác nhận và hiển thị trọn vẹn khi Chat đang hoạt động. Chạm ảnh/video/file/vị trí mở màn tương ứng. Giữ tin mở menu “Sao chép” / “Chia sẻ”. Đính kèm mở sheet 4.4. Gửi text sau trim, khóa nút Gửi khi nội dung rỗng.
 - **Trạng thái:** `SENDING` = icon + “Đang gửi”, `SENT` = icon + “Đã gửi”, `FAILED` = icon lỗi + “Gửi thất bại · Thử lại”; retry giữ bubble và `clientId`. Offline vẫn cho nhập/gửi vào outbox; lỗi không có cache có Thử lại. Tin media chờ upload hiện preview local và tiến trình đơn giản.
 - **Retry:** chỉ chuyển sang “Đã gửi” sau khi Worker/API xác nhận thành công.
 

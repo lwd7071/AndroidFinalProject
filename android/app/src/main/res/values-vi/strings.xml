@@ -29,6 +29,8 @@
     <string name="inbox_offline">Đang offline. Hiển thị cuộc trò chuyện đã lưu.</string>
     <string name="inbox_stale">Không thể cập nhật. Hiển thị cuộc trò chuyện đã lưu.</string>
     <string name="inbox_error">Không thể tải cuộc trò chuyện.</string>
+    <string name="inbox_retry">Thử lại</string>
+    <string name="chat_action_error">Không thể hoàn tất thao tác trò chuyện. Hãy thử lại.</string>
     <string name="inbox_unknown_title">Cuộc trò chuyện</string>
     <string name="inbox_no_preview">Chưa có tin nhắn</string>
     <string name="inbox_sender_preview">%1$s: %2$s</string>

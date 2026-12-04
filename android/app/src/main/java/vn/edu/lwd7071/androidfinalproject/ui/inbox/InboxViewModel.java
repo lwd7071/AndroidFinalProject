@@ -14,13 +14,15 @@ import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 
 public final class InboxViewModel extends ViewModel {
     record Screen(List<InboxItem> items, boolean loading, boolean hasCache, boolean failed,
-                  boolean filtered) {}
+                  boolean filtered, boolean refreshing) {}
 
     private final SavedStateHandle saved;
+    private final InboxRepository repository;
     private final MediatorLiveData<Screen> screen = new MediatorLiveData<>();
     private UiState<List<InboxItem>> snapshot = new UiState.Loading<>();
 
     public InboxViewModel(InboxRepository repository, SavedStateHandle saved) {
+        this.repository = repository;
         this.saved = saved;
         render();
         screen.addSource(repository.observeInbox(), state -> {
@@ -30,6 +32,8 @@ public final class InboxViewModel extends ViewModel {
     }
 
     LiveData<Screen> screen() { return screen; }
+    boolean canRefresh() { return repository.canRefresh(); }
+    void refresh() { repository.refresh(); }
     String query() { return saved.contains("query") ? saved.get("query") : ""; }
     boolean unreadOnly() { return Boolean.TRUE.equals(saved.get("unreadOnly")); }
 
@@ -52,7 +56,7 @@ public final class InboxViewModel extends ViewModel {
         screen.setValue(new Screen(rows == null ? java.util.Collections.emptyList()
                 : filter(rows, query, unreadOnly()), snapshot instanceof UiState.Loading<?>,
                 rows != null, snapshot instanceof UiState.Error<?> || snapshot instanceof UiState.Stale<?>,
-                unreadOnly() || !query.trim().isEmpty()));
+                unreadOnly() || !query.trim().isEmpty(), snapshot instanceof UiState.Refreshing<?>));
     }
 
     static List<InboxItem> filter(List<InboxItem> items, String query, boolean unreadOnly) {

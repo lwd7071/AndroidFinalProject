@@ -7,4 +7,6 @@ import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 
 public interface InboxRepository {
     LiveData<UiState<List<InboxItem>>> observeInbox();
+    default boolean canRefresh() { return false; }
+    default void refresh() {}
 }

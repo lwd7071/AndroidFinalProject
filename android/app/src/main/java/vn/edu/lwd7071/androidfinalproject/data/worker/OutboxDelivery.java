@@ -1,0 +1,43 @@
+package vn.edu.lwd7071.androidfinalproject.data.worker;
+
+import java.io.IOException;
+import vn.edu.lwd7071.androidfinalproject.data.local.entity.MessageEntity;
+import vn.edu.lwd7071.androidfinalproject.data.remote.MessageApi;
+
+public final class OutboxDelivery {
+    public static final int MAX_ATTEMPTS = 3;
+
+    public enum Status { SENT, FAILED, RETRY }
+    public record Decision(Status status, Long receiptMillis, MessageEntity confirmed) {}
+
+    public interface Attempt {
+        MessageApi.Reply send(boolean refreshToken) throws IOException, InterruptedException;
+        MessageEntity findConfirmation() throws IOException, InterruptedException;
+    }
+
+    private OutboxDelivery() {}
+
+    public static Decision deliver(int previousAttempts, Attempt attempt) throws InterruptedException {
+        if (previousAttempts >= MAX_ATTEMPTS) return verify(attempt);
+        try {
+            MessageApi.Reply response = attempt.send(false);
+            if (response.status() == 401) response = attempt.send(true);
+            if (response.createdAtMillis() != null) return new Decision(Status.SENT, response.createdAtMillis(), null);
+            if (response.status() != 503) return new Decision(Status.FAILED, null, null);
+        } catch (IOException temporary) {
+            // The server may have committed before the transport failed.
+        }
+        return previousAttempts + 1 >= MAX_ATTEMPTS ? verify(attempt) : new Decision(Status.RETRY, null, null);
+    }
+
+    private static Decision verify(Attempt attempt) throws InterruptedException {
+        try {
+            MessageEntity confirmed = attempt.findConfirmation();
+            return confirmed == null ? new Decision(Status.FAILED, null, null)
+                    : new Decision(Status.SENT, null, confirmed);
+        } catch (IOException unavailable) {
+            // An unreachable server is not proof that the message is missing.
+            return new Decision(Status.RETRY, null, null);
+        }
+    }
+}

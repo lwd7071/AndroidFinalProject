@@ -12,6 +12,7 @@ import java.util.List;
 
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationMemberEntity;
+import vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatSyncState;
 
 @Dao
 public interface ConversationDao {
@@ -36,14 +37,45 @@ public interface ConversationDao {
     record InboxRow(@Embedded ConversationEntity conversation, String peerName, String senderName) {}
 
     @Query("""
-            SELECT c.*, p.displayName AS peerName, s.displayName AS senderName
+            SELECT c.*, COALESCE(p.displayName, NULLIF(mp.displayName, '')) AS peerName,
+                    COALESCE(s.displayName, NULLIF(ms.displayName, '')) AS senderName
             FROM conversations c
             LEFT JOIN users p ON p.uid = c.peerUserId
             LEFT JOIN users s ON s.uid = c.lastMessageSenderId
+            LEFT JOIN conversation_members mp ON mp.conversationId = c.id AND mp.userId = c.peerUserId
+            LEFT JOIN conversation_members ms ON ms.conversationId = c.id AND ms.userId = c.lastMessageSenderId
             ORDER BY c.lastMessageAt DESC, c.id ASC
             """)
     LiveData<List<InboxRow>> observeInboxRows();
 
     @Query("DELETE FROM conversations WHERE id = :id")
     void delete(String id);
+
+    @Query("SELECT * FROM conversations WHERE id = :id")
+    ConversationEntity find(String id);
+
+    @Query("SELECT isRemoteCreated FROM conversations WHERE id = :id")
+    LiveData<Boolean> observeRemoteCreated(String id);
+
+    @Query("SELECT id FROM conversations WHERE isRemoteCreated = 1")
+    List<String> remoteIds();
+
+    @Query("DELETE FROM conversation_members WHERE conversationId = :id")
+    void clearMembers(String id);
+
+    @Query("SELECT * FROM chat_sync_state WHERE conversationId = :id")
+    ChatSyncState syncState(String id);
+
+    @Upsert
+    void upsertSyncState(ChatSyncState state);
+
+    @Query("UPDATE conversations SET unreadCount = :count, myLastReadAt = :lastReadAt WHERE id = :id")
+    void updateUnread(String id, int count, Long lastReadAt);
+
+    @Query("""
+            UPDATE conversations SET lastMessageAt = :millis, lastMessageText = :preview,
+                lastMessageType = 'TEXT', lastMessageSenderId = :uid
+            WHERE id = :id AND lastMessageAt <= :millis
+            """)
+    void updatePreview(String id, String uid, String preview, long millis);
 }

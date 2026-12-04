@@ -27,14 +27,21 @@
         android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
         android:paddingVertical="4dp" android:visibility="gone" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <androidx.recyclerview.widget.RecyclerView android:id="@+id/inbox_list"
-            android:layout_width="match_parent" android:layout_height="match_parent" />
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/inbox_refresh"
+            android:layout_width="match_parent" android:layout_height="match_parent">
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/inbox_list"
+                android:layout_width="match_parent" android:layout_height="match_parent" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
         <ProgressBar android:id="@+id/inbox_progress" android:layout_gravity="center"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <TextView android:id="@+id/inbox_status" android:layout_gravity="center"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:gravity="center" android:accessibilityLiveRegion="polite" android:visibility="gone" />
     </FrameLayout>
+    <com.google.android.material.button.MaterialButton android:id="@+id/inbox_retry"
+        style="@style/Widget.Material3.Button.TextButton" android:layout_gravity="center_horizontal"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/inbox_retry" android:visibility="gone" />
     <com.google.android.material.button.MaterialButton android:id="@+id/inbox_new_message"
         android:layout_gravity="end" android:layout_width="wrap_content"
         android:layout_height="wrap_content" android:text="@string/inbox_new_message" />

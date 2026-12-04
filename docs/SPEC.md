@@ -198,7 +198,7 @@ flowchart LR
 
 > [!IMPORTANT]
 > **Quy chuẩn Kiểu thời gian Thống nhất (Firestore `Timestamp` ↔ Room `long`):**
-> - **Trên Firestore:** Mọi mốc thời gian server (`createdAt`, `updatedAt`, `addedAt`, `lastMessageAt` và các giá trị trong `lastReadAt`) bắt buộc lưu kiểu **`com.google.firebase.Timestamp`** bằng `FieldValue.serverTimestamp()` (hoặc `@ServerTimestamp`), **không lưu `long` giờ máy client** để tránh lệch đồng hồ giữa các thiết bị.
+> - **Trên Firestore:** `createdAt`, `updatedAt`, `addedAt` và `lastMessageAt` dùng `Timestamp` của server. Mỗi giá trị `lastReadAt` dùng `createdAt` đã được server lưu của tin ứng với `lastReadIds`. Giờ máy client chỉ dùng tạm trong Room khi chờ gửi.
 > - **Khi đọc về App (DTO → Room):** Dùng `snapshot.getTimestamp(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)` rồi đổi sang `long` epoch milliseconds (`ts.toDate().getTime()`) để lưu vào SQLite `INTEGER` (`Instant` qua `Converters`).
 > - **Khi truy vấn Firestore theo thời gian:** So sánh `createdAt` bằng Firestore `Timestamp`, không truyền `long` epoch trực tiếp. Phân trang message dùng `DocumentSnapshot` làm cursor để phân biệt các tin có cùng timestamp; cách lấy lại cursor sau khi app khởi động lại được quy định ở §6.3 và §7.3.
 
@@ -265,6 +265,7 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
 | `lastMessageSenderId` | `String?` | UID người gửi tin cuối |
 | `lastMessageAt` | `Timestamp` | `FieldValue.serverTimestamp()` của tin cuối (dùng sắp xếp danh sách) |
 | `lastReadAt` | `Map<String, Timestamp>` | Map `uid -> Timestamp` lần cuối user đọc phòng này (phục vụ tính chưa đọc) |
+| `lastReadIds` | `Map<String, String>` | Map `uid -> clientId` của tin đã hiển thị, dùng phân biệt nhiều tin cùng timestamp |
 | `createdAt` | `Timestamp` | `FieldValue.serverTimestamp()` thời điểm tạo phòng |
 
 #### Subcollection `conversations/{convId}/messages/{clientId}`
@@ -294,7 +295,7 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
 
 ### 5.2 Room Local Database Schema (`ChatDatabase`)
 
-`@Database(entities = {UserEntity.class, ContactEntity.class, ConversationEntity.class, ConversationMemberEntity.class, MessageEntity.class}, version = 1, exportSchema = true)`
+`ChatDatabase` dùng phiên bản 2 và export schema. Migration từ v1 thêm mốc đồng bộ cho từng phòng và thứ tự chính xác của tin server, giữ lại các tin chờ gửi đã lưu.
 
 1. **`users` (`UserEntity`)**: `uid` (PK), `email` (nullable, chỉ lưu cho tài khoản của phiên hiện tại), `phone` (Index), `displayName`, `avatarUrl`, `updatedAt` (`long` epoch ms).
 2. **`contacts` (`ContactEntity`)**: `contactUid` (PK), `addedAt` (`long` epoch ms, JOIN với `users` để hiển thị danh bạ).
@@ -310,6 +311,8 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
    - `serverCreatedAt` (`Long` nullable — chỉ có giá trị khi `!snapshot.getMetadata().hasPendingWrites()`, dùng cùng `clientId` làm mốc đồng bộ/phân trang; không dùng timestamp đơn lẻ làm cursor)
    - `status` (`SENDING` | `SENT` | `FAILED`)
    - `retryCount` (`int`, mặc định `0`)
+   - `serverOrderMicros` (`Long` nullable) giữ timestamp chính xác của snapshot Firestore để sắp xếp và tính chưa đọc. Phản hồi HTTP chỉ có epoch ms và chưa điền cột này.
+6. **`chat_sync_state` (`ChatSyncState`)**: khóa theo `conversationId`, lưu `catchUpClientId` của đoạn đã đồng bộ liên tục và cặp `lastReadMicros`/`lastReadClientId` của tài khoản hiện tại.
 
 #### Quy tắc Khởi tạo Phòng Chat 1-1 (Chống lỗi `ForeignKey` & Mất phòng phía người nhận)
 1. **Ở Local (Trước khi mở `ChatFragment`):** Khi bấm *"Nhắn tin"* từ Danh bạ / Kết quả tìm kiếm / Hồ sơ người dùng, bắt buộc gọi `ConversationRepository.getOrCreateDirectConversation(peerUser)` chạy trên `diskIO` để `INSERT OR IGNORE` dòng `ConversationEntity` (`direct_{min}_{max}`) vào Room **trước khi** điều hướng sang `ChatFragment`. Nhờ vậy, gửi tin nhắn đầu tiên (kể cả khi đang offline) không bao giờ vi phạm `FOREIGN KEY -> conversations(id)`.
@@ -358,9 +361,9 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
   - Hỗ trợ `SwipeRefreshLayout` kéo để đồng bộ mới nhất.
 - **Màn hình Chat chi tiết (`ChatFragment`):**
   - Mở bằng Safe Args chỉ truyền `conversationId` (với chat 1-1 mới, đã gọi `getOrCreateDirectConversation` lưu dòng nháp vào Room trước khi mở).
-  - Khi mở phòng: gọi `markAsRead(conversationId)` (cập nhật riêng `lastReadAt.{myUid} = FieldValue.serverTimestamp()` lên Firestore nếu phòng đã có trên remote, rồi đồng bộ mốc đọc server về Room và tính lại `unreadCount`; có thể hiển thị 0 tạm thời trong lúc chờ xác nhận).
+  - Khi tin server đã hiển thị, gọi `markAsRead(conversationId, visibleClientId)` với ID của tin đó. Chỉ tiến mốc trong phần lịch sử đã đồng bộ liên tục. Ghi `lastReadAt.{myUid}` bằng `createdAt` của tin và `lastReadIds.{myUid}` bằng ID tin, rồi tính lại `unreadCount` sau xác nhận.
   - **Realtime:** `SnapshotListener` lắng nghe 50 tin nhắn mới nhất của phòng và `upsert` vào Room; listener không thay thế bước đồng bộ tin bị lỡ ở §7.3.
-  - **Phân trang 50 tin cũ (`PAGE_SIZE = 50`):** Query `orderBy("createdAt", DESC).limit(50)`, giữ `DocumentSnapshot` cuối trang rồi dùng `startAfter(lastSnapshot)` cho trang tiếp. Lưu `(clientId, serverCreatedAt)` của tin server cũ nhất ở Room; sau khi app khởi động lại, lấy lại document theo `clientId` để khôi phục snapshot trước khi tải trang cũ. Không dùng riêng `whereLessThan("createdAt", oldestServerTime)` vì nhiều tin có thể cùng timestamp.
+  - **Phân trang 50 tin (`PAGE_SIZE = 50`):** Chat đọc tối đa 50 tin mới nhất lúc mở màn và mở rộng theo từng lượt vuốt, ưu tiên tin đã có trong Room. Khi cần tải thêm, dùng `createdAt DESC, documentId DESC`, `limit(50)` và `startAfter(DocumentSnapshot)` của tin server cũ nhất trong Room. Khôi phục snapshot theo `clientId` khi app mở lại. Giới hạn hiển thị và dòng đang xem được giữ khi tạo lại Activity.
   - **Trạng thái tin nhắn gửi đi:** Hiển thị rõ icon/nhãn `Đang gửi` (`SENDING`), `Đã gửi` (`SENT`), `Gửi thất bại — Chạm để thử lại` (`FAILED`).
   - **Chat nhóm (`CreateGroupFragment`, `GroupInfoFragment`):**
     - Tạo nhóm: đặt tên nhóm (bắt buộc), chọn `>= 2` thành viên từ danh bạ/tìm kiếm, tùy chọn ảnh nhóm (`adminIds` khởi tạo chứa `myUid`).
@@ -410,14 +413,14 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
 
 ### 7.2 Hàng chờ Outbox (`SendMessageWorker`)
 - Hằng số `MAX_ATTEMPTS = 3`.
-- Enqueue bằng `workManager.enqueueUniqueWork("send-messages", ExistingWorkPolicy.APPEND_OR_REPLACE, request)` để giữ đúng thứ tự yêu cầu gửi từ một thiết bị.
+- Enqueue bằng `workManager.enqueueUniqueWork("send-messages:" + uid, ExistingWorkPolicy.APPEND_OR_REPLACE, request)` sau khi Room ghi thành công. Khi mở lại app, lên lịch cho các dòng `SENDING` của phiên hiện tại. Khi rời phiên, hủy hàng chờ của UID cũ trước khi xóa Room.
 - `Constraints`: `NetworkType.CONNECTED`; `BackoffPolicy.EXPONENTIAL` khởi đầu `10 giây`.
-- Nếu `getRunAttemptCount() + 1 >= MAX_ATTEMPTS`: kiểm tra lại message theo `clientId` trên server trước khi đánh dấu `FAILED`; nếu đã tồn tại thì đánh dấu `SENT`, nếu chưa thì `FAILED` và trả về `Result.success()` để giải phóng hàng chờ. Người dùng có thể bấm *"Thử lại"* để enqueue lại cùng `clientId`.
+- Lưu số lần gửi trong Room. Hết lần gửi do lỗi tạm thời thì kiểm tra message theo `clientId`: xác nhận có thì `SENT`, xác nhận thiếu thì `FAILED`. Khi chưa xác minh được, giữ `SENDING` và chỉ thử lại bước kiểm tra. *Thử lại* thủ công giữ `clientId` và đặt lại số lần thử.
 
 ### 7.3 Kết nối lại & Đồng bộ tin nhắn bị lỡ
 - `NetworkMonitor` lắng nghe sự kiện có mạng trở lại (`onAvailable`) → `ConversationRepository.syncAll()` rồi `MessageRepository.syncMissedMessages(conversationId)` cho **mọi phòng** mà user còn là thành viên, kể cả phòng không mở. Đồng bộ này cũng chạy sau đăng nhập hoặc mở lại app, không chỉ khi nhận `onAvailable`.
-- Với từng phòng, dùng tin server mới nhất trong Room làm cursor. Lấy `DocumentSnapshot` của document đó theo `clientId`, query `orderBy("createdAt", ASC).startAfter(snapshot).limit(50)` và tiếp tục đến khi trang trả về ít hơn 50. Nếu Room chưa có tin server, tải từ đầu theo từng trang. Sau mỗi trang, `upsertByClientId` vào Room; các tin trùng timestamp vẫn được kéo đủ nhờ snapshot cursor.
-- `unreadCount` được tính lại từ các tin đã đồng bộ có `serverCreatedAt > myLastReadAt` và `senderId != myUid`; nếu chưa có `myLastReadAt`, tính từ tất cả tin server trong phòng. Chỉ công bố số đếm là đã đồng bộ khi tải xong các trang mới hơn mốc đọc. Khi phòng đang mở, cập nhật read marker sau khi nhận tin mới để badge không tăng sai.
+- Với từng phòng, dùng `catchUpClientId` riêng để lấy `DocumentSnapshot`, query tăng dần theo `createdAt` rồi ID tài liệu, với `startAfter(snapshot).limit(50)`. Trang tin và mốc catch-up ghi trong cùng giao dịch Room. Listener thời gian thực có thể ghi 50 tin mới nhất trước lượt đồng bộ nhưng không đổi mốc catch-up. Nếu không có mốc hợp lệ, tải lại từ trang đầu và upsert theo ID.
+- `unreadCount` tính tin server do người khác gửi, sau cặp mốc đọc và trong phần lịch sử đã đồng bộ liên tục. Chỉ công bố số đếm sau khi hoàn tất lượt bắt kịp hoặc sau khi cập nhật mốc đọc. Với timestamp trùng nhau, so sánh ID tin để xác định thứ tự.
 - Firestore SDK tự động kết nối lại `SnapshotListener` theo thời gian chờ tăng dần (exponential backoff).
 
 ---
@@ -458,10 +461,10 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
      - Kiểm thử Rules Emulator cho tạo hồ sơ/index đồng thời, tiếp tục đăng ký dở dang, đổi SĐT hợp lệ, số đã có chủ, sửa `uid`/`email`, và các ghi riêng lẻ cố làm lệch hồ sơ với index. [Rules cho atomic operations](https://firebase.google.com/docs/firestore/security/rules-conditions), [giới hạn field](https://firebase.google.com/docs/firestore/security/rules-fields).
    - **`users/{uid}/contacts/{contactUid}`:**
      - `allow read, write: if isSignedIn() && request.auth.uid == uid;`
-   - **`conversations/{convId}`:** Phase 1 chỉ có quyền đọc theo thành viên. Các quyền ghi hội thoại và đọc tin bên dưới bắt đầu ở Phase 2.
+   - **`conversations/{convId}`:** Quyền theo thành viên và quản trị viên nhóm ở Phase 2.
      - `allow get/list`: chỉ thành viên; query danh sách phải có `whereArrayContains("participantIds", myUid)` vì Rules không lọc kết quả hộ client.
      - `allow create`: Android chỉ tạo `GROUP`, `adminIds` ban đầu chỉ chứa người tạo, `participantIds` chứa người tạo và tối thiểu 2 người khác; `DIRECT` đầu tiên do Vercel tạo khi gửi tin.
-     - `allow update`: thành viên chỉ được đổi `lastReadAt` của **chính UID mình**; admin nhóm được đổi `title`, `avatarUrl`, `participantIds`, `adminIds`, `memberNames`, `memberAvatars` với invariant `adminIds` là tập con của `participantIds`; thành viên thường được tự rời nhóm bằng cách xóa đúng UID mình khỏi `participantIds` và `adminIds`, không xóa ai khác. Mọi nhánh kiểm tra field qua `request.resource.data.diff(resource.data).affectedKeys().hasOnly(...)`; với `lastReadAt`, kiểm tra thêm diff của map con chỉ thay đổi key `request.auth.uid`. Không nhánh client nào được sửa `lastMessage*`, `type`, `id` hoặc `createdAt`.
+     - `allow update`: thành viên chỉ được tiến cặp `lastReadAt`/`lastReadIds` của UID mình tới một tin thực trong phòng. Admin nhóm được đổi thông tin và thành viên, với ít nhất một admin thuộc tập thành viên. Thành viên có thể tự rời bằng cách xóa đúng UID mình khỏi danh sách và bản đồ thành viên. Không nhánh client nào được sửa `lastMessage*`, `type`, `id` hoặc `createdAt`.
    - **`conversations/{convId}/messages/{clientId}`:** `allow get/list` khi user còn trong `participantIds` của phòng; `allow create/update/delete: if false` cho Android. Chỉ Firebase Admin SDK trên Vercel được ghi message; Admin SDK vượt qua Firestore Security Rules, nên API **bắt buộc** tự xác thực ID token, kiểm tra membership và validate payload trước khi ghi.
 2. **Bảo mật phía Android & Fallback Cấu hình Chấm bài (OWASP Mobile Top 10 / Session 6):**
    - `android:allowBackup="false"` trong `AndroidManifest.xml`.

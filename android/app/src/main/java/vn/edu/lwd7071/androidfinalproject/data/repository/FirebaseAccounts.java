@@ -347,7 +347,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         ++epoch;
         detach();
         session.setValue(SessionState.CHECKING_PROFILE);
-        // Phase 1 has no session-owned WorkManager jobs yet.
+        // The chat session observer cancels its WorkManager queue before Room is cleared.
         disk.execute(() -> {
             db.clearAllTables();
             prefs.edit().remove("uid").commit();

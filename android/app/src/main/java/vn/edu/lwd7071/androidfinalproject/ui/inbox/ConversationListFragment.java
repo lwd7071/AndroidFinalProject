@@ -41,6 +41,9 @@ public final class ConversationListFragment extends Fragment {
         adapter.setStateRestorationPolicy(androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
         binding.inboxList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.inboxList.setAdapter(adapter);
+        binding.inboxRefresh.setEnabled(model.canRefresh());
+        binding.inboxRefresh.setOnRefreshListener(model::refresh);
+        binding.inboxRetry.setOnClickListener(button -> model.refresh());
         binding.inboxSearch.setSaveEnabled(false);
         binding.inboxSearch.setText(model.query());
         binding.inboxSearch.addTextChangedListener(new android.text.TextWatcher() {
@@ -61,6 +64,8 @@ public final class ConversationListFragment extends Fragment {
         model.screen().observe(getViewLifecycleOwner(), next -> {
             screen = next;
             adapter.submitList(next.items());
+            binding.inboxRefresh.setRefreshing(next.refreshing());
+            binding.inboxRetry.setVisibility(next.failed() && model.canRefresh() ? View.VISIBLE : View.GONE);
             binding.inboxProgress.setVisibility(next.loading() ? View.VISIBLE : View.GONE);
             boolean empty = !next.loading() && next.items().isEmpty();
             binding.inboxStatus.setVisibility(empty ? View.VISIBLE : View.GONE);

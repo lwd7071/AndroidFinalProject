@@ -1,0 +1,95 @@
+package vn.edu.lwd7071.androidfinalproject.data.remote;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import vn.edu.lwd7071.androidfinalproject.data.local.entity.MessageEntity;
+
+/** Client of the TV4 message endpoint. Firebase Admin is only used by the server. */
+public final class HttpMessageApi implements MessageApi {
+    private final URL endpoint;
+
+    public HttpMessageApi(String baseUrl) {
+        this(baseUrl, false);
+    }
+
+    public HttpMessageApi(String baseUrl, boolean allowLocalFixture) {
+        endpoint = endpoint(baseUrl, allowLocalFixture);
+    }
+
+    private static URL endpoint(String baseUrl, boolean allowLocalFixture) {
+        try {
+            URI base = URI.create(baseUrl.trim());
+            boolean loopbackFixture = allowLocalFixture && "http".equalsIgnoreCase(base.getScheme())
+                    && "10.0.2.2".equals(base.getHost()) && base.getPort() == 8089;
+            if (!("https".equalsIgnoreCase(base.getScheme()) || loopbackFixture) || base.getHost() == null
+                    || base.getUserInfo() != null || base.getQuery() != null || base.getFragment() != null) {
+                return null;
+            }
+            return new URL(base.toString().replaceAll("/+$", "") + "/api/messages");
+        } catch (IllegalArgumentException | MalformedURLException invalid) {
+            return null;
+        }
+    }
+
+    @Override public boolean configured() {
+        return endpoint != null;
+    }
+
+    @Override public Reply send(String token, MessageEntity message, String peerUserId) throws IOException {
+        if (endpoint == null) throw new IOException("Missing HTTPS message API URL");
+        HttpURLConnection connection = (HttpURLConnection) endpoint.openConnection();
+        try {
+            connection.setRequestMethod("POST");
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(15_000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            JSONObject json = new JSONObject();
+            json.put("conversationId", message.conversationId());
+            json.put("clientId", message.clientId());
+            json.put("type", message.type());
+            json.put("text", message.text());
+            if (peerUserId != null) json.put("peerUserId", peerUserId);
+            try (var stream = connection.getOutputStream()) {
+                stream.write(json.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) return new Reply(status, null);
+            try (InputStream stream = connection.getInputStream()) {
+                JSONObject receipt = new JSONObject(readReceipt(stream));
+                Object created = receipt.get("createdAtEpochMs");
+                if (!message.clientId().equals(receipt.optString("clientId"))
+                        || !message.conversationId().equals(receipt.optString("conversationId"))
+                        || !(created instanceof Number) || ((Number) created).longValue() < 0) {
+                    throw new IOException("Invalid message receipt");
+                }
+                return new Reply(status, ((Number) created).longValue());
+            }
+        } catch (JSONException invalid) {
+            throw new IOException("Invalid message API response", invalid);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static String readReceipt(InputStream stream) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] chunk = new byte[1024];
+        int count;
+        while ((count = stream.read(chunk)) != -1) {
+            if (buffer.size() + count > 16_384) throw new IOException("Message receipt is too large");
+            buffer.write(chunk, 0, count);
+        }
+        return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+    }
+}

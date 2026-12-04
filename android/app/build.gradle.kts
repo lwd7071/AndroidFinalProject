@@ -38,6 +38,7 @@ android {
         buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", configValue("CLOUDINARY_UPLOAD_PRESET"))
         buildConfigField("String", "MESSAGE_API_BASE_URL", configValue("MESSAGE_API_BASE_URL"))
         buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
+        buildConfigField("boolean", "PHASE2_LOCAL_API", "false")
         buildConfigField("boolean", "DEMO_INBOX", "false")
         manifestPlaceholders["mapsApiKey"] = localProperties.getProperty("MAPS_API_KEY") ?: ""
     }
@@ -46,6 +47,11 @@ android {
         debug {
             val useEmulators = providers.gradleProperty("useFirebaseEmulators").orNull == "true"
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", useEmulators.toString())
+            val localApi = useEmulators && providers.gradleProperty("phase2LocalApi").orNull == "true"
+            if (localApi) {
+                buildConfigField("boolean", "PHASE2_LOCAL_API", "true")
+                buildConfigField("String", "MESSAGE_API_BASE_URL", "\"http://10.0.2.2:8089\"")
+            }
             val demoInbox = providers.gradleProperty("demoInbox").orNull == "true"
             buildConfigField("boolean", "DEMO_INBOX", demoInbox.toString())
         }
@@ -78,6 +84,9 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.guava.android)
+    implementation(libs.androidx.swiperefresh)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))
