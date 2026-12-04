@@ -68,4 +68,10 @@
     <fragment android:id="@+id/chatPlaceholderFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.PlaceholderFragment"
         android:label="@string/chat_title" />
+    <fragment android:id="@+id/messageNotificationFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.notification.MessageNotificationFragment"
+        android:label="@string/chat_title">
+        <argument android:name="conversationId" app:argType="string" />
+        <argument android:name="recipientUid" app:argType="string" />
+    </fragment>
 </navigation>

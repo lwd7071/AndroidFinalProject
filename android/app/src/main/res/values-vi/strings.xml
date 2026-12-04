@@ -17,6 +17,7 @@
     <string name="group_selection">Đã chọn: %1$s</string>
     <string name="group_no_contacts">Chưa có liên hệ để thêm</string>
     <string name="group_action_failed">Không cập nhật được nhóm. Kiểm tra lựa chọn rồi thử lại.</string>
+    <string name="notification_new_message">Bạn có tin nhắn mới</string>
     <string name="app_name">Chat</string>
     <string name="foundation_title">Thiết lập Chat</string>
     <string name="foundation_description">Phần nền Android đã sẵn sàng. Đăng nhập và danh bạ sẽ hiển thị sau khi tích hợp.</string>

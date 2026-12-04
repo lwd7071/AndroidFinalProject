@@ -4,6 +4,8 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Bundle;
+import android.Manifest;
+import android.os.Build;
 import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -19,6 +21,9 @@ import vn.edu.lwd7071.androidfinalproject.databinding.InboxContentBinding;
 import vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragment;
 
 public final class ConversationListFragment extends Fragment {
+    private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    granted -> {});
     private InboxContentBinding binding;
     private ConnectivityManager connectivity;
     private ConnectivityManager.NetworkCallback callback;
@@ -86,6 +91,21 @@ public final class ConversationListFragment extends Fragment {
                     : next.filtered() ? R.string.inbox_no_matches : R.string.inbox_empty);
             updateBanner();
         });
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        var app = (ChatApplication) requireActivity().getApplication();
+        if (!vn.edu.lwd7071.androidfinalproject.BuildConfig.DEMO_INBOX && app.container().isFirebaseConfigured()
+                && Build.VERSION.SDK_INT >= 33
+                && !vn.edu.lwd7071.androidfinalproject.core.PermissionRequester.hasPermission(
+                        requireContext(), Manifest.permission.POST_NOTIFICATIONS)) {
+            var preferences = requireContext().getSharedPreferences("notifications", 0);
+            if (!preferences.getBoolean("requested", false)) {
+                preferences.edit().putBoolean("requested", true).apply();
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
     }
 
     @Override public void onStart() {

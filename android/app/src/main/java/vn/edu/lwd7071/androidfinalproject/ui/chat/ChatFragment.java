@@ -196,6 +196,17 @@ public final class ChatFragment extends Fragment {
         super.onStop();
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        vn.edu.lwd7071.androidfinalproject.ui.notification.MessageNotifier.enter(
+                (ChatApplication) requireActivity().getApplication(), conversationId());
+    }
+
+    @Override public void onPause() {
+        vn.edu.lwd7071.androidfinalproject.ui.notification.MessageNotifier.leave(conversationId());
+        super.onPause();
+    }
+
     private void updateSend(ChatViewModel model) {
         boolean enabled = model.canSend(binding.chatInput.getText() == null
                 ? "" : binding.chatInput.getText().toString());

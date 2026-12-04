@@ -17,6 +17,7 @@
     <string name="group_selection">Selected: %1$s</string>
     <string name="group_no_contacts">There are no contacts to add</string>
     <string name="group_action_failed">Could not update the group. Check your selection and try again.</string>
+    <string name="notification_new_message">You have a new message</string>
     <string name="app_name">Chat</string>
     <string name="foundation_title">Chat setup</string>
     <string name="foundation_description">The Android foundation is ready. Sign-in and contacts will appear here after integration.</string>
