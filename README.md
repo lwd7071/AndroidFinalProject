@@ -97,6 +97,8 @@ Trên Windows PowerShell, thay `bash ./gradlew` bằng `.\gradlew.bat`. Không d
 
 ## Kiểm tra Chat Phase 2 (TV1)
 
+Tiến độ tích hợp, kết quả kiểm tra và lỗi đang mở được ghi trong [tài liệu Phase 2](docs/phases/phase-2-core-chat.md#kiểm-tra-sau-merge--2026-12-04).
+
 Để gửi tin thật, đặt `MESSAGE_API_BASE_URL` thành base URL HTTPS của API test do TV4 bàn giao và cấu hình Firebase cùng dự án. Build thường đọc tin từ Room, gửi qua WorkManager và giữ cùng `clientId` khi kết nối lại. Luồng demo Inbox/Chat vẫn chạy được bằng `-PdemoInbox=true`.
 
 Kiểm thử bộ dữ liệu 101 tin cùng timestamp, mốc đọc và outbox với API giả trên Firebase Emulator. Chạy `npm.cmd run emulators` từ `backend` trong terminal riêng, sau đó chạy:

@@ -23,3 +23,27 @@
 - Gọi lại API cùng `clientId` trả cùng message; không tăng số message, không đổi header tin cuối. `FAILED` chỉ được gán sau khi kiểm tra server chưa có message.
 - Máy nhận đã đóng app nhận FCM và chạm thông báo mở đúng conversation. Push là *best effort*; tin nhắn vẫn đồng bộ từ Firestore khi mở app dù push trễ hoặc không đến.
 - Ảnh inbox/chat đạt UI contract ở light/dark, EN/VI, 360dp, landscape và `sw600dp`; trạng thái gửi/đã gửi/thất bại đọc được mà không dựa vào màu.
+
+## Kiểm tra sau merge — 2026-12-04
+
+Phase 2 đang tích hợp, còn chờ nghiệm thu. [PR #8](https://github.com/lwd7071/AndroidFinalProject/pull/8) đã vào `dev` qua `e76a4e4`. Bản kiểm tra `0f4045c` có thêm bản sửa tương thích Android API 26–29 cho phòng thiếu `adminIds`. GitHub chưa ghi nhận review chéo của thành viên cho PR #8 tại thời điểm kiểm tra.
+
+- Build APK debug và APK test thành công. Qua 15/15 unit test, 8/8 test Firestore Rules và 5/5 test Room, migration và chat sync trên một Android Emulator. `lintDebug` có 0 lỗi và 36 cảnh báo.
+- Espresso qua ca mở 50 tin, tải thêm đến 100 tin, tạo lại Activity giữ vị trí và cập nhật mốc đọc khi nhận tin mới.
+- Ca gửi DIRECT sau chế độ máy bay chưa ổn định. Khi chạy riêng, Room báo `SENT` và kiểm tra từ máy chủ emulator thấy đúng một bản ghi. Lệnh đọc `Source.SERVER` từ Android ngay sau reconnect vẫn báo SDK offline. Cần đợi Firestore đọc được từ server rồi mới kiểm tra số bản ghi và `clientId`.
+
+### Lỗi tái hiện được
+
+| Lỗi | Bằng chứng và tiêu chí kiểm tra lại |
+|---|---|
+| Nhóm chưa có tin có thể nằm trên phòng đã có tin | Tái hiện 2/2 lần. Phòng có 0 tin và Firestore không có `lastMessageAt`, nhưng `ChatRemote` lấy `createdAt`. Inbox phải nhận `lastMessageAt = 0` cho phòng chưa có tin. |
+| Outbox đánh dấu sai khi gateway lỗi sau commit | Probe trả `502` cho tin đã lưu cho kết quả `FAILED` và 0 lượt đọc xác nhận. `429` cũng dừng ngay, trong khi `503` được retry. Chốt cách xử lý các mã phát sinh ngoài phản hồi API đã đặc tả với TV4. Với lỗi chưa rõ kết quả commit, xác minh theo `clientId` trước khi kết luận thất bại. |
+| Giao diện mất lý do lỗi gửi vĩnh viễn | Probe với `403` và `409` cho cùng trạng thái `FAILED`, và giao diện hiện cùng nút “Thử lại”. Kiểm tra lại luồng hiển thị lý do cụ thể và hành động phù hợp với từng mã lỗi. |
+
+Review mã còn ghi nhận ba trường hợp cần kiểm thử riêng: phân trang khi phòng đã chạm đầu lịch sử rồi nhận thêm tin, mốc đọc với bong bóng dài hơn vùng chat, và tiêu đề Inbox của người nhận chưa lưu liên hệ khi fixture DIRECT thiếu `memberNames`.
+
+### Việc còn chờ trước nghiệm thu
+
+- TV4 bàn giao endpoint Vercel HTTPS, chốt payload DIRECT và kiểm thử xác thực, idempotency và FCM. TV1 chạy lại outbox với endpoint này.
+- TV2 hoàn thành Group repository và vòng đời token FCM. TV3 hoàn thành màn nhóm, thông báo mở đúng phòng và bố cục tablet hai pane.
+- Chạy demo hai máy qua HTTPS, gồm nhắn DIRECT/nhóm sau khi mất mạng và chạm thông báo mở đúng phòng khi app nhận đã đóng.
