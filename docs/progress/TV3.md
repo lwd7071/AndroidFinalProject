@@ -2,10 +2,11 @@
 
 ## 2026-12-01 — Phase 2 — Chat chữ demo
 
-- **Trạng thái:** Đã triển khai trên `feat/tv3-chat-text-ui`, chờ review.
-- **Đã làm:** Inbox mở Chat theo `conversationId`; hai phòng DIRECT mẫu có lịch sử tách biệt, gửi chữ thử, trạng thái gửi và retry cùng ID, giữ draft qua xoay. Phòng nhóm và build thường khóa composer; không ghi Room/API/read marker.
+- **Trạng thái:** Đã merge vào `dev` qua [PR #7](https://github.com/lwd7071/AndroidFinalProject/pull/7).
+- **Đã làm:** Inbox mở Chat theo `conversationId`; hai phòng DIRECT mẫu có lịch sử tách biệt, gửi chữ thử, trạng thái gửi và retry cùng ID, giữ draft qua xoay. Trong demo, phòng nhóm khóa composer. Build thường đã nối Room, outbox và mốc đọc qua [PR #8](https://github.com/lwd7071/AndroidFinalProject/pull/8).
 - **Kiểm thử:** `assembleDebug`, `testDebugUnitTest`, `lintDebug`; Espresso Inbox → Chat và 2 test Inbox E2E trên Pixel API 36 với `-PdemoInbox=true`. Ảnh phone light/dark EN/VI, landscape và tablet trong `screenshots/phase-2-tv3-chat/`. Chạy Inbox E2E ở build thường cần phiên Auth test; nếu chưa có, app dừng tại Đăng nhập.
-- **Bàn giao / cần phối hợp:** TV1 nối message repository/outbox và xác nhận gửi thật. TV3 sau đó triển khai nhóm, media, phân trang và tablet hai pane.
+- **Còn lại / vướng mắc:** Màn tạo/quản lý nhóm, xử lý thông báo và deep link, bố cục tablet hai pane. Media thuộc Phase 3.
+- **Bàn giao / cần phối hợp:** Cùng TV1 kiểm tra thứ tự Inbox cho nhóm chưa có tin, cách hiển thị lỗi gửi và các ca biên phân trang/mốc đọc. Xem [kết quả kiểm tra sau merge](../phases/phase-2-core-chat.md#kiểm-tra-sau-merge--2026-12-04).
 
 ## 2026-11-29 — Phase 2 — Inbox đọc Room
 
