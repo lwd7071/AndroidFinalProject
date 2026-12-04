@@ -189,7 +189,12 @@ public final class ChatUiEmulatorTest {
                     return row != null && "SENT".equals(row.status());
                 });
                 var parent = app.container().firestore().collection("conversations").document(direct);
-                assertTrue(Tasks.await(parent.get(Source.SERVER), 15, TimeUnit.SECONDS).exists());
+                var remoteRoom = Tasks.await(parent.get(Source.SERVER), 15, TimeUnit.SECONDS);
+                assertTrue(remoteRoom.exists());
+                var names = (java.util.Map<?, ?>) remoteRoom.get("memberNames");
+                assertNotNull(names);
+                assertEquals("Sync test", names.get(owner.getUid()));
+                assertEquals("Phase 2 peer", names.get(peer.uid()));
                 var serverRows = Tasks.await(parent.collection("messages").get(Source.SERVER), 15, TimeUnit.SECONDS);
                 assertEquals(1, serverRows.size());
                 assertEquals(clientId, serverRows.getDocuments().get(0).getId());

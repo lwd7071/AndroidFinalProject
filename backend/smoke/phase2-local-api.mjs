@@ -48,6 +48,7 @@ async function persist(uid, payload, incoming) {
       const room = await tx.get(parent);
       const sender = incoming ? 'phase2-fixture-peer' : uid;
       let participants = room.get('participantIds');
+      let peerName;
       if (!room.exists()) {
         const peer = payload.peerUserId;
         if (incoming || typeof peer !== 'string' || !/^[A-Za-z0-9_-]+$/.test(peer) || uid === peer
@@ -55,6 +56,7 @@ async function persist(uid, payload, incoming) {
         const peerProfile = await tx.get(doc(db, 'users', peer));
         if (!peerProfile.exists()) return { status: 403 };
         participants = [uid, peer];
+        peerName = peerProfile.get('displayName');
       }
       if (!participants.includes(uid) || !participants.includes(sender)) return { status: 403 };
       const existing = await tx.get(message);
@@ -70,7 +72,7 @@ async function persist(uid, payload, incoming) {
       };
       if (room.exists()) tx.update(parent, preview);
       else tx.set(parent, { id: payload.conversationId, type: 'DIRECT', participantIds: participants,
-        adminIds: [], createdAt: now, ...preview });
+        adminIds: [], memberNames: { [uid]: name, [payload.peerUserId]: peerName }, createdAt: now, ...preview });
       tx.set(message, { clientId: payload.clientId, conversationId: payload.conversationId,
         senderId: sender, senderName: name, type: 'TEXT', text: payload.text, createdAt: now });
       return receipt(payload, now, true);
