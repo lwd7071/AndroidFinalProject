@@ -57,6 +57,34 @@ public final class ChatUiEmulatorTest {
     private static final String PASSWORD = "phase2-emulator-only";
     private static final String GROUP_REPLY = "Phase 2 group reply from the second emulator";
 
+    @Test public void readingToTheEndMarksAMessageTallerThanTheChat() throws Exception {
+        assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && BuildConfig.PHASE2_LOCAL_API);
+        String roomId = "phase2-fixture-long";
+        ChatApplication app = ApplicationProvider.getApplicationContext();
+        signIn(app, OWNER_EMAIL);
+        var db = app.container().database();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            await("the room with a long message", () -> db.messages().find("long-000") != null);
+            onView(withText(roomId)).perform(click());
+            await("a message taller than the chat", () -> {
+                var oversized = new java.util.concurrent.atomic.AtomicBoolean();
+                scenario.onActivity(activity -> {
+                    RecyclerView list = activity.findViewById(R.id.chat_messages);
+                    if (list == null || list.getChildCount() == 0) return;
+                    oversized.set(list.getChildAt(0).getHeight() > list.getHeight());
+                    if (oversized.get()) list.scrollBy(0, list.getChildAt(0).getHeight());
+                });
+                return oversized.get();
+            });
+            await("long message reaches the read marker", () -> {
+                var sync = db.conversations().syncState(roomId);
+                return sync != null && "long-000".equals(sync.lastReadClientId());
+            });
+        } finally {
+            signOut(app);
+        }
+    }
+
     @Test public void pagesSurviveRecreationAndLiveMessageMovesReadMarker() throws Exception {
         assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && BuildConfig.PHASE2_LOCAL_API);
         ChatApplication app = ApplicationProvider.getApplicationContext();

@@ -42,23 +42,28 @@ try {
     const direct = doc(firestore, 'conversations', directId);
     for (const message of (await getDocs(collection(direct, 'messages'))).docs) batch.delete(message.ref);
     batch.delete(direct);
-    for (const [id, count] of [['phase2-fixture-room', 101], ['phase2-fixture-other', 1]]) {
+    for (const [id, prefix, count] of [
+      ['phase2-fixture-room', 'm', 101],
+      ['phase2-fixture-other', 'x', 1],
+      ['phase2-fixture-long', 'long-', 1],
+    ]) {
       batch.set(doc(firestore, 'conversations', id), { id, type: 'GROUP', title: id,
         participantIds: [user.uid, recipient.uid, peer], adminIds: [user.uid], memberNames: { [peer]: 'Peer' },
         lastMessageAt: now, lastMessageText: 'Fixture message', lastMessageSenderId: peer,
         lastMessageType: 'TEXT', createdAt: now });
       for (let i = 0; i < count; i++) {
-        const clientId = (count === 1 ? 'x' : 'm') + String(i).padStart(3, '0');
+        const clientId = prefix + String(i).padStart(3, '0');
+        const text = prefix === 'long-' ? 'Long fixture message. '.repeat(180).trim() : 'Fixture message ' + i;
         batch.set(doc(firestore, 'conversations', id, 'messages', clientId), {
           clientId, conversationId: id, senderId: peer, senderName: 'Peer', type: 'TEXT',
-          text: 'Fixture message ' + i, createdAt: now,
+          text, createdAt: now,
         });
       }
       batch.delete(doc(firestore, 'conversations', id, 'messages', 'fixture-live'));
     }
     await batch.commit();
   });
-  console.log('Seeded two Phase 2 rooms on the local emulator.');
+  console.log('Seeded Phase 2 rooms on the local emulator.');
 } finally {
   await env?.cleanup();
   await deleteApp(app);

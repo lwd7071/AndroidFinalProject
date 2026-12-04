@@ -45,11 +45,18 @@ public final class ChatFragment extends Fragment {
         binding.chatMessages.setAdapter(adapter);
         Runnable markVisible = () -> {
             if (binding == null || !isResumed()) return;
-            int position = layout.findLastCompletelyVisibleItemPosition();
-            int firstVisible = layout.findFirstCompletelyVisibleItemPosition();
-            while (position >= 0 && position >= firstVisible && position < adapter.getItemCount()) {
-                var row = adapter.getCurrentList().get(position--);
-                if (row.confirmed()) { model.markVisible(row.id()); return; }
+            int firstVisible = layout.findFirstVisibleItemPosition();
+            int lastVisible = Math.min(layout.findLastVisibleItemPosition(), adapter.getItemCount() - 1);
+            int top = binding.chatMessages.getPaddingTop();
+            int bottom = binding.chatMessages.getHeight() - binding.chatMessages.getPaddingBottom();
+            for (int position = lastVisible; firstVisible >= 0 && position >= firstVisible; position--) {
+                var row = adapter.getCurrentList().get(position);
+                View child = layout.findViewByPosition(position);
+                if (!row.confirmed() || child == null || layout.getDecoratedBottom(child) > bottom) continue;
+                if (layout.getDecoratedTop(child) >= top || layout.getDecoratedMeasuredHeight(child) > bottom - top) {
+                    model.markVisible(row.id());
+                    return;
+                }
             }
         };
         binding.chatMessages.addOnScrollListener(new RecyclerView.OnScrollListener() {
