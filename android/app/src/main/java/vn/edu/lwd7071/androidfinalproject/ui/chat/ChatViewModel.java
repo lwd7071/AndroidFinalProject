@@ -42,7 +42,7 @@ public final class ChatViewModel extends ViewModel {
     private boolean found;
     private boolean sending;
     private boolean loadingOlder;
-    private boolean hasOlder = true;
+    private String oldestExhaustedId;
     private boolean marking;
     private String nextVisible;
     private Runnable stopWatch;
@@ -135,14 +135,16 @@ public final class ChatViewModel extends ViewModel {
     }
 
     void loadOlder() {
-        if (repository == null || loadingOlder || !hasOlder || !found) return;
+        if (repository == null || loadingOlder || !found || messages.isEmpty()) return;
+        String oldestVisibleId = messages.get(0).id();
+        if (oldestVisibleId.equals(oldestExhaustedId)) return;
         loadingOlder = true;
         int currentLimit = visibleLimit.getValue();
         repository.loadOlder(conversationId, currentLimit, result -> {
             loadingOlder = false;
             if (result instanceof ApiResult.Success<Boolean> success) {
-                hasOlder = success.value();
-                if (hasOlder) visibleLimit.setValue(currentLimit + PAGE_SIZE);
+                if (success.value()) visibleLimit.setValue(currentLimit + PAGE_SIZE);
+                else oldestExhaustedId = oldestVisibleId;
             }
             else notifyError();
         });
