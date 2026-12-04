@@ -23,7 +23,10 @@ public final class OutboxDelivery {
             MessageApi.Reply response = attempt.send(false);
             if (response.status() == 401) response = attempt.send(true);
             if (response.createdAtMillis() != null) return new Decision(Status.SENT, response.createdAtMillis(), null);
-            if (response.status() != 503) return new Decision(Status.FAILED, null, null);
+            int status = response.status();
+            if (status != 408 && status != 425 && status != 429 && (status < 500 || status >= 600)) {
+                return new Decision(Status.FAILED, null, null);
+            }
         } catch (IOException temporary) {
             // The server may have committed before the transport failed.
         }

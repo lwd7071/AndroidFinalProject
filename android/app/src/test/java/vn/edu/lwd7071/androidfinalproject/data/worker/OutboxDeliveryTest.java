@@ -63,6 +63,24 @@ public final class OutboxDeliveryTest {
         assertEquals(1, api.lookups);
     }
 
+    @Test public void gatewayAndRateLimitResponsesRetryWithSameAttempt() throws Exception {
+        for (int status : new int[] {429, 500, 502, 504}) {
+            var api = new FakeApi(status, 200);
+            assertEquals(OutboxDelivery.Status.RETRY, OutboxDelivery.deliver(0, api).status());
+            assertEquals(OutboxDelivery.Status.SENT, OutboxDelivery.deliver(1, api).status());
+        }
+    }
+
+    @Test public void gatewayErrorAfterFinalCommitChecksForTheMessage() throws Exception {
+        var api = new FakeApi(502);
+        api.onServer = new MessageEntity("same-id", "room", "an", "An", "TEXT", "Hello",
+                null, null, null, null, null, null, null, null, 1000, 1000L, "SENT", 0, 1_000_000L);
+        var result = OutboxDelivery.deliver(2, api);
+        assertEquals(OutboxDelivery.Status.SENT, result.status());
+        assertEquals(api.onServer, result.confirmed());
+        assertEquals(1, api.lookups);
+    }
+
     @Test public void finalRetryDoesNotResubmitWhileConfirmationIsUnavailable() throws Exception {
         var api = new FakeApi(503);
         api.canRead = false;
