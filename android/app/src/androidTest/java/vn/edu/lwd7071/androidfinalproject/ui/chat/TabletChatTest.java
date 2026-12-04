@@ -8,12 +8,14 @@ import android.os.ParcelFileDescriptor;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.navigation.fragment.NavHostFragment;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.UUID;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
@@ -22,13 +24,49 @@ import vn.edu.lwd7071.androidfinalproject.ui.MainActivity;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
+import static org.hamcrest.Matchers.not;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 @RunWith(AndroidJUnit4.class)
 public final class TabletChatTest {
+    @Test public void createsGroupFromContactsWithUnreadFilterAndClearsPaneAfterLeaving() {
+        Context app = ApplicationProvider.getApplicationContext();
+        assumeTrue(BuildConfig.DEMO_INBOX && app.getResources().getConfiguration().smallestScreenWidthDp >= 600);
+        String title = "Tablet group " + UUID.randomUUID();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            onView(withId(R.id.inbox_unread)).perform(click());
+            onView(withId(R.id.inbox_unread)).check(matches(isChecked()));
+            onView(withId(R.id.inbox_new_message)).perform(click());
+            onView(withId(R.id.button_create_group)).perform(click());
+            onView(withId(R.id.group_name_input)).perform(replaceText(title), closeSoftKeyboard());
+            eventually(() -> onView(withText("Mai")).perform(click()));
+            onView(withId(R.id.group_submit)).check(matches(not(isEnabled())));
+            onView(withText("An")).perform(click());
+            onView(withId(R.id.group_submit)).perform(click());
+            eventually(() -> onView(withId(R.id.chat_pane_title)).check(matches(withText(title))));
+            scenario.onActivity(activity -> assertEquals(R.id.inboxFragment,
+                    ((NavHostFragment) activity.getSupportFragmentManager().findFragmentById(R.id.nav_host))
+                            .getNavController().getCurrentDestination().getId()));
+            onView(withId(R.id.inbox_list)).check(matches(isDisplayed()));
+            onView(withId(R.id.inbox_unread)).check(matches(isChecked()));
+            scenario.recreate();
+            eventually(() -> onView(withId(R.id.chat_pane_title)).check(matches(withText(title))));
+            onView(withId(R.id.inbox_list)).check(matches(isDisplayed()));
+            onView(withId(R.id.inbox_unread)).check(matches(isChecked()));
+            onView(withId(R.id.chat_group_info)).perform(click());
+            eventually(() -> onView(withId(R.id.group_leave)).perform(click()));
+            onView(withId(android.R.id.button1)).perform(click());
+            eventually(() -> onView(withId(R.id.inbox_select_conversation)).check(matches(isDisplayed())));
+            onView(withId(R.id.inbox_unread)).check(matches(isChecked()));
+            onView(withId(R.id.chat_pane_title)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+        }
+    }
+
     @Test public void selectsTwoChatsAndRestoresDraftAfterRotation() throws Exception {
         Context app = ApplicationProvider.getApplicationContext();
         assumeTrue(BuildConfig.DEMO_INBOX && app.getResources().getConfiguration().smallestScreenWidthDp >= 600);

@@ -16,6 +16,7 @@ import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentGroupPickerBinding;
 import vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragmentArgs;
+import vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment;
 
 abstract class GroupPicker extends GroupScreen {
     private FragmentGroupPickerBinding binding;
@@ -99,10 +100,17 @@ abstract class GroupPicker extends GroupScreen {
             return groupId;
         }, id -> {
             busy = false;
-            if (createsGroup()) {
-                nav().popBackStack();
-                nav().navigate(R.id.inboxChatFragment, new ChatFragmentArgs.Builder(id).build().toBundle());
-            } else nav().popBackStack();
+            var navigation = nav();
+            if (!createsGroup()) {
+                navigation.popBackStack();
+            } else if (getResources().getConfiguration().smallestScreenWidthDp >= 600) {
+                navigation.getBackStackEntry(R.id.inboxFragment).getSavedStateHandle()
+                        .set(ConversationListFragment.OPEN_CONVERSATION_RESULT, id);
+                navigation.popBackStack(R.id.inboxFragment, false);
+            } else {
+                navigation.popBackStack();
+                navigation.navigate(R.id.inboxChatFragment, new ChatFragmentArgs.Builder(id).build().toBundle());
+            }
         }, () -> {
             busy = false;
             render();

@@ -21,6 +21,8 @@ import vn.edu.lwd7071.androidfinalproject.databinding.InboxContentBinding;
 import vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragment;
 
 public final class ConversationListFragment extends Fragment {
+    public static final String OPEN_CONVERSATION_RESULT = "openConversationResult";
+
     private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
                     granted -> {});
@@ -50,6 +52,14 @@ public final class ConversationListFragment extends Fragment {
                         .replace(R.id.inbox_chat_pane, ChatFragment.forPane(id)).commit();
             }
         });
+        if (pane != null) {
+            var results = nav.getBackStackEntry(R.id.inboxFragment).getSavedStateHandle();
+            results.<String>getLiveData(OPEN_CONVERSATION_RESULT).observe(getViewLifecycleOwner(), id -> {
+                if (id == null) return;
+                model.openConversationWhenAvailable(id);
+                results.set(OPEN_CONVERSATION_RESULT, null);
+            });
+        }
         var adapter = new InboxAdapter(id -> {
             if (nav.getCurrentDestination() != null && nav.getCurrentDestination().getId() == R.id.inboxFragment) {
                 if (pane != null) model.selectConversation(id);

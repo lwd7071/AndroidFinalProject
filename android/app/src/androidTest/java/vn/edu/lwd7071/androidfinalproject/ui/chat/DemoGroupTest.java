@@ -36,6 +36,7 @@ public final class DemoGroupTest {
             onView(withId(R.id.group_submit)).check(matches(not(isEnabled())));
             onView(withId(R.id.group_name_input)).perform(replaceText("TV3 local"), closeSoftKeyboard());
             onView(withText("Mai")).perform(click());
+            onView(withId(R.id.group_submit)).check(matches(not(isEnabled())));
             onView(withText("An")).perform(click());
             TabletChatTest.capture(ApplicationProvider.getApplicationContext(), "phone-create-group");
             onView(withId(R.id.group_submit)).perform(click());
