@@ -57,7 +57,8 @@ public final class MainActivity extends AppCompatActivity {
                     | WindowInsetsCompat.Type.displayCutout());
             int bottom = Math.max(bars.bottom, windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             view.setPadding(bars.left, bars.top, bars.right, bottom);
-            return windowInsets;
+            // The root owns these insets; child Material views would apply the bottom inset again.
+            return WindowInsetsCompat.CONSUMED;
         });
 
         NavHostFragment host = (NavHostFragment) getSupportFragmentManager()

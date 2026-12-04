@@ -2,7 +2,12 @@ package vn.edu.lwd7071.androidfinalproject.ui.chat;
 
 import android.content.Context;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.os.SystemClock;
+import android.os.ParcelFileDescriptor;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -27,6 +32,8 @@ public final class TabletChatTest {
     @Test public void selectsTwoChatsAndRestoresDraftAfterRotation() throws Exception {
         Context app = ApplicationProvider.getApplicationContext();
         assumeTrue(BuildConfig.DEMO_INBOX && app.getResources().getConfiguration().smallestScreenWidthDp >= 600);
+        String previousIme = shell("settings get secure show_ime_with_hard_keyboard");
+        shell("settings put secure show_ime_with_hard_keyboard 1");
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             onView(withId(R.id.inbox_select_conversation)).check(matches(isDisplayed()));
             eventually(() -> onView(withText("Mai")).perform(click()));
@@ -34,13 +41,37 @@ public final class TabletChatTest {
             onView(withId(R.id.inbox_list)).check(matches(isDisplayed()));
             onView(withText("An")).perform(click());
             onView(withId(R.id.chat_pane_title)).check(matches(withText("An")));
-            onView(withId(R.id.chat_input)).perform(click(), replaceText("Tablet draft"));
-            onView(withId(R.id.chat_send)).check(matches(isCompletelyDisplayed()));
             capture(app, "tablet-inbox-chat");
-            scenario.onActivity(activity -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+            onView(withId(R.id.chat_input)).perform(click(), replaceText("Tablet draft"));
+            scenario.onActivity(activity -> WindowCompat.getInsetsController(activity.getWindow(),
+                    activity.findViewById(R.id.chat_input)).show(WindowInsetsCompat.Type.ime()));
+            eventually(() -> scenario.onActivity(activity -> {
+                var insets = ViewCompat.getRootWindowInsets(activity.findViewById(R.id.main_root));
+                assertTrue("The on-screen keyboard must be open", insets != null
+                        && insets.isVisible(WindowInsetsCompat.Type.ime()));
+            }));
+            onView(withId(R.id.chat_input)).check(matches(isCompletelyDisplayed()));
+            onView(withId(R.id.chat_send)).check(matches(isCompletelyDisplayed()));
+            capture(app, "tablet-with-keyboard");
+            scenario.onActivity(activity -> activity.setRequestedOrientation(
+                    activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE
+                            ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
             scenario.recreate();
             eventually(() -> onView(withId(R.id.chat_input)).check(matches(withText("Tablet draft"))));
             onView(withId(R.id.chat_pane_title)).check(matches(withText("An")));
+        } finally {
+            shell("null".equals(previousIme) ? "settings delete secure show_ime_with_hard_keyboard"
+                    : "settings put secure show_ime_with_hard_keyboard " + previousIme);
+        }
+    }
+
+    private static String shell(String command) throws Exception {
+        try (var in = new ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command))) {
+            var output = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[1024];
+            for (int count; (count = in.read(buffer)) != -1;) output.write(buffer, 0, count);
+            return output.toString("UTF-8").trim();
         }
     }
 
