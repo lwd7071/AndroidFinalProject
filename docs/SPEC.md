@@ -415,7 +415,7 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
 - Hằng số `MAX_ATTEMPTS = 3`.
 - Enqueue bằng `workManager.enqueueUniqueWork("send-messages:" + uid, ExistingWorkPolicy.APPEND_OR_REPLACE, request)` sau khi Room ghi thành công. Khi mở lại app, lên lịch cho các dòng `SENDING` của phiên hiện tại. Khi rời phiên, hủy hàng chờ của UID cũ trước khi xóa Room.
 - `Constraints`: `NetworkType.CONNECTED`; `BackoffPolicy.EXPONENTIAL` khởi đầu `10 giây`.
-- Lưu số lần gửi trong Room. Hết lần gửi do lỗi tạm thời thì kiểm tra message theo `clientId`: xác nhận có thì `SENT`, xác nhận thiếu thì `FAILED`. Khi chưa xác minh được, giữ `SENDING` và chỉ thử lại bước kiểm tra. *Thử lại* thủ công giữ `clientId` và đặt lại số lần thử.
+- Lưu số lần gửi trong Room. Hết lần gửi do lỗi tạm thời, hoặc gặp phản hồi từ chối sau một lần gửi chưa rõ kết quả, thì kiểm tra message theo `clientId`: xác nhận có thì `SENT`, xác nhận thiếu thì `FAILED`. Khi chưa xác minh được, giữ `SENDING` và chỉ thử lại bước kiểm tra. Với lỗi từ chối, lưu mã HTTP và hiển thị lý do. Với lỗi có thể thử lại, thao tác *Thử lại* thủ công giữ `clientId` và đặt lại số lần thử.
 
 ### 7.3 Kết nối lại & Đồng bộ tin nhắn bị lỡ
 - `NetworkMonitor` lắng nghe sự kiện có mạng trở lại (`onAvailable`) → `ConversationRepository.syncAll()` rồi `MessageRepository.syncMissedMessages(conversationId)` cho **mọi phòng** mà user còn là thành viên, kể cả phòng không mở. Đồng bộ này cũng chạy sau đăng nhập hoặc mở lại app, không chỉ khi nhận `onAvailable`.

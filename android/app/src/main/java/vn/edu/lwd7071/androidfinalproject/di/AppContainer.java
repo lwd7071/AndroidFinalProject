@@ -42,7 +42,7 @@ public final class AppContainer {
         database = BuildConfig.DEMO_INBOX
                 ? Room.inMemoryDatabaseBuilder(this.context, ChatDatabase.class).build()
                 : Room.databaseBuilder(this.context, ChatDatabase.class, "chat.db")
-                        .addMigrations(ChatDatabase.MIGRATION_1_2).build();
+                        .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3).build();
         if (BuildConfig.DEMO_INBOX) executors.diskIO().execute(() -> InboxDemoData.seed(database));
         userRepository = new CachedUserRepository(database);
         inboxRepository = new CachedInboxRepository(database.conversations());

@@ -17,7 +17,7 @@ import vn.edu.lwd7071.androidfinalproject.data.local.entity.UserEntity;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatSyncState;
 
 @Database(entities = {UserEntity.class, ContactEntity.class, ConversationEntity.class,
-        ConversationMemberEntity.class, MessageEntity.class, ChatSyncState.class}, version = 2, exportSchema = true)
+        ConversationMemberEntity.class, MessageEntity.class, ChatSyncState.class}, version = 3, exportSchema = true)
 public abstract class ChatDatabase extends RoomDatabase {
     public static final Migration MIGRATION_1_2 = new Migration(1, 2) {
         @Override public void migrate(SupportSQLiteDatabase db) {
@@ -26,6 +26,12 @@ public abstract class ChatDatabase extends RoomDatabase {
                     + "catchUpClientId TEXT, lastReadMicros INTEGER, lastReadClientId TEXT, "
                     + "PRIMARY KEY(conversationId), FOREIGN KEY(conversationId) REFERENCES "
                     + "conversations(id) ON UPDATE NO ACTION ON DELETE CASCADE)");
+        }
+    };
+
+    public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override public void migrate(SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE messages ADD COLUMN rejectionHttpStatus INTEGER");
         }
     };
 

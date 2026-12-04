@@ -17,6 +17,11 @@
     <string name="chat_sending">◷ Đang gửi</string>
     <string name="chat_sent">✓ Đã gửi</string>
     <string name="chat_failed_retry">⚠ Gửi thất bại · Chạm để thử lại</string>
+    <string name="chat_failed_invalid_payload">⚠ Tin nhắn bị từ chối · Nội dung không hợp lệ</string>
+    <string name="chat_failed_authentication">⚠ Tin nhắn bị từ chối · Hãy đăng nhập lại</string>
+    <string name="chat_failed_not_participant">⚠ Tin nhắn bị từ chối · Bạn không còn quyền vào cuộc trò chuyện này</string>
+    <string name="chat_failed_id_conflict">⚠ Tin nhắn bị từ chối · Mã tin nhắn bị trùng</string>
+    <string name="chat_failed_rejected">⚠ Máy chủ từ chối tin nhắn</string>
     <string name="chat_demo_notice">Chat demo · Tin nhắn chỉ ở màn này</string>
     <string name="chat_unavailable">Chưa thể nhắn tin trong cuộc trò chuyện này.</string>
     <string name="chat_missing">Cuộc trò chuyện không còn. Quay lại Tin nhắn.</string>

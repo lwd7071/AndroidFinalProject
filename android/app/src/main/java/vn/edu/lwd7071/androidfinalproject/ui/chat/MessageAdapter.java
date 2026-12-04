@@ -47,18 +47,25 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.chatBubble.setText(message.text());
         b.chatBubble.setMaxWidth((int) (context.getResources().getDisplayMetrics().widthPixels * .8f));
         b.chatDelivery.setVisibility(message.outgoing() ? View.VISIBLE : View.GONE);
+        Integer rejection = message.rejectionHttpStatus();
+        boolean canRetry = message.status() == ChatViewModel.Status.FAILED && rejection == null;
         b.chatDelivery.setText(switch (message.status()) {
             case SENDING -> R.string.chat_sending;
             case SENT -> R.string.chat_sent;
-            case FAILED -> R.string.chat_failed_retry;
+            case FAILED -> rejection == null ? R.string.chat_failed_retry : switch (rejection) {
+                case 400 -> R.string.chat_failed_invalid_payload;
+                case 401 -> R.string.chat_failed_authentication;
+                case 403 -> R.string.chat_failed_not_participant;
+                case 409 -> R.string.chat_failed_id_conflict;
+                default -> R.string.chat_failed_rejected;
+            };
         });
         b.chatDelivery.setTextColor(MaterialColors.getColor(b.chatDelivery,
                 message.status() == ChatViewModel.Status.FAILED
                         ? android.R.attr.colorError
                         : com.google.android.material.R.attr.colorOnSurfaceVariant));
-        b.chatDelivery.setClickable(message.status() == ChatViewModel.Status.FAILED);
-        b.chatDelivery.setOnClickListener(message.status() == ChatViewModel.Status.FAILED
-                ? v -> retry.accept(message.id()) : null);
+        b.chatDelivery.setOnClickListener(canRetry ? v -> retry.accept(message.id()) : null);
+        b.chatDelivery.setClickable(canRetry);
         b.chatDelivery.setContentDescription(message.outgoing()
                 ? b.chatDelivery.getText() : null);
     }

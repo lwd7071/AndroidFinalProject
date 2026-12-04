@@ -22,13 +22,21 @@ import static org.junit.Assert.assertNull;
 @RunWith(AndroidJUnit4.class)
 public final class ChatMigrationTest {
     @Test public void migratingKeepsThePendingClientIdAndItsRoom() throws Exception {
+        checkPendingMessageSurvivesMigration(1);
+    }
+
+    @Test public void migratingFromV2KeepsPendingMessagesAndStoresRejections() throws Exception {
+        checkPendingMessageSurvivesMigration(2);
+    }
+
+    private static void checkPendingMessageSurvivesMigration(int oldVersion) throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         String name = "chat-migration-" + UUID.randomUUID();
         try {
             var path = context.getDatabasePath(name);
             if (!path.getParentFile().isDirectory()) path.getParentFile().mkdirs();
             try (var before = SQLiteDatabase.openOrCreateDatabase(path, null)) {
-                createV1(before);
+                createSchema(before, oldVersion);
                 before.execSQL("INSERT INTO conversations (id, type, lastMessageAt, unreadCount, isRemoteCreated)"
                         + " VALUES ('direct_a_b', 'DIRECT', 0, 0, 0)");
                 before.execSQL("INSERT INTO messages (clientId, conversationId, senderId, senderName,"
@@ -36,13 +44,17 @@ public final class ChatMigrationTest {
                         + " 'TEXT', 'offline', 42, 'SENDING')");
             }
             ChatDatabase after = Room.databaseBuilder(context, ChatDatabase.class, name)
-                    .addMigrations(ChatDatabase.MIGRATION_1_2).build();
+                    .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3).build();
             try {
                 var pending = after.messages().find("same-id");
                 assertNotNull(pending);
                 assertEquals("direct_a_b", pending.conversationId());
                 assertEquals("SENDING", pending.status());
                 assertNull(pending.serverOrderMicros());
+                assertNull(pending.rejectionHttpStatus());
+                after.messages().recordFailure("same-id", "a", "FAILED", 403);
+                assertEquals(Integer.valueOf(403), after.messages().find("same-id").rejectionHttpStatus());
+                assertEquals(0, after.messages().requeue("same-id", "a"));
                 var confirmed = new MessageEntity("same-id", "direct_a_b", "a", "An", "TEXT", "offline",
                         null, null, null, null, null, null, null, null, 50, 50L, "SENT", 0, 50_001L);
                 after.messages().upsertByClientId(confirmed);
@@ -57,8 +69,8 @@ public final class ChatMigrationTest {
         }
     }
 
-    private static void createV1(SQLiteDatabase database) throws Exception {
-        String path = ChatDatabase.class.getCanonicalName() + "/1.json";
+    private static void createSchema(SQLiteDatabase database, int version) throws Exception {
+        String path = ChatDatabase.class.getCanonicalName() + "/" + version + ".json";
         var assets = InstrumentationRegistry.getInstrumentation().getContext().getAssets();
         StringBuilder json = new StringBuilder();
         try (var reader = new BufferedReader(new InputStreamReader(assets.open(path), StandardCharsets.UTF_8))) {
@@ -77,6 +89,6 @@ public final class ChatMigrationTest {
         }
         var setup = schema.getJSONArray("setupQueries");
         for (int i = 0; i < setup.length(); i++) database.execSQL(setup.getString(i));
-        database.setVersion(1);
+        database.setVersion(version);
     }
 }

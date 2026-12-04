@@ -17,6 +17,11 @@
     <string name="chat_sending">◷ Sending</string>
     <string name="chat_sent">✓ Sent</string>
     <string name="chat_failed_retry">⚠ Failed · Tap to retry</string>
+    <string name="chat_failed_invalid_payload">⚠ Message rejected · Invalid content</string>
+    <string name="chat_failed_authentication">⚠ Message rejected · Sign in again</string>
+    <string name="chat_failed_not_participant">⚠ Message rejected · You no longer have access to this chat</string>
+    <string name="chat_failed_id_conflict">⚠ Message rejected · Message ID conflict</string>
+    <string name="chat_failed_rejected">⚠ Message rejected by the server</string>
     <string name="chat_demo_notice">Demo chat · Messages stay on this screen</string>
     <string name="chat_unavailable">Messaging is not available for this conversation yet.</string>
     <string name="chat_missing">Conversation unavailable. Go back to Messages.</string>

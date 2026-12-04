@@ -20,7 +20,7 @@
 
 - Hai máy chat 1-1 và nhóm realtime. Phòng DIRECT chưa có trên Firestore vẫn gửi tin đầu thành công, không lỗi FK ở Room.
 - Bật máy bay gửi nhiều tin, trong đó phòng khác nhận hơn 50 tin; nối mạng lại không mất/nhân đôi tin, badge chưa đọc đúng. Nhiều tin cùng timestamp và khởi động lại app giữa các trang vẫn tải đủ.
-- Gọi lại API cùng `clientId` trả cùng message; không tăng số message, không đổi header tin cuối. `FAILED` chỉ được gán sau khi kiểm tra server chưa có message.
+- Gọi lại API cùng `clientId` trả cùng message; không tăng số message, không đổi header tin cuối. Với lần gửi chưa rõ có commit, chỉ gán `FAILED` sau khi kiểm tra server chưa có message. Khi máy chủ từ chối rõ ràng và chưa có lần gửi nào chưa xác minh, UI hiển thị lý do từ chối.
 - Máy nhận đã đóng app nhận FCM và chạm thông báo mở đúng conversation. Push là *best effort*; tin nhắn vẫn đồng bộ từ Firestore khi mở app dù push trễ hoặc không đến.
 - Ảnh inbox/chat đạt UI contract ở light/dark, EN/VI, 360dp, landscape và `sw600dp`; trạng thái gửi/đã gửi/thất bại đọc được mà không dựa vào màu.
 

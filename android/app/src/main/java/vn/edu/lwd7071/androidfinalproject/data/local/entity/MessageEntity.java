@@ -18,7 +18,21 @@ public record MessageEntity(@PrimaryKey @NonNull String clientId, @NonNull Strin
         @Nullable String fileName, @Nullable Long fileSize, @Nullable String mimeType,
         @Nullable Long durationMs, @Nullable Double latitude, @Nullable Double longitude,
         long createdAt, @Nullable Long serverCreatedAt, @NonNull String status,
-        @ColumnInfo(defaultValue = "0") int retryCount, @Nullable Long serverOrderMicros) {
+        @ColumnInfo(defaultValue = "0") int retryCount, @Nullable Long serverOrderMicros,
+        @Nullable Integer rejectionHttpStatus) {
+    @Ignore
+    public MessageEntity(@NonNull String clientId, @NonNull String conversationId,
+            @NonNull String senderId, @NonNull String senderName, @NonNull String type,
+            @Nullable String text, @Nullable String mediaUrl, @Nullable String localMediaPath,
+            @Nullable String fileName, @Nullable Long fileSize, @Nullable String mimeType,
+            @Nullable Long durationMs, @Nullable Double latitude, @Nullable Double longitude,
+            long createdAt, @Nullable Long serverCreatedAt, @NonNull String status, int retryCount,
+            @Nullable Long serverOrderMicros) {
+        this(clientId, conversationId, senderId, senderName, type, text, mediaUrl, localMediaPath,
+                fileName, fileSize, mimeType, durationMs, latitude, longitude, createdAt,
+                serverCreatedAt, status, retryCount, serverOrderMicros, null);
+    }
+
     @Ignore
     public MessageEntity(@NonNull String clientId, @NonNull String conversationId,
             @NonNull String senderId, @NonNull String senderName, @NonNull String type,

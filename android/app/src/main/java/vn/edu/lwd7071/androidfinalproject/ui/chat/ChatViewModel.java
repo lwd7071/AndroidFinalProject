@@ -21,9 +21,10 @@ import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 public final class ChatViewModel extends ViewModel {
     private static final int PAGE_SIZE = 50;
     public enum Status { SENDING, SENT, FAILED }
-    public record Message(String id, String text, boolean outgoing, Status status, boolean confirmed) {
+    public record Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
+                          Integer rejectionHttpStatus) {
         Message(String id, String text, boolean outgoing, Status status) {
-            this(id, text, outgoing, status, false);
+            this(id, text, outgoing, status, false, null);
         }
     }
     public record Screen(String title, boolean found, boolean demo, List<Message> messages) {}
@@ -77,7 +78,7 @@ public final class ChatViewModel extends ViewModel {
             messages.clear();
             for (var row : rows) {
                 messages.add(new Message(row.clientId(), row.text(), row.outgoing(), Status.valueOf(row.status()),
-                        row.serverConfirmed()));
+                        row.serverConfirmed(), row.rejectionHttpStatus()));
             }
             render();
         });

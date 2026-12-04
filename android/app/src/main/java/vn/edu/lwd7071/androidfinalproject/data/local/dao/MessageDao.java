@@ -69,17 +69,21 @@ public interface MessageDao {
     }
 
     @Query("""
-            UPDATE messages SET status = 'SENT', createdAt = :millis, serverCreatedAt = :millis
+            UPDATE messages SET status = 'SENT', createdAt = :millis, serverCreatedAt = :millis,
+                rejectionHttpStatus = NULL
             WHERE clientId = :id AND senderId = :uid AND serverOrderMicros IS NULL
             """)
     void acknowledge(String id, String uid, long millis);
 
-    @Query("UPDATE messages SET status = :status WHERE clientId = :id AND senderId = :uid AND status = :expected")
-    int setStatus(String id, String uid, String expected, String status);
+    @Query("""
+            UPDATE messages SET status = :status, rejectionHttpStatus = :rejection
+            WHERE clientId = :id AND senderId = :uid AND status = 'SENDING'
+            """)
+    void recordFailure(String id, String uid, String status, Integer rejection);
 
     @Query("""
             UPDATE messages SET status = 'SENDING', retryCount = 0
-            WHERE clientId = :id AND senderId = :uid AND status = 'FAILED'
+            WHERE clientId = :id AND senderId = :uid AND status = 'FAILED' AND rejectionHttpStatus IS NULL
             """)
     int requeue(String id, String uid);
 

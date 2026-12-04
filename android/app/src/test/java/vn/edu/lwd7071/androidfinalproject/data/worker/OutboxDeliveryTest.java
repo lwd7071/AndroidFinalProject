@@ -45,7 +45,9 @@ public final class OutboxDeliveryTest {
     @Test public void stopsPermanentFailuresEvenAfterRefreshing() throws Exception {
         for (int status : new int[] {400, 401, 403, 409}) {
             var api = new FakeApi(401, status);
-            assertEquals(OutboxDelivery.Status.FAILED, OutboxDelivery.deliver(0, api).status());
+            var result = OutboxDelivery.deliver(0, api);
+            assertEquals(OutboxDelivery.Status.FAILED, result.status());
+            assertEquals(Integer.valueOf(status), result.rejection());
             assertEquals(2, api.tokenRefreshes.size());
             assertEquals(0, api.lookups);
         }
@@ -79,6 +81,20 @@ public final class OutboxDeliveryTest {
         assertEquals(OutboxDelivery.Status.SENT, result.status());
         assertEquals(api.onServer, result.confirmed());
         assertEquals(1, api.lookups);
+    }
+
+    @Test public void rejectionAfterAnAmbiguousAttemptKeepsItsCodeWhileConfirmationIsUnavailable() throws Exception {
+        var api = new FakeApi(409);
+        api.canRead = false;
+        var deferred = OutboxDelivery.deliver(1, api);
+        assertEquals(OutboxDelivery.Status.RETRY, deferred.status());
+        assertEquals(Integer.valueOf(409), deferred.rejection());
+
+        api.canRead = true;
+        var verified = OutboxDelivery.verify(api, deferred.rejection());
+        assertEquals(OutboxDelivery.Status.FAILED, verified.status());
+        assertEquals(Integer.valueOf(409), verified.rejection());
+        assertEquals(1, api.tokenRefreshes.size());
     }
 
     @Test public void finalRetryDoesNotResubmitWhileConfirmationIsUnavailable() throws Exception {

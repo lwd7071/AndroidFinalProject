@@ -158,7 +158,8 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             if (!current(owner)) return messages;
             for (var row : rows) {
                 messages.add(new Message(row.clientId(), row.text(), row.type(),
-                        owner.uid().equals(row.senderId()), row.status(), row.serverOrderMicros() != null));
+                        owner.uid().equals(row.senderId()), row.status(), row.serverOrderMicros() != null,
+                        row.rejectionHttpStatus()));
             }
             return messages;
         });
@@ -243,7 +244,8 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         sync.execute(() -> {
             try {
                 MessageEntity row = onDisk(() -> current(owner) ? db.messages().find(clientId) : null);
-                if (row == null || !owner.uid().equals(row.senderId()) || !"FAILED".equals(row.status())) {
+                if (row == null || !owner.uid().equals(row.senderId()) || !"FAILED".equals(row.status())
+                        || row.rejectionHttpStatus() != null) {
                     replyFor(owner, callback, failure("MESSAGE_UNAVAILABLE"));
                     return;
                 }
@@ -287,7 +289,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 if (row == null || !uid.equals(row.senderId()) || !"SENDING".equals(row.status())) return null;
                 ConversationEntity room = db.conversations().find(row.conversationId());
                 if (room == null) return null;
-                if (row.retryCount() < OutboxDelivery.MAX_ATTEMPTS) {
+                if (row.rejectionHttpStatus() == null && row.retryCount() < OutboxDelivery.MAX_ATTEMPTS) {
                     db.messages().recordAttempt(clientId, uid, row.retryCount() + 1);
                 }
                 return new Pending(row, room);
@@ -295,7 +297,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             if (pending == null || !current(owner)) return false;
 
             MessageEntity row = pending.message();
-            OutboxDelivery.Decision decision = OutboxDelivery.deliver(row.retryCount(), new OutboxDelivery.Attempt() {
+            var attempt = new OutboxDelivery.Attempt() {
                 @Override public MessageApi.Reply send(boolean refreshToken) throws IOException, InterruptedException {
                     try {
                         if (!current(owner)) throw new InterruptedException();
@@ -321,21 +323,26 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                         throw new IOException(unavailable);
                     }
                 }
-            });
+            };
+            OutboxDelivery.Decision decision = row.rejectionHttpStatus() == null
+                    ? OutboxDelivery.deliver(row.retryCount(), attempt)
+                    : OutboxDelivery.verify(attempt, row.rejectionHttpStatus());
             if (!current(owner)) return false;
-            if (decision.status() == OutboxDelivery.Status.RETRY) return true;
+            boolean retry = decision.status() == OutboxDelivery.Status.RETRY;
+            if (retry && decision.rejection() == null) return true;
             onDisk(() -> {
                 if (!current(owner)) return null;
                 if (decision.confirmed() != null) db.messages().upsertByClientId(decision.confirmed());
                 else if (decision.status() == OutboxDelivery.Status.SENT) {
                     db.messages().acknowledge(clientId, uid, decision.receiptMillis());
-                } else db.messages().setStatus(clientId, uid, "SENDING", "FAILED");
+                } else db.messages().recordFailure(clientId, uid, retry ? "SENDING" : "FAILED",
+                        decision.rejection());
                 return null;
             });
             if (decision.status() == OutboxDelivery.Status.SENT) {
                 main.execute(() -> { if (current(owner)) syncAll(null); });
             }
-            return false;
+            return retry;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return current(owner);
