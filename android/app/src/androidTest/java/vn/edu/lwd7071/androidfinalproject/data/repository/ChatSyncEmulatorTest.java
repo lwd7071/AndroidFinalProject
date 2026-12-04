@@ -5,10 +5,13 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.firestore.FieldValue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +45,34 @@ public final class ChatSyncEmulatorTest {
     private static final String ROOM = "phase2-fixture-room";
     private static final String OTHER = "phase2-fixture-other";
     private static final String PEER = "phase2-fixture-peer";
+
+    @Test public void anEmptyRemoteGroupHasNoLastMessageTime() throws Exception {
+        assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && "true".equals(
+                InstrumentationRegistry.getArguments().getString("phase2Fixture")));
+        ChatApplication app = ApplicationProvider.getApplicationContext();
+        var auth = app.container().auth();
+        var firestore = app.container().firestore();
+        var owner = ChatRemote.waitFor(auth.signInWithEmailAndPassword("phase2-sync@example.test",
+                "phase2-emulator-only")).getUser();
+        try {
+            String uid = owner.getUid();
+            String id = UUID.randomUUID().toString();
+            var group = new HashMap<String, Object>();
+            group.put("id", id);
+            group.put("type", "GROUP");
+            group.put("title", "New group");
+            group.put("participantIds", Arrays.asList(uid, PEER, "phase2-third-member"));
+            group.put("adminIds", Arrays.asList(uid));
+            group.put("createdAt", FieldValue.serverTimestamp());
+            ChatRemote.waitFor(firestore.collection("conversations").document(id).set(group));
+
+            var header = new ChatRemote(firestore).rooms(uid).stream()
+                    .filter(row -> id.equals(row.room().id())).findFirst().get();
+            assertEquals(0L, header.room().lastMessageAt());
+        } finally {
+            auth.signOut();
+        }
+    }
 
     @Test public void restoresPendingIdAndStopsItFromCrossingSessions() throws Exception {
         assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && "true".equals(

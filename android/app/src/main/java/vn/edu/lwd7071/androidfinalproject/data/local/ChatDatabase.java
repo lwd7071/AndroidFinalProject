@@ -32,6 +32,8 @@ public abstract class ChatDatabase extends RoomDatabase {
     public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
         @Override public void migrate(SupportSQLiteDatabase db) {
             db.execSQL("ALTER TABLE messages ADD COLUMN rejectionHttpStatus INTEGER");
+            db.execSQL("UPDATE conversations SET lastMessageAt = 0 WHERE type = 'GROUP' "
+                    + "AND lastMessageText IS NULL AND lastMessageType IS NULL AND lastMessageSenderId IS NULL");
         }
     };
 

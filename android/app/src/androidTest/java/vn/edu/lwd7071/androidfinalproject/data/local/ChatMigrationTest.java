@@ -39,6 +39,10 @@ public final class ChatMigrationTest {
                 createSchema(before, oldVersion);
                 before.execSQL("INSERT INTO conversations (id, type, lastMessageAt, unreadCount, isRemoteCreated)"
                         + " VALUES ('direct_a_b', 'DIRECT', 0, 0, 0)");
+                before.execSQL("INSERT INTO conversations (id, type, lastMessageAt, unreadCount, isRemoteCreated)"
+                        + " VALUES ('empty_group', 'GROUP', 20, 0, 1)");
+                before.execSQL("INSERT INTO conversations (id, type, lastMessageAt, lastMessageType, unreadCount,"
+                        + " isRemoteCreated) VALUES ('active_group', 'GROUP', 30, 'IMAGE', 1, 1)");
                 before.execSQL("INSERT INTO messages (clientId, conversationId, senderId, senderName,"
                         + " type, text, createdAt, status) VALUES ('same-id', 'direct_a_b', 'a', 'An',"
                         + " 'TEXT', 'offline', 42, 'SENDING')");
@@ -46,6 +50,8 @@ public final class ChatMigrationTest {
             ChatDatabase after = Room.databaseBuilder(context, ChatDatabase.class, name)
                     .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3).build();
             try {
+                assertEquals(0L, after.conversations().find("empty_group").lastMessageAt());
+                assertEquals(30L, after.conversations().find("active_group").lastMessageAt());
                 var pending = after.messages().find("same-id");
                 assertNotNull(pending);
                 assertEquals("direct_a_b", pending.conversationId());

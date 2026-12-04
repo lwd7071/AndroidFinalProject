@@ -155,8 +155,7 @@ public final class ChatRemote {
         }
         Position read = readPosition(doc, uid);
         Timestamp last = doc.getTimestamp("lastMessageAt");
-        Timestamp created = doc.getTimestamp("createdAt");
-        long lastAt = last != null ? last.toDate().getTime() : created == null ? 0 : created.toDate().getTime();
+        long lastAt = last == null ? 0 : last.toDate().getTime();
         return new RoomHeader(new ConversationEntity(doc.getId(), type, doc.getString("title"),
                 doc.getString("avatarUrl"), peer, doc.getString("lastMessageText"),
                 doc.getString("lastMessageType"), doc.getString("lastMessageSenderId"), lastAt,
