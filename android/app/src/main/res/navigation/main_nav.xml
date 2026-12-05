@@ -5,13 +5,13 @@
     app:startDestination="@id/sessionFragment">
     <fragment android:id="@+id/sessionFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
-        android:label="@string/chat_title" />
+        android:label="@string/app_name" />
     <fragment android:id="@+id/editProfileFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
         android:label="@string/edit_profile_title" />
     <fragment android:id="@+id/inboxFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment"
-        android:label="@string/chat_title">
+        android:label="@string/app_name">
         <action android:id="@+id/action_inbox_to_conversation"
             app:destination="@id/inboxChatFragment" />
     </fragment>
