@@ -17,6 +17,7 @@ ui-debug.log
 *.keystore
 keystore.properties
 local.properties
+/android/app/google-services.json
 
 # Android Studio / IntelliJ IDEA
 .idea/
