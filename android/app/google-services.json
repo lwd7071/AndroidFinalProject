@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "282234505837",
+    "project_id": "androidfinalproject-test",
+    "storage_bucket": "androidfinalproject-test.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:282234505837:android:fa57a7a6b9d94a1805cd64",
+        "android_client_info": {
+          "package_name": "vn.edu.lwd7071.androidfinalproject"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA1h1_5JBQnMvWRRVcCOiTj8OgYKTv0Z0Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

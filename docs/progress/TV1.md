@@ -1,5 +1,14 @@
 # Tiến độ TV1 — Core, Room, Sync
 
+## 2026-12-05 — Phase 2 — Bàn giao Firebase test
+
+- **Trạng thái** Chờ review.
+- **Đã làm** Tạo `androidfinalproject-test` trên Spark, đăng ký app Android, bật Email/Password và xác nhận FCM HTTP v1. Firestore Standard ở Singapore đã áp dụng Rules từ `dev`. Thêm cấu hình SDK Android và alias CLI `test` để nhóm build và thử trên cùng dự án.
+- **Bằng chứng** Nhánh `feat/tv1-firebase-test-handoff` từ `dev` tại `ea558fd`. [PR #10](https://github.com/lwd7071/AndroidFinalProject/pull/10) · [Firebase Console](https://console.firebase.google.com/project/androidfinalproject-test/overview) · [Hướng dẫn build và thử](../../README.md#dự-án-test-dùng-chung)
+- **Kiểm thử** APK debug chứa đúng Project ID. Qua 18/18 unit test, 9/9 bài Auth và Rules trên Firebase Emulator, và 1/1 bài kết nối Android với Firebase Emulator khi có file SDK thật. Lint có 0 lỗi và 39 cảnh báo. Firebase thật qua đăng ký, đăng nhập và kiểm tra quyền đọc Firestore bằng tài khoản dùng một lần đã được xóa.
+- **Còn lại** Chạy ca hai tài khoản trên Android với Firebase thật. Kiểm tra gửi tin và FCM qua endpoint HTTPS sau khi TV4 bàn giao.
+- **Bàn giao** TV2 và TV3 dùng build debug mặc định để kiểm tra Auth và Firestore. TV4 cấu hình môi trường Vercel test dùng Project ID `androidfinalproject-test`.
+
 ## 2026-12-02 — Phase 2 — Kiểm thử Android và API giả
 
 - **Trạng thái:** Đã merge vào `dev` qua [PR #8](https://github.com/lwd7071/AndroidFinalProject/pull/8) ngày 2026-12-04. Commit `0f4045c` sửa đường đọc phòng thiếu `adminIds` trên Android API 26–29.
