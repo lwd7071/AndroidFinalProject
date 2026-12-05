@@ -27,6 +27,12 @@ public final class InboxViewModel extends ViewModel {
         render();
         screen.addSource(repository.observeInbox(), state -> {
             snapshot = state;
+            String selected = selectedConversation().getValue();
+            if (state instanceof UiState.Content<List<InboxItem>> content && selected != null
+                    && !containsConversation(content.data(), selected)) {
+                selectConversation(null);
+            }
+            openPendingConversation();
             render();
         });
     }
@@ -36,6 +42,27 @@ public final class InboxViewModel extends ViewModel {
     void refresh() { repository.refresh(); }
     String query() { return saved.contains("query") ? saved.get("query") : ""; }
     boolean unreadOnly() { return Boolean.TRUE.equals(saved.get("unreadOnly")); }
+    LiveData<String> selectedConversation() { return saved.getLiveData("selectedConversation"); }
+    void selectConversation(String id) { saved.set("selectedConversation", id); }
+
+    void openConversationWhenAvailable(String id) {
+        saved.set("pendingConversation", id);
+        openPendingConversation();
+    }
+
+    private void openPendingConversation() {
+        String id = saved.get("pendingConversation");
+        // Room may deliver its updated list after the navigation result.
+        if (id != null && snapshot instanceof UiState.Content<List<InboxItem>> content
+                && containsConversation(content.data(), id)) {
+            saved.remove("pendingConversation");
+            selectConversation(id);
+        }
+    }
+
+    private static boolean containsConversation(List<InboxItem> items, String id) {
+        return items.stream().anyMatch(room -> id.equals(room.conversationId()));
+    }
 
     void setQuery(String query) {
         saved.set("query", query);

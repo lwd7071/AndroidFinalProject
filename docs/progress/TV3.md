@@ -1,5 +1,20 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-04 — Phase 2 — Tablet, nhóm demo và thông báo
+
+- **Trạng thái:** Đã triển khai trên `feat/tv3-independent-ui`, sẵn sàng review theo từng gói.
+- **Tablet:** Inbox và Chat hiển thị hai pane từ `sw600dp`. Espresso trên AVD 1280×920 chọn hai hội thoại, giữ draft khi xoay và tạo lại Activity, xác nhận ô nhập và nút gửi hiện trọn khi bàn phím mở. Các ca Inbox và Chat trên điện thoại đã qua. [Ảnh tablet](../../screenshots/tv3-phase2-tablet/tablet-inbox-chat.png) · [Khi mở bàn phím](../../screenshots/tv3-phase2-tablet/tablet-with-keyboard.png)
+- **Nhóm demo:** Với `-PdemoInbox=true`, vào nhóm mẫu để kiểm tra vai trò thành viên. Tạo nhóm từ Danh bạ để kiểm tra vai trò admin, thêm người và rời nhóm. Espresso qua các luồng trên với Room in-memory. [Tạo nhóm](../../screenshots/tv3-phase2-group/phone-create-group.png) · [Thông tin nhóm](../../screenshots/tv3-phase2-group/phone-group-info.png) · [Thêm thành viên](../../screenshots/tv3-phase2-group/phone-add-group-member.png)
+- **Thông báo:** Kiểm tra payload giả với Firebase Emulator. Hai sự kiện cùng `clientId` chỉ tạo một thông báo, chạm thông báo mở đúng phòng và phòng đang mở không hiện thêm thông báo. Unit test kiểm tra điều kiện bỏ qua khi chưa có quyền hoặc khi tin do mình gửi.
+- **Bàn giao / cần phối hợp:** Nối `GroupActions` với Group repository của TV2, nối vòng đời token và kiểm thử Vercel/FCM trên hai thiết bị. Kết quả Firebase Emulator xác nhận xử lý phía Android.
+
+## 2026-12-04 — Phase 1 — Nghiệm thu Danh bạ và hồ sơ
+
+- **Trạng thái:** Đã kiểm thử trên Pixel API 36 với Auth và Firestore Emulator.
+- **Kiểm thử:** Qua luồng tìm theo SĐT, thêm và mở hồ sơ liên hệ. Sau khi tắt kết nối Firestore, Danh bạ vẫn hiện liên hệ đã lưu và tra số mới báo cần mạng. Đăng xuất rồi vào tài khoản thứ hai, Danh bạ trống đúng phiên. Đã chạy ca EN giao diện sáng, VI giao diện tối khi xoay ngang với font scale 1.3.
+- **Bằng chứng:** [Tra số](../../screenshots/tv3-phase1-verification/phone-lookup.png) · [Hồ sơ liên hệ](../../screenshots/tv3-phase1-verification/tv3-peer-profile.png) · [Danh bạ offline](../../screenshots/tv3-phase1-verification/offline-contacts.png) · [Đổi tài khoản](../../screenshots/tv3-phase1-verification/other-account-contacts.png) · [EN sáng](../../screenshots/tv3-phase1-verification/edit-profile-light-en.png) · [VI tối, xoay ngang và font 1.3](../../screenshots/tv3-phase1-verification/edit-profile-dark-vi-landscape-font-1.3.png)
+- **Lượt chạy lại:** Ca giao diện gặp `UNAVAILABLE` trong lượt khởi động emulator đầu tiên, sau đó qua trên bản tích hợp.
+
 ## 2026-12-01 — Phase 2 — Chat chữ demo
 
 - **Trạng thái:** Đã merge vào `dev` qua [PR #7](https://github.com/lwd7071/AndroidFinalProject/pull/7).

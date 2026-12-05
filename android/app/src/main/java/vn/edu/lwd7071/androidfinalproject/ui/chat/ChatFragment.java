@@ -25,9 +25,26 @@ public final class ChatFragment extends Fragment {
 
     public ChatFragment() { super(R.layout.fragment_chat); }
 
+    public static ChatFragment forPane(String conversationId) {
+        var fragment = new ChatFragment();
+        fragment.setArguments(new ChatFragmentArgs.Builder(conversationId).build().toBundle());
+        return fragment;
+    }
+
+    public String conversationId() {
+        return ChatFragmentArgs.fromBundle(requireArguments()).getConversationId();
+    }
+
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         binding = FragmentChatBinding.bind(view);
-        String id = ChatFragmentArgs.fromBundle(requireArguments()).getConversationId();
+        String id = conversationId();
+        boolean embedded = getParentFragment() instanceof vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment;
+        binding.chatPaneTitle.setVisibility(embedded ? View.VISIBLE : View.GONE);
+        binding.chatGroupInfo.setVisibility(BuildConfig.DEMO_INBOX && id.startsWith("demo-group") ? View.VISIBLE : View.GONE);
+        binding.chatGroupInfo.setOnClickListener(v ->
+                androidx.navigation.fragment.NavHostFragment.findNavController(this)
+                        .navigate(R.id.groupInfoFragment,
+                                new vn.edu.lwd7071.androidfinalproject.ui.group.GroupInfoFragmentArgs.Builder(id).build().toBundle()));
         var app = (ChatApplication) requireActivity().getApplication();
         var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(ChatViewModel.class,
                 extras -> new ChatViewModel(id, BuildConfig.DEMO_INBOX,
@@ -118,10 +135,9 @@ public final class ChatFragment extends Fragment {
         });
         model.screen().observe(getViewLifecycleOwner(), screen -> {
             if (screen.found() && screen.title() != null) {
-                // The activity toolbar owns navigation; update its visible conversation title only.
-                android.view.View activityToolbar = requireActivity().findViewById(R.id.toolbar);
-                if (activityToolbar instanceof com.google.android.material.appbar.MaterialToolbar bar)
-                    bar.setTitle(screen.title());
+                if (embedded) binding.chatPaneTitle.setText(screen.title());
+                else if (requireActivity().findViewById(R.id.toolbar)
+                        instanceof com.google.android.material.appbar.MaterialToolbar bar) bar.setTitle(screen.title());
             }
             binding.chatNotice.setText(!screen.found() ? R.string.chat_missing
                     : screen.demo() && id.startsWith("demo-direct-") ? R.string.chat_demo_notice
@@ -178,6 +194,17 @@ public final class ChatFragment extends Fragment {
     @Override public void onStop() {
         model.stopWatching();
         super.onStop();
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        vn.edu.lwd7071.androidfinalproject.ui.notification.MessageNotifier.enter(
+                (ChatApplication) requireActivity().getApplication(), conversationId());
+    }
+
+    @Override public void onPause() {
+        vn.edu.lwd7071.androidfinalproject.ui.notification.MessageNotifier.leave(conversationId());
+        super.onPause();
     }
 
     private void updateSend(ChatViewModel model) {

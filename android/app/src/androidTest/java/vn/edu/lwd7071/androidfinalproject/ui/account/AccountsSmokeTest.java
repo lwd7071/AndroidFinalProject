@@ -465,7 +465,12 @@ public final class AccountsSmokeTest {
             onView(withId(R.id.account_secondary)).perform(click());
             awaitContacts(scenario);
             await(() -> !container.database().contacts().list().isEmpty());
-            onView(withText(peerName)).check(matches(isDisplayed()));
+            onView(withText(peerName)).perform(click());
+            awaitView(scenario, R.id.text_profile_name, view -> view.isShown()
+                    && peerName.contentEquals(((android.widget.TextView) view).getText()));
+            capture(app, "tv3-peer-profile", () -> onView(withId(R.id.text_profile_name)).check(matches(withText(peerName))));
+            androidx.test.espresso.Espresso.pressBack();
+            awaitContacts(scenario);
             onView(withId(R.id.button_add_contact)).perform(click());
             lookup(peerPhone);
             awaitView(scenario, R.id.account_secondary, android.view.View::isShown);

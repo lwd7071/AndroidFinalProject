@@ -1,4 +1,23 @@
 <resources>
+    <string name="inbox_select_conversation">Chọn một cuộc trò chuyện</string>
+    <string name="group_name">Tên nhóm</string>
+    <string name="group_create">Tạo nhóm</string>
+    <string name="group_info">Thông tin nhóm</string>
+    <string name="group_add">Thêm thành viên</string>
+    <string name="group_rename">Đổi tên nhóm</string>
+    <string name="group_leave">Rời nhóm</string>
+    <string name="group_remove">Xóa</string>
+    <string name="group_name_required">Nhập tên nhóm</string>
+    <string name="group_members_count">Thành viên: %1$d</string>
+    <string name="group_admin_label">%1$s · Quản trị viên</string>
+    <string name="group_remove_member">Xóa %1$s khỏi nhóm?</string>
+    <string name="group_leave_confirmation">Rời nhóm %1$s?</string>
+    <string name="group_you">Bạn</string>
+    <string name="group_no_selection">Chọn người trong danh bạ</string>
+    <string name="group_selection">Đã chọn: %1$s</string>
+    <string name="group_no_contacts">Chưa có liên hệ để thêm</string>
+    <string name="group_action_failed">Không cập nhật được nhóm. Kiểm tra lựa chọn rồi thử lại.</string>
+    <string name="notification_new_message">Bạn có tin nhắn mới</string>
     <string name="app_name">Chat</string>
     <string name="foundation_title">Thiết lập Chat</string>
     <string name="foundation_description">Phần nền Android đã sẵn sàng. Đăng nhập và danh bạ sẽ hiển thị sau khi tích hợp.</string>
