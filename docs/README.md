@@ -1,4 +1,4 @@
-# Bắt đầu đọc tài liệu dự án Chat Android
+# Hướng dẫn đọc tài liệu Convo
 
 Thư mục này dành cho **4 thành viên** trước khi chia nhánh và trong lúc triển khai. Đây là hướng dẫn đọc tài liệu; hướng dẫn cài đặt/chạy app và khai báo sử dụng AI sẽ nằm ở `README.md` tại gốc repo khi project Android được tạo.
 
