@@ -1,6 +1,6 @@
 # AndroidFinalProject
 
-Ứng dụng chat Android của nhóm, viết bằng Java và dùng Room để lưu dữ liệu trên thiết bị. Đọc [hướng dẫn dự án](docs/README.md) và [kế hoạch Phase 1](docs/phases/phase-1-foundation.md) trước khi tích hợp.
+**Convo** là ứng dụng chat Android của nhóm, viết bằng Java và dùng Room để lưu dữ liệu trên thiết bị. Đọc [hướng dẫn dự án](docs/README.md) và [kế hoạch Phase 1](docs/phases/phase-1-foundation.md) trước khi tích hợp.
 
 ## Dựng và kiểm tra Android
 

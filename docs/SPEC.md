@@ -1,4 +1,4 @@
-# SPEC.md — Đặc tả Kỹ thuật Tổng thể: Ứng dụng Chat Android
+# SPEC.md — Đặc tả kỹ thuật tổng thể của Convo
 
 > **Tài liệu nguồn chuẩn (Single Source of Truth)** cho Đồ án Cuối kỳ môn *Lập trình di động Android*.
 > Mọi tài liệu con trong `docs/`, thiết kế màn hình, database schema, task phân công và unit test đều phải tuân thủ đặc tả này.
@@ -8,7 +8,7 @@
 ## 1. Tổng quan Dự án & Đối chiếu Rubric
 
 ### 1.1 Mục tiêu sản phẩm
-Xây dựng ứng dụng nhắn tin Android Native hỗ trợ chat 1-1 và chat nhóm theo thời gian thực, hoạt động theo mô hình **Offline-First** (Room là nguồn hiển thị chính), gửi đa phương tiện (ảnh, camera, tin nhắn thoại, video, file, vị trí Google Maps), hỗ trợ đa ngôn ngữ (EN/VI), xoay màn hình, giao diện thích ứng và đạt chuẩn kiểm thử Unit Test + Lint.
+Convo là ứng dụng nhắn tin Android native hỗ trợ chat 1-1 và chat nhóm theo thời gian thực, hoạt động theo mô hình **Offline-First** (Room là nguồn hiển thị chính), gửi đa phương tiện (ảnh, camera, tin nhắn thoại, video, file, vị trí Google Maps), hỗ trợ đa ngôn ngữ (EN/VI), xoay màn hình, giao diện thích ứng và đạt chuẩn kiểm thử Unit Test + Lint.
 
 ### 1.2 Ánh xạ Tiêu chí Chấm điểm ([rubric_vn.pdf](file:///d:/adrproject/TaiLieu/rubric_vn.pdf))
 
