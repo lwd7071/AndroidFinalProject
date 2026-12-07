@@ -55,10 +55,10 @@ bash ./gradlew :app:connectedDebugAndroidTest -PdemoInbox=true \
 
 ### Dự án test dùng chung
 
-- Project ID `androidfinalproject-test`, gói Spark. Firebase Authentication bật Email/Password. Cloud Firestore Standard dùng database `(default)` tại Singapore (`asia-southeast1`). Cloud Messaging API HTTP v1 đã bật. Dùng tài khoản và dữ liệu mẫu cho dự án này. [Firebase Console](https://console.firebase.google.com/project/androidfinalproject-test/overview)
-- Module `android/app` có [cấu hình SDK Android](android/app/google-services.json) cho `vn.edu.lwd7071.androidfinalproject`. Từ `android/`, chạy `.\gradlew.bat :app:assembleDebug` hoặc cài từ Android Studio để đăng ký, đăng nhập và kiểm tra dữ liệu mẫu trên Firebase test. Gradle đọc cấu hình SDK khi build. [Hướng dẫn Firebase cho Android](https://firebase.google.com/docs/android/setup)
-- Firebase CLI đọc alias `test` từ [backend/.firebaserc](backend/.firebaserc). Rules đang áp dụng lấy từ [backend/firestore.rules](backend/firestore.rules). Các truy vấn hiện dùng index mặc định, được ghi trong [backend/firestore.indexes.json](backend/firestore.indexes.json). Khi nhóm cập nhật Rules, chạy kiểm thử Emulator trước rồi chỉ định rõ `--project test` khi deploy.
-- Vercel dùng `FIREBASE_PROJECT_ID=androidfinalproject-test`. Quản lý `FIREBASE_SERVICE_ACCOUNT_JSON` trong môi trường Vercel theo CONTRACTS. Đặt URL HTTPS của Vercel vào `MESSAGE_API_BASE_URL` trong `android/local.properties` để kiểm thử gửi tin và FCM. [Hợp đồng tích hợp](docs/CONTRACTS.md#2-api-vercel-post-apimessages)
+- Project ID của Convo là `android-final-project-211ad`. Dùng tài khoản và dữ liệu mẫu cho đợt test. [Firebase Console](https://console.firebase.google.com/project/android-final-project-211ad/overview)
+- Trong Firebase Console, vào **Project settings → General → Your apps**, chọn app Android `vn.edu.lwd7071.androidfinalproject` rồi tải `google-services.json`. Nếu chưa có quyền tải, lấy file từ người quản lý dự án Firebase của nhóm. Đặt file tại `android/app/google-services.json` trên máy. Git bỏ qua file này theo `.gitignore`. Từ `android/`, chạy `.\gradlew.bat :app:assembleDebug` hoặc chạy bản debug từ Android Studio. [Hướng dẫn Firebase cho Android](https://firebase.google.com/docs/android/setup)
+- Firebase CLI đọc alias `test` từ [backend/.firebaserc](backend/.firebaserc). Rules và index của repo nằm tại [backend/firestore.rules](backend/firestore.rules) và [backend/firestore.indexes.json](backend/firestore.indexes.json). Khi nhóm cập nhật Rules, chạy kiểm thử Emulator trước rồi chỉ định rõ `--project test` khi deploy.
+- Trong môi trường test trên Vercel, đặt `FIREBASE_PROJECT_ID=android-final-project-211ad` và dùng `FIREBASE_SERVICE_ACCOUNT_JSON` của cùng dự án. Đặt URL HTTPS của Vercel vào `MESSAGE_API_BASE_URL` trong `android/local.properties` để kiểm thử gửi tin và FCM. [Hợp đồng tích hợp](docs/CONTRACTS.md#2-api-vercel-post-apimessages)
 
 ### Firebase Emulator Suite
 
