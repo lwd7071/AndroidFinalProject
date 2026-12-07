@@ -1,5 +1,11 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-07 — Làm mới Inbox và thanh điều hướng
+
+- **Triển khai:** Inbox dùng ô tìm kiếm nền dịu, dòng hội thoại cao tối thiểu 80dp, avatar 48dp, preview một dòng và nút Tin nhắn mới nổi. Điện thoại dùng thanh tab nền trong mờ với viền mềm; thanh và nút tạo chat thu/ẩn khi cuộn xuống, hiện lại khi cuộn lên, và thanh ẩn lúc mở bàn phím. Tablet giữ thanh ở đáy luồng bố cục để bảo vệ Chat hai pane.
+- **Kiểm thử:** `assembleDebug`, `testDebugUnitTest`, `lintDebug` qua ở bản cuối; Espresso Inbox trên điện thoại Z2467/Android 15 qua 2/2 ca, và chạy lại bản cuối trên AVD 360dp qua 2/2 ca với `-PdemoInbox=true`. Tablet `sw600dp` trên cùng một AVD API 36 qua 2/2 ca chọn phòng và giữ draft khi xoay. Kiểm tra thị giác ở EN/VI và sáng/tối bằng ảnh điện thoại thật và AVD; [bộ ảnh Inbox](../../screenshots/convo-inbox-refresh-2026-12-07/README.md).
+- **Phạm vi:** Đây là lượt UI cho Inbox và điều hướng; giao diện Chat, Danh bạ, Hồ sơ chưa được làm mới đồng bộ.
+
 ## 2026-12-07 — Kết quả chạy lại Phase 1 và Phase 2
 
 **Trạng thái Phase 2 của TV3.** Hoàn thành triển khai và kiểm thử phần UI Android. Chờ nghiệm thu tích hợp hai máy cùng TV2 và TV4.
