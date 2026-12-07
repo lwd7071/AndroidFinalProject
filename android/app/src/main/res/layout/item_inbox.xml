@@ -1,29 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:minHeight="80dp" android:orientation="horizontal" android:gravity="center_vertical"
+    android:minHeight="@dimen/compact_inbox_row" android:orientation="horizontal" android:gravity="center_vertical"
     android:background="?attr/selectableItemBackground" android:clickable="true"
-    android:focusable="true" android:screenReaderFocusable="true" android:paddingVertical="8dp">
-    <ImageView android:layout_width="48dp" android:layout_height="48dp"
-        android:importantForAccessibility="no" android:contentDescription="@null"
-        android:src="@drawable/avatar_default" />
+    android:focusable="true" android:screenReaderFocusable="true" android:paddingVertical="@dimen/spacing_4"
+    android:paddingHorizontal="@dimen/screen_margin_horizontal">
+    <TextView android:id="@+id/inbox_avatar"
+        android:layout_width="@dimen/compact_inbox_avatar" android:layout_height="@dimen/compact_inbox_avatar"
+        android:importantForAccessibility="no" android:gravity="center"
+        android:background="@drawable/avatar_default" android:textColor="?attr/colorOnPrimaryContainer"
+        android:fontFamily="sans-serif-medium" android:textSize="@dimen/compact_title" />
     <LinearLayout android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="wrap_content" android:layout_marginStart="12dp" android:orientation="vertical">
         <TextView android:id="@+id/inbox_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceTitleMedium" android:textColor="?attr/colorOnSurface"
+            android:fontFamily="sans-serif-medium" android:textSize="@dimen/compact_title" android:textColor="@color/convo_text"
             android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/inbox_preview" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceBodyMedium" android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/compact_body" android:textColor="@color/convo_secondary"
             android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginStart="8dp" android:gravity="end" android:orientation="vertical">
         <TextView android:id="@+id/inbox_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceLabelSmall" android:textColor="?attr/colorOnSurfaceVariant" />
+            android:textAppearance="?attr/textAppearanceLabelSmall" android:textColor="@color/convo_secondary" />
         <TextView android:id="@+id/inbox_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:background="?attr/colorPrimaryContainer" android:textColor="?attr/colorOnPrimaryContainer"
-            android:minWidth="22dp" android:minHeight="22dp" android:gravity="center"
-            android:layout_marginTop="4dp" android:paddingHorizontal="6dp"
+            android:background="@drawable/bg_convo_badge" android:textColor="@color/convo_selected_text"
+            android:minWidth="@dimen/compact_badge_size" android:minHeight="@dimen/compact_badge_size" android:gravity="center"
+            android:layout_marginTop="2dp" android:paddingHorizontal="@dimen/spacing_4"
             android:includeFontPadding="false" android:textAppearance="?attr/textAppearanceLabelMedium" />
     </LinearLayout>
 </LinearLayout>

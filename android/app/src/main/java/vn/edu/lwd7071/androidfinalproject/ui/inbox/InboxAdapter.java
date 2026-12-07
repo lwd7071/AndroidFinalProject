@@ -35,8 +35,11 @@ final class InboxAdapter extends ListAdapter<InboxItem, InboxAdapter.Holder> {
         InboxItem item = getItem(position);
         var b = holder.binding;
         var context = b.getRoot().getContext();
-        b.inboxTitle.setText(item.title() == null || item.title().trim().isEmpty()
-                ? context.getString(R.string.inbox_unknown_title) : item.title());
+        String title = item.title() == null || item.title().trim().isEmpty()
+                ? context.getString(R.string.inbox_unknown_title) : item.title();
+        String avatarName = title.trim();
+        b.inboxTitle.setText(title);
+        b.inboxAvatar.setText(avatarName.substring(0, avatarName.offsetByCodePoints(0, 1)));
         b.inboxPreview.setText(item.preview() == null ? context.getString(R.string.inbox_no_preview)
                 : item.senderName() == null ? item.preview()
                 : context.getString(R.string.inbox_sender_preview, item.senderName(), item.preview()));

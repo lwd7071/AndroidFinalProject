@@ -84,4 +84,69 @@
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
+    <style name="Widget.Chat.SettingsRow" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">@dimen/compact_settings_row</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">@dimen/compact_title</item>
+        <item name="android:textColor">@color/convo_text</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="iconSize">@dimen/compact_settings_icon</item>
+        <item name="iconPadding">12dp</item>
+        <item name="iconTint">@null</item>
+    </style>
+
+    <style name="Widget.Chat.NavigationIndicator" parent="">
+        <item name="android:width">48dp</item>
+        <item name="android:height">26dp</item>
+        <item name="marginHorizontal">4dp</item>
+        <item name="android:color">@color/convo_selection</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
+    </style>
+    <style name="Widget.Chat.InboxFilter" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/convo_filter_fill</item>
+        <item name="android:textColor">@color/convo_filter_text</item>
+        <item name="checkedIconTint">@color/convo_selected_text</item>
+        <item name="chipStrokeWidth">0dp</item>
+    </style>
+    <style name="TextAppearance.Chat.CompactHeading" parent="TextAppearance.Chat.TitleLarge">
+        <item name="android:textSize">@dimen/compact_heading</item>
+        <item name="android:textColor">@color/convo_text</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="TextAppearance.Chat.CompactNav" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">@dimen/compact_nav_label</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="Widget.Chat.CompactToolbar" parent="Widget.Chat.Toolbar">
+        <item name="android:background">@color/convo_canvas</item>
+        <item name="android:minHeight">@dimen/compact_toolbar_height</item>
+        <item name="titleTextAppearance">@style/TextAppearance.Chat.CompactHeading</item>
+        <item name="titleTextColor">@color/convo_text</item>
+        <item name="titleMarginTop">4dp</item>
+        <item name="titleMarginBottom">4dp</item>
+    </style>
+
+    <style name="Widget.Chat.FloatingNavigation" parent="Widget.Chat.BottomNavigationView">
+        <item name="android:background">@drawable/bg_floating_nav</item>
+        <item name="android:minHeight">@dimen/floating_nav_height</item>
+        <item name="android:elevation">2dp</item>
+        <item name="itemIconSize">@dimen/compact_nav_icon</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.Chat.NavigationIndicator</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.Chat.CompactNav</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.Chat.CompactNav</item>
+        <item name="itemPaddingTop">3dp</item>
+        <item name="itemPaddingBottom">3dp</item>
+        <item name="itemIconTint">@color/floating_nav_item</item>
+        <item name="itemTextColor">@color/floating_nav_item</item>
+        <item name="itemHorizontalTranslationEnabled">false</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="menu">@menu/main_bottom_navigation</item>
+    </style>
 </resources>
