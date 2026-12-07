@@ -1,5 +1,40 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-07 — Kết quả chạy lại Phase 1 và Phase 2
+
+**Trạng thái Phase 2 của TV3.** Hoàn thành triển khai và kiểm thử phần UI Android. Chờ nghiệm thu tích hợp hai máy cùng TV2 và TV4.
+
+- **Phase 1 trên Firebase thật.** Pixel API 36 với `android-final-project-211ad` qua 1/1 luồng UI hai tài khoản. Đã đăng ký và hoàn tất hồ sơ, tìm theo số điện thoại, thêm liên hệ, mở hồ sơ, xác nhận danh bạ đã lưu khi offline và kiểm tra danh bạ tách đúng theo phiên. Đã kiểm tra EN/sáng và VI/tối khi xoay ngang ở font scale 1.3. Đã dọn hai tài khoản thử và năm document. [Hồ sơ EN sáng](../../screenshots/tv3-acceptance-2026-12-07/cloud-peer-en-light.png) · [Danh bạ offline](../../screenshots/tv3-acceptance-2026-12-07/cloud-contacts-offline.png) · [Danh bạ VI tối màn ngang](../../screenshots/tv3-acceptance-2026-12-07/cloud-contacts-vi-dark-landscape.png)
+- **Thông báo Android trên Firebase Emulator.** Ba ca thông báo cũ qua trong cùng lượt chạy. Sau đăng xuất về Đăng nhập, sau đổi tài khoản hoặc mất quyền đọc phòng về Inbox. Ca mở đúng phòng và chống trùng qua khi chạy lại riêng, sau timeout ở bước Auth của lượt đầu.
+- **Demo và API giả.** Pixel API 36 qua 4/4 ca điện thoại, 2/2 ca tablet và 3/3 ca phân trang, mốc đọc tin dài và gửi lại sau mất mạng trên một AVD. Tablet giữ phòng và draft khi xoay, đồng thời xác nhận ô nhập và nút gửi hiện trọn khi bàn phím mở. [Tạo nhóm trên điện thoại](../../screenshots/tv3-acceptance-2026-12-07/phone-create-group.png) · [Inbox và Chat trên tablet](../../screenshots/tv3-acceptance-2026-12-07/tablet-inbox-chat.png)
+- **Hai AVD với API giả.** Pixel API 36 phía gửi đã qua một lượt, xác nhận phòng DIRECT có đúng một tin với `clientId` ban đầu và nhận phản hồi nhóm cùng badge 102. Runner phía nhận API 26 thoát với `Process crashed` trước khi trả kết quả, kể cả khi tăng RAM. Chưa đánh dấu đạt đủ cả hai runner.
+- **Build.** `assembleDebug`, `assembleDebugAndroidTest` và `lintDebug` thành công. Bản demo đã sửa qua 20/20 unit test, lint có 0 lỗi và 29 cảnh báo.
+- **Tích hợp còn chờ.** Nhóm thật cần Group repository của TV2. Gửi qua HTTPS và push FCM thật cần vòng đời token của TV2 và endpoint của TV4.
+
+## 2026-12-07 — Tình trạng nghiệm thu TV3 trên mốc dev 48adf8f
+
+- **Đã triển khai.** Thêm ba ca Android cho thông báo cũ. Sau đăng xuất, chạm thông báo phải về Đăng nhập. Sau đổi tài khoản hoặc mất quyền đọc phòng, chạm thông báo phải về Inbox. Ca mất quyền dùng phòng fixture riêng trên Firebase Emulator.
+- **Đã xác nhận.** APK debug và APK test build thành công. Qua 20/20 unit test. Android Lint báo 0 lỗi và 42 cảnh báo.
+- **Phase 1 trên Firebase thật.** Pixel API 36 đã cài bản debug. Lượt đầu bị Android dừng khi tiến trình instrumentation khởi động quá lâu (ANR). Lượt chạy lại đã bắt đầu suite nhưng log chưa có kết quả cuối. Còn chờ xác nhận đầy đủ luồng hai tài khoản, cache offline, đổi phiên và ảnh EN/sáng, VI/tối ở font 1.3 khi xoay ngang.
+- **Phase 2 trên Emulator.** Còn chờ kết quả chạy ba ca thông báo mới cùng ca mở đúng phòng và chống trùng. Cần chạy lại bộ ca điện thoại, tablet và đồng bộ hai AVD với API giả trên mốc nghiệm thu. Ảnh trong các mục bên dưới là bằng chứng của lượt trước.
+- **Tích hợp.** Việc nối thao tác nhóm thật cần Group repository của TV2. Nghiệm thu gửi tin HTTPS và FCM trên hai máy cần vòng đời token của TV2 và endpoint của TV4.
+
+
+## 2026-12-04 — Phase 2 — Tablet, nhóm demo và thông báo
+
+- **Trạng thái:** Tablet, nhóm demo và deep link Android đã merge vào `dev` qua [PR #9](https://github.com/lwd7071/AndroidFinalProject/pull/9) tại `0598b5c`.
+- **Tablet:** Inbox và Chat hiển thị hai pane từ `sw600dp`. Espresso trên AVD 1280×920 chọn hai hội thoại, giữ draft khi xoay và tạo lại Activity, xác nhận ô nhập và nút gửi hiện trọn khi bàn phím mở. Các ca Inbox và Chat trên điện thoại đã qua. [Ảnh tablet](../../screenshots/tv3-phase2-tablet/tablet-inbox-chat.png) · [Khi mở bàn phím](../../screenshots/tv3-phase2-tablet/tablet-with-keyboard.png)
+- **Nhóm demo:** Với `-PdemoInbox=true`, vào nhóm mẫu để kiểm tra vai trò thành viên. Tạo nhóm từ Danh bạ để kiểm tra vai trò admin, thêm người và rời nhóm. Espresso qua các luồng trên với Room in-memory. [Tạo nhóm](../../screenshots/tv3-phase2-group/phone-create-group.png) · [Thông tin nhóm](../../screenshots/tv3-phase2-group/phone-group-info.png) · [Thêm thành viên](../../screenshots/tv3-phase2-group/phone-add-group-member.png)
+- **Thông báo:** Kiểm tra payload giả với Firebase Emulator. Hai sự kiện cùng `clientId` chỉ tạo một thông báo, chạm thông báo mở đúng phòng và phòng đang mở không hiện thêm thông báo. Unit test kiểm tra điều kiện bỏ qua khi chưa có quyền hoặc khi tin do mình gửi.
+- **Bàn giao / cần phối hợp:** Nối `GroupActions` với Group repository của TV2, nối vòng đời token và kiểm thử Vercel/FCM trên hai thiết bị. Kết quả Firebase Emulator xác nhận xử lý phía Android.
+
+## 2026-12-04 — Phase 1 — Nghiệm thu Danh bạ và hồ sơ
+
+- **Trạng thái:** Đã kiểm thử trên Pixel API 36 với Auth và Firestore Emulator.
+- **Kiểm thử:** Qua luồng tìm theo SĐT, thêm và mở hồ sơ liên hệ. Sau khi tắt kết nối Firestore, Danh bạ vẫn hiện liên hệ đã lưu và tra số mới báo cần mạng. Đăng xuất rồi vào tài khoản thứ hai, Danh bạ trống đúng phiên. Đã chạy ca EN giao diện sáng, VI giao diện tối khi xoay ngang với font scale 1.3.
+- **Bằng chứng:** [Tra số](../../screenshots/tv3-phase1-verification/phone-lookup.png) · [Hồ sơ liên hệ](../../screenshots/tv3-phase1-verification/tv3-peer-profile.png) · [Danh bạ offline](../../screenshots/tv3-phase1-verification/offline-contacts.png) · [Đổi tài khoản](../../screenshots/tv3-phase1-verification/other-account-contacts.png) · [EN sáng](../../screenshots/tv3-phase1-verification/edit-profile-light-en.png) · [VI tối, xoay ngang và font 1.3](../../screenshots/tv3-phase1-verification/edit-profile-dark-vi-landscape-font-1.3.png)
+- **Lượt chạy lại:** Ca giao diện gặp `UNAVAILABLE` trong lượt khởi động emulator đầu tiên, sau đó qua trên bản tích hợp.
+
 ## 2026-12-01 — Phase 2 — Chat chữ demo
 
 - **Trạng thái:** Đã merge vào `dev` qua [PR #7](https://github.com/lwd7071/AndroidFinalProject/pull/7).

@@ -87,11 +87,13 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.guava.android)
     implementation(libs.androidx.swiperefresh)
+    implementation(libs.androidx.slidingpane)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)

@@ -104,6 +104,8 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ## 5. Tạo và quản lý nhóm — Phase 2–3
 
+TV3 có thể chạy luồng tạo và quản lý nhóm bằng `-PdemoInbox=true`. Các thay đổi nhóm được lưu trong Room in-memory của bản demo. Nhóm mẫu “Đội Android” cho thấy vai trò thành viên. Nhóm mới cho thấy vai trò admin. Việc nối Group repository thật thuộc đợt tích hợp với TV2.
+
 ### 5.1 Tạo nhóm — `CreateGroupFragment`
 
 - **Bố cục:** toolbar Quay lại; field Tên nhóm; avatar nhóm tùy chọn (Phase 3); tìm/chọn người từ danh bạ, chip người đã chọn; nút “Tạo nhóm” cố định trên vùng an toàn cuối màn.

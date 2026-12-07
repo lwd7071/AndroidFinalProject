@@ -1,5 +1,24 @@
 <resources>
-    <string name="app_name">Chat</string>
+    <string name="inbox_select_conversation">Select a conversation</string>
+    <string name="group_name">Group name</string>
+    <string name="group_create">Create group</string>
+    <string name="group_info">Group info</string>
+    <string name="group_add">Add members</string>
+    <string name="group_rename">Rename group</string>
+    <string name="group_leave">Leave group</string>
+    <string name="group_remove">Remove</string>
+    <string name="group_name_required">Enter a group name</string>
+    <string name="group_members_count">Members: %1$d</string>
+    <string name="group_admin_label">%1$s · Admin</string>
+    <string name="group_remove_member">Remove %1$s from the group?</string>
+    <string name="group_leave_confirmation">Leave %1$s?</string>
+    <string name="group_you">You</string>
+    <string name="group_no_selection">Select contacts</string>
+    <string name="group_selection">Selected: %1$s</string>
+    <string name="group_no_contacts">There are no contacts to add</string>
+    <string name="group_action_failed">Could not update the group. Check your selection and try again.</string>
+    <string name="notification_new_message">You have a new message</string>
+    <string name="app_name" translatable="false">Convo</string>
     <string name="foundation_title">Chat setup</string>
     <string name="foundation_description">The Android foundation is ready. Sign-in and contacts will appear here after integration.</string>
     <string name="notification_channel_messages">Messages</string>

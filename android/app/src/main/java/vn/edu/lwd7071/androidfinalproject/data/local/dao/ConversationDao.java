@@ -25,6 +25,15 @@ public interface ConversationDao {
     @Upsert
     void upsertMember(ConversationMemberEntity member);
 
+    @Query("SELECT * FROM conversation_members WHERE conversationId = :id ORDER BY displayName, userId")
+    List<ConversationMemberEntity> members(String id);
+
+    @Query("DELETE FROM conversation_members WHERE conversationId = :id AND userId = :uid")
+    void removeMember(String id, String uid);
+
+    @Query("UPDATE conversations SET title = :name WHERE id = :id")
+    void renameGroup(String id, String name);
+
     @Query("""
             SELECT c.* FROM conversations c LEFT JOIN users u ON u.uid = c.peerUserId
             WHERE (:unreadOnly = 0 OR c.unreadCount > 0)

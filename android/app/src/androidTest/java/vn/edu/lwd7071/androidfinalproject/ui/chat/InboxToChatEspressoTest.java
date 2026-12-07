@@ -8,6 +8,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.allOf;
 
 import android.os.SystemClock;
+import androidx.test.espresso.AmbiguousViewMatcherException;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Assume;
@@ -28,7 +29,7 @@ public final class InboxToChatEspressoTest {
             onView(withText(R.string.chat_failed_retry)).perform(click());
             onView(withId(R.id.chat_input)).perform(replaceText("  Test chat  "));
             onView(withId(R.id.chat_send)).perform(click());
-            eventually(() -> onView(withText("Test chat")).check(matches(isDisplayed())));
+            eventually(() -> onView(allOf(withId(R.id.chat_bubble), withText("Test chat"))).check(matches(isDisplayed())));
             onView(withId(R.id.chat_input)).check(matches(withText("")));
         }
     }
@@ -37,7 +38,7 @@ public final class InboxToChatEspressoTest {
         long deadline = SystemClock.elapsedRealtime() + 5000;
         while (true) {
             try { check.run(); return; }
-            catch (AssertionError | androidx.test.espresso.NoMatchingViewException pending) {
+            catch (AssertionError | androidx.test.espresso.NoMatchingViewException | AmbiguousViewMatcherException pending) {
                 if (SystemClock.elapsedRealtime() >= deadline) throw pending;
                 SystemClock.sleep(40);
             }

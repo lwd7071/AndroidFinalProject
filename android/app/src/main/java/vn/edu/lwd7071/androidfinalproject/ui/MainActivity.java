@@ -1,6 +1,7 @@
 package vn.edu.lwd7071.androidfinalproject.ui;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.View;
 
@@ -22,6 +23,13 @@ import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.databinding.ActivityMainBinding;
 
 public final class MainActivity extends AppCompatActivity {
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        var host = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host);
+        if (host != null) host.getNavController().handleDeepLink(intent);
+    }
+
     @Override protected void onStart() {
         super.onStart();
         var chat = ((ChatApplication) getApplication()).container().chat();
@@ -47,8 +55,10 @@ public final class MainActivity extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
             Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return windowInsets;
+            int bottom = Math.max(bars.bottom, windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+            view.setPadding(bars.left, bars.top, bars.right, bottom);
+            // The root owns these insets; child Material views would apply the bottom inset again.
+            return WindowInsetsCompat.CONSUMED;
         });
 
         NavHostFragment host = (NavHostFragment) getSupportFragmentManager()
@@ -81,6 +91,7 @@ public final class MainActivity extends AppCompatActivity {
         if (!container.isFirebaseConfigured()) return;
         container.accounts().observeSession().observe(this, state -> {
             int current = navigation.getCurrentDestination().getId();
+            if (current == R.id.messageNotificationFragment) return;
             boolean signedOut = current == R.id.loginFragment || current == R.id.registerFragment;
             boolean gate = current == R.id.sessionFragment;
             boolean incomplete = current == R.id.completeProfileFragment;

@@ -45,7 +45,7 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         int vertical = context.getResources().getDimensionPixelSize(R.dimen.chat_bubble_padding_vertical);
         b.chatBubble.setPadding(horizontal, vertical, horizontal, vertical);
         b.chatBubble.setText(message.text());
-        b.chatBubble.setMaxWidth((int) (context.getResources().getDisplayMetrics().widthPixels * .8f));
+        holder.limitBubbleWidth(b.getRoot().getWidth());
         b.chatDelivery.setVisibility(message.outgoing() ? View.VISIBLE : View.GONE);
         Integer rejection = message.rejectionHttpStatus();
         boolean canRetry = message.status() == ChatViewModel.Status.FAILED && rejection == null;
@@ -75,6 +75,13 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         Holder(ItemChatMessageBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
+            binding.getRoot().addOnLayoutChangeListener((view, left, top, right, bottom,
+                    oldLeft, oldTop, oldRight, oldBottom) -> limitBubbleWidth(right - left));
+        }
+
+        private void limitBubbleWidth(int width) {
+            int max = width * 4 / 5;
+            if (max > 0 && binding.chatBubble.getMaxWidth() != max) binding.chatBubble.setMaxWidth(max);
         }
     }
 }
