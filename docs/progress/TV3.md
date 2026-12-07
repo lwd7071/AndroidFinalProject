@@ -1,8 +1,17 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-07 — Tình trạng nghiệm thu TV3 trên mốc dev 48adf8f
+
+- **Đã triển khai.** Thêm ba ca Android cho thông báo cũ. Sau đăng xuất, chạm thông báo phải về Đăng nhập. Sau đổi tài khoản hoặc mất quyền đọc phòng, chạm thông báo phải về Inbox. Ca mất quyền dùng phòng fixture riêng trên Firebase Emulator.
+- **Đã xác nhận.** APK debug và APK test build thành công. Qua 20/20 unit test. Android Lint báo 0 lỗi và 42 cảnh báo.
+- **Phase 1 trên Firebase thật.** Pixel API 36 đã cài bản debug. Lượt đầu bị Android dừng khi tiến trình instrumentation khởi động quá lâu (ANR). Lượt chạy lại đã bắt đầu suite nhưng log chưa có kết quả cuối. Còn chờ xác nhận đầy đủ luồng hai tài khoản, cache offline, đổi phiên và ảnh EN/sáng, VI/tối ở font 1.3 khi xoay ngang.
+- **Phase 2 trên Emulator.** Còn chờ kết quả chạy ba ca thông báo mới cùng ca mở đúng phòng và chống trùng. Cần chạy lại bộ ca điện thoại, tablet và đồng bộ hai AVD với API giả trên mốc nghiệm thu. Ảnh trong các mục bên dưới là bằng chứng của lượt trước.
+- **Tích hợp.** Việc nối thao tác nhóm thật cần Group repository của TV2. Nghiệm thu gửi tin HTTPS và FCM trên hai máy cần vòng đời token của TV2 và endpoint của TV4.
+
+
 ## 2026-12-04 — Phase 2 — Tablet, nhóm demo và thông báo
 
-- **Trạng thái:** Đã triển khai trên `feat/tv3-independent-ui`, sẵn sàng review theo từng gói.
+- **Trạng thái:** Tablet, nhóm demo và deep link Android đã merge vào `dev` qua [PR #9](https://github.com/lwd7071/AndroidFinalProject/pull/9) tại `0598b5c`.
 - **Tablet:** Inbox và Chat hiển thị hai pane từ `sw600dp`. Espresso trên AVD 1280×920 chọn hai hội thoại, giữ draft khi xoay và tạo lại Activity, xác nhận ô nhập và nút gửi hiện trọn khi bàn phím mở. Các ca Inbox và Chat trên điện thoại đã qua. [Ảnh tablet](../../screenshots/tv3-phase2-tablet/tablet-inbox-chat.png) · [Khi mở bàn phím](../../screenshots/tv3-phase2-tablet/tablet-with-keyboard.png)
 - **Nhóm demo:** Với `-PdemoInbox=true`, vào nhóm mẫu để kiểm tra vai trò thành viên. Tạo nhóm từ Danh bạ để kiểm tra vai trò admin, thêm người và rời nhóm. Espresso qua các luồng trên với Room in-memory. [Tạo nhóm](../../screenshots/tv3-phase2-group/phone-create-group.png) · [Thông tin nhóm](../../screenshots/tv3-phase2-group/phone-group-info.png) · [Thêm thành viên](../../screenshots/tv3-phase2-group/phone-add-group-member.png)
 - **Thông báo:** Kiểm tra payload giả với Firebase Emulator. Hai sự kiện cùng `clientId` chỉ tạo một thông báo, chạm thông báo mở đúng phòng và phòng đang mở không hiện thêm thông báo. Unit test kiểm tra điều kiện bỏ qua khi chưa có quyền hoặc khi tin do mình gửi.
