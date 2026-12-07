@@ -12,6 +12,8 @@
 
 ## 2. API Vercel `POST /api/messages`
 
+Phase 2 nhận `TEXT`. Các loại tin và trường dữ liệu media/vị trí được bật ở Phase 3. Các trường tùy chọn dành cho Phase 3 có thể bỏ qua hoặc gửi `null` khi gửi `TEXT`.
+
 `Content-Type: application/json`, `Authorization: Bearer <Firebase ID token>`. Base URL lấy từ `MESSAGE_API_BASE_URL`; không chứa private key trong Android. `conversationId` của DIRECT phải bằng `direct_{min(uid,peerUserId)}_{max(uid,peerUserId)}`; `peerUserId` chỉ bắt buộc cho DIRECT chưa có trên server. GROUP phải tồn tại và người gửi phải còn là thành viên.
 
 ```json
