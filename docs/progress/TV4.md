@@ -1,5 +1,12 @@
 # Tiến độ TV4 — Media, Maps, Vercel API
 
+## 2026-12-07 - Phase 2 - API gửi TEXT
+
+- **Đã làm:** Thêm `POST /api/messages` bằng Firebase Admin SDK. Xác thực ID token và quyền thành viên, tạo DIRECT cùng tin đầu trong transaction, cập nhật `lastMessage*` theo thời gian Firestore và giữ nguyên biên nhận khi retry cùng `clientId`.
+- **FCM:** Sau commit, gửi `{conversationId, clientId}` đến token thiết bị của các thành viên còn lại. Lỗi đọc thiết bị hoặc gửi FCM được ghi log, tin đã lưu vẫn thành công.
+- **Kiểm thử:** `node --test backend/test/messages-api.test.js` chạy qua 10/10 test với Firebase mô phỏng, gồm `400/401/403/409/503`, tạo DIRECT, retry đồng thời, quyền GROUP, danh sách thiết bị và lỗi FCM.
+- **Bàn giao:** [Hướng dẫn deploy, kiểm tra HTTPS và test hai máy](../../backend/README.md). Còn chờ đồng bộ lockfile npm, push nhánh, mở PR vào `dev`, xác nhận URL HTTPS thực tế và thử FCM trên Android.
+
 ## 2026-12-04 — Phase 2 — Bàn giao Vercel và FCM
 
 - **Trạng thái:** Chưa có mục bàn giao API HTTPS test trên `dev`. API giả hiện dùng cho Firebase Emulator.
