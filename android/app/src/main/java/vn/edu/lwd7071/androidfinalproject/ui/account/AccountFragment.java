@@ -1,22 +1,17 @@
 package vn.edu.lwd7071.androidfinalproject.ui.account;
 
-import android.content.Context;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.View;
 
-import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
-import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
-import androidx.core.os.LocaleListCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
@@ -67,7 +62,8 @@ public final class AccountFragment extends Fragment {
             status(R.string.account_checking);
             show(binding.accountProgress, true);
             action(binding.accountPrimary, R.string.account_retry, repo::retrySession);
-            action(binding.accountSecondary, R.string.account_sign_out, () -> signOut(repo));
+            action(binding.accountSecondary, R.string.account_sign_out,
+                    () -> AccountUiActions.signOut(requireContext(), repo));
         } else if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
             boolean register = screen == R.id.registerFragment;
             show(binding.fieldEmail, true);
@@ -108,7 +104,8 @@ public final class AccountFragment extends Fragment {
                     binding.inputName.setText(draft.name());
                     binding.inputPhone.setText(draft.phone());
                 }
-                action(binding.accountSecondary, R.string.account_sign_out, () -> confirmSignOut(repo));
+                action(binding.accountSecondary, R.string.account_sign_out,
+                        () -> AccountUiActions.confirmSignOut(this, repo));
             } else {
                 show(binding.accountSecondary, false);
                 show(binding.accountAvatar, true);
@@ -144,27 +141,6 @@ public final class AccountFragment extends Fragment {
                     }
                 }
             });
-        } else {
-            show(binding.accountAvatar, true);
-            show(binding.accountInfo, true);
-            show(binding.accountLanguage, true);
-            show(binding.accountTheme, true);
-            show(binding.accountSignOut, true);
-            repo.observeSelf().observe(getViewLifecycleOwner(), user -> {
-                if (user != null) binding.accountInfo.setText(getString(R.string.account_profile_info,
-                        user.displayName(), user.email(), user.phone()));
-            });
-            action(binding.accountPrimary, R.string.edit_profile_title, () -> nav.navigate(R.id.editProfileFragment));
-            show(binding.accountSecondary, repo.canChangePassword());
-            action(binding.accountSecondary, R.string.change_password_title, () -> {
-                var manager = getChildFragmentManager();
-                if (manager.findFragmentByTag("change-password") == null) {
-                    new ChangePasswordDialog().showNow(manager, "change-password");
-                }
-            });
-            binding.accountLanguage.setOnClickListener(v -> language());
-            binding.accountTheme.setOnClickListener(v -> theme());
-            binding.accountSignOut.setOnClickListener(v -> confirmSignOut(repo));
         }
         if (screen != R.id.sessionFragment) vm.state().observe(getViewLifecycleOwner(), state -> render(repo, nav, state));
     }
@@ -352,39 +328,6 @@ public final class AccountFragment extends Fragment {
                 });
     }
 
-    private void signOut(FirebaseAccounts repo) {
-        Context context = requireContext().getApplicationContext();
-        repo.signOut(result -> {
-            if (!(result instanceof ApiResult.Success<?>) || BuildConfig.USE_FIREBASE_EMULATORS) return;
-            CredentialManager.create(context).clearCredentialStateAsync(new ClearCredentialStateRequest(),
-                    null, ContextCompat.getMainExecutor(context),
-                    new CredentialManagerCallback<Void, ClearCredentialException>() {
-                        @Override public void onResult(Void ignored) {}
-                        @Override public void onError(ClearCredentialException ignored) {}
-                    });
-        });
-    }
-
-    private void confirmSignOut(FirebaseAccounts repo) {
-        new MaterialAlertDialogBuilder(requireContext()).setMessage(R.string.account_confirm_sign_out)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.account_sign_out, (d, which) -> signOut(repo)).show();
-    }
-    private void language() {
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.account_language)
-                .setItems(new CharSequence[]{"English", "Tiếng Việt"}, (d, index) ->
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(index == 0 ? "en" : "vi"))).show();
-    }
-    private void theme() {
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.account_theme)
-                .setItems(new CharSequence[]{getString(R.string.account_theme_system), getString(R.string.account_theme_light),
-                        getString(R.string.account_theme_dark)}, (d, index) -> {
-                    int mode = new int[]{AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, AppCompatDelegate.MODE_NIGHT_NO,
-                            AppCompatDelegate.MODE_NIGHT_YES}[index];
-                    requireContext().getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putInt("theme", mode).apply();
-                    AppCompatDelegate.setDefaultNightMode(mode);
-                }).show();
-    }
     private boolean profileValid() {
         return validate(binding.fieldName, !text(binding.fieldName).trim().isEmpty(), R.string.account_invalid_name)
                 & validate(binding.fieldPhone, Validators.normalizePhone(text(binding.fieldPhone)) != null, R.string.account_invalid_phone);

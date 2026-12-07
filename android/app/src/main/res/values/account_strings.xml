@@ -1,4 +1,6 @@
 <resources>
+    <string name="profile_account_section">Account</string>
+    <string name="profile_preferences_section">Appearance and language</string>
     <string name="edit_profile_title">Edit profile</string>
     <string name="change_password_title">Change password</string>
     <string name="account_name">Display name</string>
