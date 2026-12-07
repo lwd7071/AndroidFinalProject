@@ -38,8 +38,12 @@ public final class ConversationListFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         binding = InboxContentBinding.bind(view.findViewById(R.id.inbox_content));
         // Landscape and compact windows keep the final rows clear; Contacts remains the new-chat entry.
-        binding.inboxNewMessage.setVisibility(getResources().getConfiguration().screenHeightDp < 500
-                ? View.GONE : View.VISIBLE);
+        boolean shortWindow = getResources().getConfiguration().screenHeightDp < 500;
+        if (shortWindow) {
+            binding.inboxNewMessage.setVisibility(View.GONE);
+            binding.inboxList.setPadding(0, 0, 0,
+                    getResources().getDimensionPixelSize(R.dimen.inbox_short_list_padding));
+        }
         var app = (ChatApplication) requireActivity().getApplication();
         var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(InboxViewModel.class,
                 extras -> new InboxViewModel(app.container().inboxRepository(),

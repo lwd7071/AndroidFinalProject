@@ -53,14 +53,23 @@ bash ./gradlew :app:connectedDebugAndroidTest -PdemoInbox=true \
 
 ## Firebase
 
-Để kiểm thử Firestore Rules, dùng JDK 21 và Node.js 20 trở lên, rồi chạy từ thư mục `backend`:
+### Dự án test dùng chung
+
+- Project ID của Convo là `android-final-project-211ad`. Dùng tài khoản và dữ liệu mẫu cho đợt test. [Firebase Console](https://console.firebase.google.com/project/android-final-project-211ad/overview)
+- Trong Firebase Console, vào **Project settings → General → Your apps**, chọn app Android `vn.edu.lwd7071.androidfinalproject` rồi tải `google-services.json`. Nếu chưa có quyền tải, lấy file từ người quản lý dự án Firebase của nhóm. Đặt file tại `android/app/google-services.json` trên máy. Git bỏ qua file này theo `.gitignore`. Từ `android/`, chạy `.\gradlew.bat :app:assembleDebug` hoặc chạy bản debug từ Android Studio. [Hướng dẫn Firebase cho Android](https://firebase.google.com/docs/android/setup)
+- Firebase CLI đọc alias `test` từ [backend/.firebaserc](backend/.firebaserc). Rules và index của repo nằm tại [backend/firestore.rules](backend/firestore.rules) và [backend/firestore.indexes.json](backend/firestore.indexes.json). Khi nhóm cập nhật Rules, chạy kiểm thử Emulator trước rồi chỉ định rõ `--project test` khi deploy.
+- Trong môi trường test trên Vercel, đặt `FIREBASE_PROJECT_ID=android-final-project-211ad` và dùng `FIREBASE_SERVICE_ACCOUNT_JSON` của cùng dự án. Đặt URL HTTPS của Vercel vào `MESSAGE_API_BASE_URL` trong `android/local.properties` để kiểm thử gửi tin và FCM. [Hợp đồng tích hợp](docs/CONTRACTS.md#2-api-vercel-post-apimessages)
+
+### Firebase Emulator Suite
+
+Để kiểm thử Firestore Rules, dùng JDK 21 và Node.js 20 trở lên, rồi chạy từ thư mục `backend`.
 
 ```powershell
 npm.cmd ci
 npm.cmd test
 ```
 
-Để tích hợp app với Auth và Firestore Emulator, chạy `npm.cmd run emulators` từ `backend`. Từ `android`, chạy `.\gradlew.bat :app:connectedDebugAndroidTest -PuseFirebaseEmulators=true` để kiểm tra kết nối. Bản debug này dùng dự án `demo-android-final-project` tại `10.0.2.2` trên Android Emulator. Với Firebase thật, đăng ký Android app theo `applicationId` của nhóm, bật Email/Password và đặt client config tại `android/app/google-services.json`. Kiểm tra Rules trên emulator trước khi nhóm deploy.
+Để tích hợp app với Auth và Firestore Emulator, chạy `npm.cmd run emulators` từ `backend`. Từ `android/`, chạy `.\gradlew.bat :app:connectedDebugAndroidTest -PuseFirebaseEmulators=true` để kiểm tra kết nối. Cờ này cấu hình Auth và Firestore của app dùng dự án `demo-android-final-project` tại `10.0.2.2` trên Android Emulator.
 
 Để dùng **Tiếp tục với Google** trên Firebase thật, bật provider Google, đăng ký SHA-1 của khóa ký APK qua `android/gradlew :app:signingReport`, rồi tải lại `android/app/google-services.json` cho cùng project. File cần có Web OAuth client (loại 3) để Gradle tạo `default_web_client_id`. Tài khoản Google mới hoàn tất hồ sơ với tên và số điện thoại sau khi đăng nhập.
 
@@ -137,4 +146,4 @@ adb -s emulator-5554 shell am instrument -w -e phase2TwoDevices true -e class 'v
 
 ## Sử dụng công cụ AI
 
-Codex hỗ trợ phần nền Phase 1 và triển khai Room, outbox, đồng bộ, Firestore Rules, kiểm thử và tài liệu bàn giao của TV1 trong Phase 2. Các thay đổi đi qua review của nhóm theo [SPEC §11.3](docs/SPEC.md#113-quy-chuẩn-git--khai-báo-ai).
+Codex hỗ trợ phần nền Phase 1 và triển khai Room, outbox, đồng bộ, Firestore Rules, kiểm thử và bàn giao Firebase test của TV1 trong Phase 2. Các thay đổi đi qua review của nhóm theo [SPEC §11.3](docs/SPEC.md#113-quy-chuẩn-git--khai-báo-ai).

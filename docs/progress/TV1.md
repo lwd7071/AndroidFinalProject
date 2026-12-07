@@ -1,5 +1,21 @@
 # Tiến độ TV1 — Core, Room, Sync
 
+## 2026-12-07 — Phase 2 — Bàn giao Firebase dùng chung của Convo
+
+- **Trạng thái** Chờ review.
+- **Đã làm** Chuyển alias CLI `test`, README và hướng dẫn cấu hình Vercel sang Project ID `android-final-project-211ad`. File Android `google-services.json` của Convo đặt ở local theo `.gitignore`.
+- **Bằng chứng** [PR #10](https://github.com/lwd7071/AndroidFinalProject/pull/10) · [Firebase Console](https://console.firebase.google.com/project/android-final-project-211ad/overview) · [Hướng dẫn build và thử](../../README.md#dự-án-test-dùng-chung)
+- **Build với file Convo** APK debug chứa Project ID `android-final-project-211ad`. Qua 20/20 unit test. Android Lint có 0 lỗi và 44 cảnh báo.
+- **Kiểm tra kết nối của TV1 trên Convo** Auth trả `INVALID_LOGIN_CREDENTIALS` với thông tin đăng nhập dùng để kiểm tra. Firestore trả HTTP 403 khi đọc với phiên chưa xác thực. Lượt này chỉ kiểm tra phản hồi dịch vụ.
+- **Kiểm thử UI trên Convo** TV3 đã chạy đạt 1/1 luồng hai tài khoản trên Pixel API 36, gồm đăng ký, hồ sơ, danh bạ, cache offline và đổi phiên. [Nhật ký TV3 ngày 07/12](TV3.md#2026-12-07--kết-quả-chạy-lại-phase-1-và-phase-2)
+- **Còn lại** Kiểm tra gửi tin và FCM qua endpoint HTTPS sau khi TV4 bàn giao.
+- **Bàn giao** TV2 và TV3 lấy cấu hình SDK Android của dự án chung để chạy bản debug. TV4 đặt `FIREBASE_PROJECT_ID=android-final-project-211ad` cho môi trường test trên Vercel.
+
+## 2026-12-05 — Phase 2 — Kiểm thử trên Firebase riêng của TV1
+
+- **Firebase `androidfinalproject-test`** APK debug đã trỏ tới dự án riêng của TV1. Đăng ký, đăng nhập và kiểm tra quyền đọc Firestore bằng tài khoản dùng một lần đều qua. Tài khoản thử đã được xóa.
+- **Kiểm thử cục bộ cùng đợt** Qua 18/18 unit test, 9/9 bài Auth và Rules trên Firebase Emulator, và 1/1 bài Android kết nối Firebase Emulator khi có file SDK thật. Lint có 0 lỗi và 39 cảnh báo.
+
 ## 2026-12-02 — Phase 2 — Kiểm thử Android và API giả
 
 - **Trạng thái:** Đã merge vào `dev` qua [PR #8](https://github.com/lwd7071/AndroidFinalProject/pull/8) ngày 2026-12-04. Commit `0f4045c` sửa đường đọc phòng thiếu `adminIds` trên Android API 26–29.

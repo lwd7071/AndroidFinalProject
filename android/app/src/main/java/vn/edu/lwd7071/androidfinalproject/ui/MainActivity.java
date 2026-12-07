@@ -5,9 +5,9 @@ import android.os.Bundle;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.view.ViewGroup;
+import android.util.TypedValue;
+
+import androidx.constraintlayout.widget.ConstraintLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -39,20 +39,21 @@ public final class MainActivity extends AppCompatActivity {
         if (!floatingNavigation || binding == null || currentDestinationId != R.id.inboxFragment
                 || compactNavigation == compact) return;
         compactNavigation = compact;
-        View newMessage = findViewById(R.id.inbox_new_message);
-        if (newMessage != null) newMessage.setVisibility(compact
-                || getResources().getConfiguration().screenHeightDp < 500 ? View.GONE : View.VISIBLE);
+        updateInboxAction();
         var bar = binding.bottomNavigation;
         if (navigationAnimator != null) navigationAnimator.cancel();
-        int margin = 2 * getResources().getDimensionPixelSize(R.dimen.floating_nav_side_margin);
-        int expandedWidth = ((View) bar.getParent()).getWidth() - margin;
+        View root = binding.getRoot();
+        TypedValue percent = new TypedValue();
+        getResources().getValue(R.dimen.floating_nav_width_fraction, percent, true);
+        int availableWidth = root.getWidth() - root.getPaddingLeft() - root.getPaddingRight();
+        int expandedWidth = Math.round(availableWidth * percent.getFloat());
         int compactWidth = getResources().getDimensionPixelSize(R.dimen.floating_nav_compact_width);
-        int targetWidth = compact ? compactWidth : expandedWidth;
+        int targetWidth = compact ? Math.min(compactWidth, expandedWidth) : expandedWidth;
         if (expandedWidth <= 0) return;
         if (compact) bar.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_UNLABELED);
         int startWidth = bar.getWidth();
         if (!ValueAnimator.areAnimatorsEnabled() || startWidth == 0) {
-            setNavigationWidth(targetWidth);
+            setNavigationWidth(compact ? targetWidth : 0);
             if (!compact) bar.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
             return;
         }
@@ -61,14 +62,17 @@ public final class MainActivity extends AppCompatActivity {
         navigationAnimator.addUpdateListener(animator -> setNavigationWidth((int) animator.getAnimatedValue()));
         navigationAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
-                if (!compactNavigation) bar.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
+                if (!compactNavigation) {
+                    setNavigationWidth(0);
+                    bar.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
+                }
             }
         });
         navigationAnimator.start();
     }
 
     private void setNavigationWidth(int width) {
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) binding.bottomNavigation.getLayoutParams();
+        ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) binding.bottomNavigation.getLayoutParams();
         params.width = width;
         binding.bottomNavigation.setLayoutParams(params);
     }
@@ -79,25 +83,25 @@ public final class MainActivity extends AppCompatActivity {
                 || currentDestinationId == R.id.profileFragment;
         boolean visible = topLevel && (!floatingNavigation || !keyboardVisible);
         binding.bottomNavigation.setVisibility(visible ? View.VISIBLE : View.GONE);
-        int barClearance = getResources().getDimensionPixelSize(R.dimen.floating_nav_clearance);
-        boolean shortWindow = floatingNavigation && visible
-                && getResources().getConfiguration().screenHeightDp < 500;
         if (floatingNavigation) {
-            // Clip the entire content column above the bar in short windows.
-            View content = ((FrameLayout) binding.getRoot()).getChildAt(0);
-            FrameLayout.LayoutParams column = (FrameLayout.LayoutParams) content.getLayoutParams();
-            int columnClearance = shortWindow ? barClearance : 0;
-            if (column.bottomMargin != columnClearance) {
-                column.bottomMargin = columnClearance;
-                content.setLayoutParams(column);
+            // Inbox and Profile own their scroll padding. Contacts keeps its content above the pill.
+            int clearance = visible && currentDestinationId == R.id.contactsFragment
+                    ? getResources().getDimensionPixelSize(R.dimen.floating_nav_clearance) : 0;
+            var host = (ConstraintLayout.LayoutParams) binding.navHost.getLayoutParams();
+            if (host.bottomMargin != clearance) {
+                host.bottomMargin = clearance;
+                binding.navHost.setLayoutParams(host);
             }
+            if (currentDestinationId == R.id.inboxFragment) updateInboxAction();
         }
-        int clearance = floatingNavigation && visible && !shortWindow
-                && currentDestinationId != R.id.inboxFragment ? barClearance : 0;
-        LinearLayout.LayoutParams host = (LinearLayout.LayoutParams) binding.navHost.getLayoutParams();
-        if (host.bottomMargin != clearance) {
-            host.bottomMargin = clearance;
-            binding.navHost.setLayoutParams(host);
+    }
+
+    private void updateInboxAction() {
+        View action = findViewById(R.id.inbox_new_message);
+        if (action != null) {
+            boolean hidden = compactNavigation || keyboardVisible
+                    || getResources().getConfiguration().screenHeightDp < 500;
+            action.setVisibility(hidden ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -124,7 +128,8 @@ public final class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        floatingNavigation = binding.getRoot() instanceof FrameLayout;
+        binding.bottomNavigation.setClipToOutline(true);
+        floatingNavigation = binding.getRoot() instanceof ConstraintLayout;
         boolean night = (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         WindowInsetsControllerCompat systemBars = new WindowInsetsControllerCompat(
@@ -163,7 +168,7 @@ public final class MainActivity extends AppCompatActivity {
             if (currentDestinationId != R.id.inboxFragment && compactNavigation) {
                 compactNavigation = false;
                 if (navigationAnimator != null) navigationAnimator.cancel();
-                setNavigationWidth(ViewGroup.LayoutParams.MATCH_PARENT);
+                setNavigationWidth(0);
                 binding.bottomNavigation.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
             }
             updateBottomNavigation(binding);
