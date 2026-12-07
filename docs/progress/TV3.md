@@ -1,5 +1,12 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-07 — Làm mới Chat, Danh bạ, Hồ sơ và chỉnh thanh tab
+
+- **Triển khai:** Đồng bộ Chat và Danh bạ với Inbox: ô nhập/tìm kiếm nền dịu bo tròn, dòng liên hệ 80dp, nút chính/phụ tách nhau ít nhất 8dp. Composer Chat giữ khoảng cách 12dp giữa ô nhập và Gửi; vùng chạm Thử lại của tin lỗi giữ 48dp. Danh bạ ngang dùng cùng style. Hồ sơ tài khoản Firebase có màn riêng, chia Tài khoản và Giao diện/ngôn ngữ; bản demo tiếp tục hiện thông báo chưa có tài khoản.
+- **Thanh tab:** Điện thoại và tablet cao 64dp, lề dưới 12dp; điện thoại cách mép ngang 20dp, tablet rộng 440dp và căn giữa. Đã sửa `minHeight` 80dp mặc định của Material để vùng tab không bị cắt trong khung 64dp. Tab vẫn có vùng chạm tối thiểu 48dp và không đè lên nút Tin nhắn mới hoặc composer.
+- **Kiểm thử:** Trên một AVD Pixel API 36, Firebase Auth/Firestore Emulator qua 1/1 ca Hồ sơ EN/sáng, VI/tối và chỉnh sửa ở màn ngang với font scale 1.3. Demo qua 3/3 ca Inbox → Chat/Danh bạ trên điện thoại 360dp và 2/2 ca Chat hai pane, giữ draft trên tablet 1600×1000px ở 240dpi. Ảnh cho thấy composer không bị bàn phím che. `assembleDebug`, `testDebugUnitTest`, `lintDebug` qua trên build thường.
+- **Ảnh:** [Bộ ảnh Chat, Danh bạ, Hồ sơ](../../screenshots/convo-pages-refresh-2026-12-07/README.md) gồm Chat và Danh bạ ở giao diện sáng/tối. Đây là lượt AVD; không có điện thoại thật được kết nối.
+
 ## 2026-12-07 — Làm mới Inbox và thanh điều hướng
 
 - **Triển khai:** Inbox dùng ô tìm kiếm nền dịu, dòng hội thoại cao tối thiểu 80dp, avatar 48dp, preview một dòng và nút Tin nhắn mới nổi. Điện thoại dùng thanh tab nền trong mờ với viền mềm; thanh và nút tạo chat thu/ẩn khi cuộn xuống, hiện lại khi cuộn lên, và thanh ẩn lúc mở bàn phím. Tablet giữ thanh ở đáy luồng bố cục để bảo vệ Chat hai pane.
