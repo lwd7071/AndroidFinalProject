@@ -4,7 +4,11 @@
   "type": "module",
   "scripts": {
     "emulators": "firebase emulators:start --only auth,firestore --project demo-android-final-project",
-    "test": "firebase emulators:exec --only firestore --project demo-android-final-project \"node --test\""
+    "test": "firebase emulators:exec --only firestore --project demo-android-final-project \"node --test\"",
+    "test:api": "node --test test/messages-api.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.1"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.0",

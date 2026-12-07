@@ -40,7 +40,7 @@ Kiến trúc Android bám sát giáo trình Session 1 → Session 7; Firebase, C
 | **Local DB (SSOT)** | **Room** (`exportSchema = true`) + `SharedPreferences` (setting nhỏ) | UI chỉ observe Room; mạng chỉ ghi vào Room |
 | **Background & Outbox** | **WorkManager** (`SendMessageWorker`) | Outbox retry tối đa **3 lần** (`BackoffPolicy.EXPONENTIAL`), `NetworkType.CONNECTED` |
 | **Auth & Realtime DB** | **Firebase Authentication** + **Cloud Firestore** (Spark) | Email/Password + SĐT lưu Firestore; Server `Timestamp`; Realtime qua `SnapshotListener`; Paging 50 tin |
-| **API gửi tin & Push** | **Vercel Function** (Node.js, Firebase Admin SDK) + **Firebase Cloud Messaging** | Android gọi HTTPS API bằng Firebase ID token; Vercel ghi Firestore và gửi FCM. Đây không phải Firestore trigger/Cloud Function. |
+| **API gửi tin & Push** | **Vercel Function** (Node.js, Firebase Admin SDK) + **Firebase Cloud Messaging** | Android gọi HTTPS API bằng Firebase ID token. Vercel ghi tin TEXT vào Firestore và gửi FCM ở Phase 2. Media và vị trí được bật ở Phase 3. |
 | **Upload Media** | **Cloudinary REST API** gọi qua **Retrofit 2 + OkHttp 4 + Gson** | Unsigned upload preset qua endpoint `auto/upload` (Ảnh/File `<= 10MB`, Video/Audio `<= 20MB`), trả về `secure_url` |
 | **Ảnh, Audio, Video** | **Glide** (ảnh), `PickVisualMedia`, `TakePicture` (`FileProvider`), `MediaRecorder` (`.m4a`), `MediaPlayer` / **Media3 ExoPlayer** | Giải phóng recorder/player trong `onStop()` / `finally` |
 | **Bản đồ & Vị trí** | `play-services-location` (`FusedLocationProviderClient`) + `play-services-maps` (`SupportMapFragment`) | `MAPS_API_KEY` lưu trong `local.properties` |
