@@ -23,6 +23,7 @@
     <string name="account_save">Save</string>
     <string name="account_find">Find</string>
     <string name="account_invalid_email">Enter a valid email address.</string>
+    <string name="account_invalid_name">Enter a display name.</string>
     <string name="account_invalid_phone">Enter a valid Vietnamese phone number.</string>
     <string name="account_short_password">Use at least 6 characters.</string>
     <string name="account_required">This field is required.</string>
@@ -30,6 +31,16 @@
     <string name="account_email_taken">This email is already in use.</string>
     <string name="account_bad_credentials">The email or password is incorrect.</string>
     <string name="account_network">Could not connect. Check your connection and try again.</string>
+    <string name="account_busy">Still working. Wait a moment and try again.</string>
+    <string name="account_session_expired">Your session has ended. Sign in again.</string>
+    <string name="account_permission_denied">Your account cannot complete this action. Sign in again or contact support if it continues.</string>
+    <string name="account_rate_limited">Too many attempts. Wait a while before trying again.</string>
+    <string name="account_disabled">This account has been disabled. Contact support.</string>
+    <string name="account_service_unavailable">This action is unavailable right now. Try again later.</string>
+    <string name="account_profile_out_of_sync">Your phone number could not be updated. Contact support.</string>
+    <string name="account_not_ready">This feature is not ready yet.</string>
+    <string name="account_profile_required">Complete your profile before continuing.</string>
+    <string name="account_reauth_required">Sign in again before changing your password.</string>
     <string name="account_search_name">Search by name</string>
     <string name="account_choose_result">Choose a search result</string>
     <string name="account_name_not_found">No other users found with that name.</string>

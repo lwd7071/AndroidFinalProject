@@ -226,6 +226,9 @@ public final class AccountFragment extends Fragment {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                     field.setError(null);
+                    if (field == binding.fieldName && screen != R.id.addContactFragment
+                            && s.length() > 0 && s.toString().trim().isEmpty())
+                        field.setError(getString(R.string.account_invalid_name));
                     if (screen == R.id.addContactFragment && !vm.state().getValue().busy()) vm.clear();
                     updatePrimary(vm.state().getValue().busy());
                 }
@@ -258,10 +261,25 @@ public final class AccountFragment extends Fragment {
 
     private void showError(String code) {
         switch (code) {
+            case "INVALID_NAME" -> binding.fieldName.setError(getString(R.string.account_invalid_name));
+            case "INVALID_PHONE" -> binding.fieldPhone.setError(getString(R.string.account_invalid_phone));
+            case "INVALID_EMAIL", "ERROR_INVALID_EMAIL" ->
+                    binding.fieldEmail.setError(getString(R.string.account_invalid_email));
+            case "INVALID_PASSWORD", "ERROR_WEAK_PASSWORD" -> binding.fieldPassword.setError(getString(
+                    screen == R.id.loginFragment ? R.string.account_required : R.string.account_short_password));
             case "PHONE_ALREADY_EXISTS" -> binding.fieldPhone.setError(getString(R.string.account_phone_taken));
             case "ERROR_EMAIL_ALREADY_IN_USE" -> binding.fieldEmail.setError(getString(R.string.account_email_taken));
             case "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_LOGIN_CREDENTIALS" -> status(R.string.account_bad_credentials);
             case "ERROR_NETWORK_REQUEST_FAILED", "UNAVAILABLE", "DEADLINE_EXCEEDED" -> status(R.string.account_network);
+            case "BUSY", "ABORTED" -> status(R.string.account_busy);
+            case "UNAUTHENTICATED", "ERROR_USER_TOKEN_EXPIRED", "ERROR_INVALID_USER_TOKEN" ->
+                    status(R.string.account_session_expired);
+            case "PERMISSION_DENIED" -> status(R.string.account_permission_denied);
+            case "ERROR_TOO_MANY_REQUESTS", "RESOURCE_EXHAUSTED" -> status(R.string.account_rate_limited);
+            case "ERROR_USER_DISABLED" -> status(R.string.account_disabled);
+            case "ERROR_OPERATION_NOT_ALLOWED", "FAILED_PRECONDITION" -> status(R.string.account_service_unavailable);
+            case "INDEX_MISMATCH" -> status(R.string.account_profile_out_of_sync);
+            case "NOT_READY" -> status(R.string.account_not_ready);
             case "NOT_FOUND" -> status(R.string.account_not_found);
             case "NAME_NOT_FOUND" -> status(R.string.account_name_not_found);
             case "SELF_CONTACT" -> status(R.string.account_self_contact);
@@ -269,8 +287,12 @@ public final class AccountFragment extends Fragment {
             case "ROLLBACK_INCOMPLETE" -> status(R.string.account_rollback);
             case "GOOGLE_SIGN_IN_CONFIGURATION" -> status(R.string.account_google_configuration);
             case "GOOGLE_SIGN_IN_FAILED" -> status(R.string.account_google_failed);
-            case "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" -> status(R.string.account_google_conflict);
-            case "PROFILE_REQUIRED" -> { }
+            case "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL", "ERROR_CREDENTIAL_ALREADY_IN_USE" ->
+                    status(R.string.account_google_conflict);
+            case "PROFILE_REQUIRED" -> {
+                if (screen != R.id.loginFragment && screen != R.id.completeProfileFragment)
+                    status(R.string.account_profile_required);
+            }
             default -> status(R.string.account_error);
         }
     }
@@ -364,7 +386,7 @@ public final class AccountFragment extends Fragment {
                 }).show();
     }
     private boolean profileValid() {
-        return validate(binding.fieldName, !text(binding.fieldName).trim().isEmpty(), R.string.account_required)
+        return validate(binding.fieldName, !text(binding.fieldName).trim().isEmpty(), R.string.account_invalid_name)
                 & validate(binding.fieldPhone, Validators.normalizePhone(text(binding.fieldPhone)) != null, R.string.account_invalid_phone);
     }
     private boolean validate(TextInputLayout field, boolean valid, int message) {

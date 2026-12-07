@@ -78,7 +78,18 @@ public final class ChangePasswordDialog extends DialogFragment {
                 switch (state.error()) {
                     case "WRONG_CURRENT_PASSWORD" ->
                         binding.fieldPassword.setError(getString(R.string.account_bad_current_password));
+                    case "INVALID_CURRENT_PASSWORD" ->
+                        binding.fieldPassword.setError(getString(R.string.account_required));
+                    case "INVALID_PASSWORD", "ERROR_WEAK_PASSWORD" ->
+                        binding.fieldNewPassword.setError(getString(R.string.account_short_password));
                     case "ERROR_NETWORK_REQUEST_FAILED", "UNAVAILABLE", "DEADLINE_EXCEEDED" -> status(R.string.account_network);
+                    case "ERROR_TOO_MANY_REQUESTS", "RESOURCE_EXHAUSTED" -> status(R.string.account_rate_limited);
+                    case "ERROR_REQUIRES_RECENT_LOGIN" -> status(R.string.account_reauth_required);
+                    case "UNAUTHENTICATED", "ERROR_USER_TOKEN_EXPIRED", "ERROR_INVALID_USER_TOKEN" ->
+                        status(R.string.account_session_expired);
+                    case "PERMISSION_DENIED" -> status(R.string.account_permission_denied);
+                    case "ERROR_USER_DISABLED" -> status(R.string.account_disabled);
+                    case "BUSY", "ABORTED" -> status(R.string.account_busy);
                     default -> status(R.string.account_error);
                 }
             }
