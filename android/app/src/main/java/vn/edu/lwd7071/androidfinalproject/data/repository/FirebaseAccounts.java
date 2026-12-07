@@ -9,11 +9,13 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
@@ -31,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 
 import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.core.Validators;
@@ -116,7 +119,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
                 signOut(null);
             }
             fail(cb, e.getCode().name());
-        } else fail(cb, "UNAVAILABLE");
+        } else fail(cb, "INTERNAL");
     }
     private boolean current(int ticket, String owner) {
         return ticket == epoch && Objects.equals(owner, uid());
@@ -228,10 +231,26 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     @Override public LiveData<SessionState> observeSession() { return session; }
 
     @Override public void signIn(String email, String password, ResultCallback<User> cb) {
-        if (!Validators.isValidEmail(email) || password == null || password.isEmpty()) { fail(cb, "INVALID_FORM"); return; }
+        if (!Validators.isValidEmail(email)) { fail(cb, "INVALID_EMAIL"); return; }
+        if (password == null || password.isEmpty()) { fail(cb, "INVALID_PASSWORD"); return; }
+        authenticate(() -> auth.signInWithEmailAndPassword(email.trim(), password), cb);
+    }
+
+    public void signInWithGoogle(String idToken, ResultCallback<User> cb) {
+        if (idToken == null || idToken.trim().isEmpty()) { fail(cb, "GOOGLE_SIGN_IN_FAILED"); return; }
+        authenticate(() -> auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)), cb);
+    }
+
+    public boolean canChangePassword() {
+        FirebaseUser user = auth.getCurrentUser();
+        return user != null && user.getProviderData().stream()
+                .anyMatch(provider -> EmailAuthProvider.PROVIDER_ID.equals(provider.getProviderId()));
+    }
+
+    private void authenticate(Supplier<Task<AuthResult>> operation, ResultCallback<User> cb) {
         if (authBusy || cleaning || uid() != null) { fail(cb, "BUSY"); return; }
         authBusy = true;
-        auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener(result -> {
+        operation.get().addOnCompleteListener(result -> {
             authBusy = false;
             if (!result.isSuccessful()) { failure(cb, result.getException()); return; }
             openSession(once(cb));
@@ -240,8 +259,10 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
 
     @Override public void register(String email, String password, String name, String phone, ResultCallback<User> cb) {
         String normalized = Validators.normalizePhone(phone);
-        if (!Validators.isValidEmail(email) || !Validators.isValidPassword(password)
-                || !validName(name) || normalized == null) { fail(cb, "INVALID_FORM"); return; }
+        if (!Validators.isValidEmail(email)) { fail(cb, "INVALID_EMAIL"); return; }
+        if (!Validators.isValidPassword(password)) { fail(cb, "INVALID_PASSWORD"); return; }
+        if (!validName(name)) { fail(cb, "INVALID_NAME"); return; }
+        if (normalized == null) { fail(cb, "INVALID_PHONE"); return; }
         if (authBusy || cleaning || uid() != null) { fail(cb, "BUSY"); return; }
         authBusy = true;
         auth.createUserWithEmailAndPassword(email.trim(), password).addOnCompleteListener(created -> {
@@ -311,8 +332,10 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
 
     @Override public void completeProfile(String name, String phone, ResultCallback<User> cb) {
         String owner = uid(), normalized = Validators.normalizePhone(phone);
-        if (owner == null || session.getValue() != SessionState.NEEDS_PROFILE || authBusy) { fail(cb, "BUSY"); return; }
-        if (!validName(name) || normalized == null) { fail(cb, "INVALID_FORM"); return; }
+        if (owner == null) { fail(cb, "UNAUTHENTICATED"); return; }
+        if (session.getValue() != SessionState.NEEDS_PROFILE || authBusy) { fail(cb, "BUSY"); return; }
+        if (!validName(name)) { fail(cb, "INVALID_NAME"); return; }
+        if (normalized == null) { fail(cb, "INVALID_PHONE"); return; }
         authBusy = true;
         int ticket = epoch;
         createProfile(owner, name.trim(), normalized).addOnCompleteListener(result -> {
@@ -325,7 +348,8 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     @Override public void changePassword(String current, String next, ResultCallback<Void> cb) {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null || user.getEmail() == null) { fail(cb, "UNAUTHENTICATED"); return; }
-        if (current == null || current.isEmpty() || !Validators.isValidPassword(next)) { fail(cb, "INVALID_FORM"); return; }
+        if (current == null || current.isEmpty()) { fail(cb, "INVALID_CURRENT_PASSWORD"); return; }
+        if (!Validators.isValidPassword(next)) { fail(cb, "INVALID_PASSWORD"); return; }
         int ticket = epoch;
         user.reauthenticate(EmailAuthProvider.getCredential(user.getEmail(), current))
                 .continueWithTask(reauth -> {
@@ -437,7 +461,8 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         String owner = uid(), normalized = Validators.normalizePhone(phone);
         int ticket = epoch;
         if (owner == null || session.getValue() != SessionState.READY) { fail(cb, "UNAUTHENTICATED"); return; }
-        if (!validName(name) || normalized == null) { fail(cb, "INVALID_FORM"); return; }
+        if (!validName(name)) { fail(cb, "INVALID_NAME"); return; }
+        if (normalized == null) { fail(cb, "INVALID_PHONE"); return; }
         String trimmed = name.trim();
         firestore.runTransaction(tx -> {
             var ref = profile(owner);

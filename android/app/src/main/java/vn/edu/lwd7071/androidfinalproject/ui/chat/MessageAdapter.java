@@ -49,6 +49,8 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.chatDelivery.setVisibility(message.outgoing() ? View.VISIBLE : View.GONE);
         Integer rejection = message.rejectionHttpStatus();
         boolean canRetry = message.status() == ChatViewModel.Status.FAILED && rejection == null;
+        b.chatDelivery.setMinHeight(context.getResources().getDimensionPixelSize(canRetry
+                ? R.dimen.touch_target_min : R.dimen.chat_status_min_height));
         b.chatDelivery.setText(switch (message.status()) {
             case SENDING -> R.string.chat_sending;
             case SENT -> R.string.chat_sent;

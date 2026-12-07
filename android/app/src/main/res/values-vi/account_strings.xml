@@ -1,4 +1,6 @@
 <resources>
+    <string name="profile_account_section">Tài khoản</string>
+    <string name="profile_preferences_section">Giao diện và ngôn ngữ</string>
     <string name="edit_profile_title">Chỉnh sửa hồ sơ</string>
     <string name="change_password_title">Đổi mật khẩu</string>
     <string name="account_name">Tên hiển thị</string>
@@ -23,6 +25,7 @@
     <string name="account_save">Lưu</string>
     <string name="account_find">Tìm</string>
     <string name="account_invalid_email">Nhập địa chỉ email hợp lệ.</string>
+    <string name="account_invalid_name">Vui lòng nhập tên hiển thị.</string>
     <string name="account_invalid_phone">Nhập số điện thoại Việt Nam hợp lệ.</string>
     <string name="account_short_password">Dùng ít nhất 6 ký tự.</string>
     <string name="account_required">Vui lòng nhập trường này.</string>
@@ -30,6 +33,16 @@
     <string name="account_email_taken">Email này đã được sử dụng.</string>
     <string name="account_bad_credentials">Email hoặc mật khẩu không đúng.</string>
     <string name="account_network">Không thể kết nối. Kiểm tra mạng rồi thử lại.</string>
+    <string name="account_busy">Ứng dụng đang xử lý. Hãy chờ một chút rồi thử lại.</string>
+    <string name="account_session_expired">Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.</string>
+    <string name="account_permission_denied">Tài khoản không thể thực hiện thao tác này. Hãy đăng nhập lại hoặc liên hệ hỗ trợ nếu lỗi tiếp diễn.</string>
+    <string name="account_rate_limited">Bạn đã thử quá nhiều lần. Hãy chờ một lúc rồi thử lại.</string>
+    <string name="account_disabled">Tài khoản này đã bị vô hiệu hóa. Hãy liên hệ hỗ trợ.</string>
+    <string name="account_service_unavailable">Thao tác này hiện chưa khả dụng. Hãy thử lại sau.</string>
+    <string name="account_profile_out_of_sync">Không thể cập nhật số điện thoại. Hãy liên hệ hỗ trợ.</string>
+    <string name="account_not_ready">Tính năng này chưa sẵn sàng.</string>
+    <string name="account_profile_required">Hãy hoàn tất hồ sơ trước khi tiếp tục.</string>
+    <string name="account_reauth_required">Hãy đăng nhập lại trước khi đổi mật khẩu.</string>
     <string name="account_search_name">Tìm theo tên</string>
     <string name="account_choose_result">Chọn một kết quả</string>
     <string name="account_name_not_found">Không tìm thấy người dùng khác có tên này.</string>
@@ -42,4 +55,8 @@
     <string name="account_done">Đã lưu.</string>
     <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
+    <string name="account_google">Tiếp tục với Google</string>
+    <string name="account_google_configuration">Bản cài đặt này chưa có cấu hình đăng nhập Google.</string>
+    <string name="account_google_failed">Không thể đăng nhập bằng Google. Hãy thử lại hoặc dùng email.</string>
+    <string name="account_google_conflict">Email này đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.</string>
 </resources>

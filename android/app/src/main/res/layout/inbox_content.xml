@@ -4,23 +4,32 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:id="@+id/inbox_content" android:orientation="vertical" android:paddingHorizontal="16dp">
     <com.google.android.material.textfield.TextInputLayout
+        style="@style/Widget.Chat.Input"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:hint="@string/inbox_search" app:endIconMode="clear_text">
+        android:hint="@string/inbox_search" app:endIconMode="clear_text"
+        app:boxBackgroundMode="filled" app:boxBackgroundColor="?attr/colorSurfaceVariant"
+        app:boxStrokeWidth="0dp" app:boxStrokeWidthFocused="0dp"
+        app:boxCornerRadiusTopStart="24dp" app:boxCornerRadiusTopEnd="24dp"
+        app:boxCornerRadiusBottomStart="24dp" app:boxCornerRadiusBottomEnd="24dp">
         <com.google.android.material.textfield.TextInputEditText android:id="@+id/inbox_search"
             android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="52dp" android:paddingVertical="8dp"
             android:inputType="text" android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
     <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:scrollbars="none">
+        android:scrollbars="none" android:fillViewport="true">
         <com.google.android.material.chip.ChipGroup android:id="@+id/inbox_filters"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="4dp" app:chipSpacingVertical="0dp"
             app:singleLine="true" app:singleSelection="true" app:selectionRequired="true">
             <com.google.android.material.chip.Chip android:id="@+id/inbox_all"
                 style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/inbox_all" />
+                android:layout_height="wrap_content" android:minHeight="48dp"
+                app:chipMinHeight="40dp" android:text="@string/inbox_all" />
             <com.google.android.material.chip.Chip android:id="@+id/inbox_unread"
                 style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/inbox_unread" />
+                android:layout_height="wrap_content" android:minHeight="48dp"
+                app:chipMinHeight="40dp" android:text="@string/inbox_unread" />
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
     <TextView android:id="@+id/inbox_banner" android:layout_width="match_parent"
@@ -30,19 +39,22 @@
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/inbox_refresh"
             android:layout_width="match_parent" android:layout_height="match_parent">
             <androidx.recyclerview.widget.RecyclerView android:id="@+id/inbox_list"
-                android:layout_width="match_parent" android:layout_height="match_parent" />
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:clipToPadding="false" android:paddingBottom="@dimen/inbox_list_bottom_padding" />
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
         <ProgressBar android:id="@+id/inbox_progress" android:layout_gravity="center"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <TextView android:id="@+id/inbox_status" android:layout_gravity="center"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:gravity="center" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/inbox_new_message"
+            android:layout_gravity="bottom|end" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginEnd="4dp" android:layout_marginBottom="@dimen/inbox_action_bottom_margin"
+            android:text="@string/inbox_new_message" />
     </FrameLayout>
     <com.google.android.material.button.MaterialButton android:id="@+id/inbox_retry"
         style="@style/Widget.Material3.Button.TextButton" android:layout_gravity="center_horizontal"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="@string/inbox_retry" android:visibility="gone" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/inbox_new_message"
-        android:layout_gravity="end" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:text="@string/inbox_new_message" />
 </LinearLayout>

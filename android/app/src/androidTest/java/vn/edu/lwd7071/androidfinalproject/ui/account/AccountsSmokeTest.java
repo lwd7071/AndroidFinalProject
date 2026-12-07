@@ -193,6 +193,9 @@ public final class AccountsSmokeTest {
         var delegate = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
         String font = shell("settings get system font_scale");
         int originalTheme = prefs.getInt("theme", androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            shell("pm grant " + app.getPackageName() + " android.permission.POST_NOTIFICATIONS");
+        }
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             waitForAppearance(scenario, null, null, null);
             onView(withId(R.id.profileFragment)).perform(click());
@@ -202,6 +205,18 @@ public final class AccountsSmokeTest {
             onView(withId(R.id.account_theme)).perform(click());
             onView(withText("Light")).perform(click());
             waitForAppearance(scenario, "en", false, null);
+            capture(app, "profile-light-en", () -> {
+                onView(withId(R.id.profile_name)).check(matches(withText("TV2 Demo")));
+                scenario.onActivity(activity -> {
+                    android.view.View edit = activity.findViewById(R.id.account_primary);
+                    android.view.View password = activity.findViewById(R.id.account_secondary);
+                    android.view.View language = activity.findViewById(R.id.account_language);
+                    android.view.View theme = activity.findViewById(R.id.account_theme);
+                    int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+                    assertTrue(password.getTop() - edit.getBottom() >= gap);
+                    assertTrue(theme.getTop() - language.getBottom() >= gap);
+                });
+            });
             capture(app, "edit-profile-light-en", () -> {
                 onView(withId(R.id.account_primary)).perform(click());
                 onView(withId(R.id.account_info)).check(matches(withText(email)));
@@ -213,6 +228,8 @@ public final class AccountsSmokeTest {
             onView(withId(R.id.account_theme)).perform(click());
             onView(withText("Tối")).perform(click());
             waitForAppearance(scenario, "vi", true, null);
+            capture(app, "profile-dark-vi", () ->
+                    onView(withId(R.id.profile_name)).check(matches(withText("TV2 Demo"))));
             onView(withId(R.id.account_primary)).perform(click());
             onView(withId(R.id.account_primary)).check(matches(withText("Lưu")));
             shell("settings put system font_scale 1.3");

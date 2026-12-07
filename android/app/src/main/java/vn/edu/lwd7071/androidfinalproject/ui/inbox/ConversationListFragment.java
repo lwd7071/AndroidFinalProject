@@ -14,10 +14,12 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.databinding.InboxContentBinding;
+import vn.edu.lwd7071.androidfinalproject.ui.MainActivity;
 import vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragment;
 
 public final class ConversationListFragment extends Fragment {
@@ -35,6 +37,9 @@ public final class ConversationListFragment extends Fragment {
 
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         binding = InboxContentBinding.bind(view.findViewById(R.id.inbox_content));
+        // Landscape and compact windows keep the final rows clear; Contacts remains the new-chat entry.
+        binding.inboxNewMessage.setVisibility(getResources().getConfiguration().screenHeightDp < 500
+                ? View.GONE : View.VISIBLE);
         var app = (ChatApplication) requireActivity().getApplication();
         var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(InboxViewModel.class,
                 extras -> new InboxViewModel(app.container().inboxRepository(),
@@ -69,6 +74,21 @@ public final class ConversationListFragment extends Fragment {
         adapter.setStateRestorationPolicy(androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
         binding.inboxList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.inboxList.setAdapter(adapter);
+        if (requireActivity() instanceof MainActivity main) {
+            int threshold = Math.round(12 * getResources().getDisplayMetrics().density);
+            binding.inboxList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                private int delta;
+                @Override public void onScrolled(@NonNull RecyclerView list, int dx, int dy) {
+                    if (dy == 0) return;
+                    if (Integer.signum(delta) != Integer.signum(dy)) delta = 0;
+                    delta += dy;
+                    if (Math.abs(delta) >= threshold) {
+                        main.setInboxNavigationCompact(delta > 0);
+                        delta = 0;
+                    }
+                }
+            });
+        }
         binding.inboxRefresh.setEnabled(model.canRefresh());
         binding.inboxRefresh.setOnRefreshListener(model::refresh);
         binding.inboxRetry.setOnClickListener(button -> model.refresh());

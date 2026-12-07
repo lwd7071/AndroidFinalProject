@@ -13,4 +13,6 @@
     <color name="color_outline_variant">#C2C6D0</color>
     <color name="color_error">#BA1A1A</color>
     <color name="color_on_error">#FFFFFF</color>
+    <color name="floating_nav_surface">#F0FFFFFF</color>
+    <color name="floating_nav_outline">#D4D9E2</color>
 </resources>

@@ -50,6 +50,12 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
             <com.google.android.material.button.MaterialButton android:id="@+id/account_secondary" style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/account_google" style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:text="@string/account_google" android:textColor="#1F1F1F" android:visibility="gone"
+                android:paddingHorizontal="12dp" app:backgroundTint="#FFFFFF" app:strokeColor="#747775"
+                app:icon="@drawable/ic_google_sign_in" app:iconGravity="textStart" app:iconPadding="10dp"
+                app:iconSize="20dp" app:iconTint="@null" />
             <com.google.android.material.button.MaterialButton android:id="@+id/account_results" style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
                 android:text="@string/account_choose_result" android:visibility="gone" />

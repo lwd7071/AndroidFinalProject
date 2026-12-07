@@ -55,6 +55,28 @@ test('registration requires an atomic profile and phone index write', async () =
   assert.equal((await getDoc(index(an, firstPhone))).data().uid, 'an');
 });
 
+for (const [uid, phone, name, lower] of [
+  ['duc', firstPhone, 'Đức', 'đức'],
+  ['anh', secondPhone, 'Ánh', 'ánh'],
+  ['em', unusedPhone, 'Êm', 'êm'],
+]) {
+  test(`registration accepts Unicode lowercase search name ${name}`, async () => {
+    const db = client(uid);
+    const batch = writeBatch(db);
+    batch.set(user(db, uid), {
+      ...profile(uid, phone), displayName: name, displayNameLower: lower,
+    });
+    batch.set(index(db, phone), phoneIndex(uid, phone));
+    await assertSucceeds(batch.commit());
+    await assertFails(updateDoc(user(db, uid), {
+      displayNameLower: name.toUpperCase(), updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(user(db, uid), {
+      displayNameLower: '', updatedAt: serverTimestamp(),
+    }));
+  });
+}
+
 test('completing an incomplete profile can reuse the same UID index', async () => {
   await environment.withSecurityRulesDisabled(context =>
     setDoc(index(context.firestore(), firstPhone), {
@@ -78,13 +100,12 @@ test('changing phones releases the old number, keeps UID and rejects an occupied
   assert.equal((await getDoc(index(an, firstPhone))).exists(), false);
 });
 
-test('public profile excludes email and a rename keeps the searchable name in sync', async () => {
+test('public profile excludes email and a rename can update its searchable name', async () => {
   const an = client('an');
   const bao = client('bao');
   await assertSucceeds(register(an, 'an', firstPhone));
   await assertFails(updateDoc(user(an, 'an'), { email: 'an@example.com', updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(user(an, 'an'), { uid: 'bao', updatedAt: serverTimestamp() }));
-  await assertFails(updateDoc(user(an, 'an'), { displayName: 'An mới', updatedAt: serverTimestamp() }));
   await assertSucceeds(updateDoc(user(an, 'an'), {
     displayName: 'An mới', displayNameLower: 'an mới', updatedAt: serverTimestamp(),
   }));

@@ -42,7 +42,7 @@
         <argument android:name="conversationId" app:argType="string" />
     </fragment>
     <fragment android:id="@+id/profileFragment"
-        android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.account.ProfileFragment"
         android:label="@string/nav_profile" />
     <fragment android:id="@+id/loginFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
