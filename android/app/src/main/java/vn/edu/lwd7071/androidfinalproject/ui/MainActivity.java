@@ -44,9 +44,9 @@ public final class MainActivity extends AppCompatActivity {
                 || getResources().getConfiguration().screenHeightDp < 500 ? View.GONE : View.VISIBLE);
         var bar = binding.bottomNavigation;
         if (navigationAnimator != null) navigationAnimator.cancel();
-        int margin = Math.round(32 * getResources().getDisplayMetrics().density);
+        int margin = 2 * getResources().getDimensionPixelSize(R.dimen.floating_nav_side_margin);
         int expandedWidth = ((View) bar.getParent()).getWidth() - margin;
-        int compactWidth = Math.round(224 * getResources().getDisplayMetrics().density);
+        int compactWidth = getResources().getDimensionPixelSize(R.dimen.floating_nav_compact_width);
         int targetWidth = compact ? compactWidth : expandedWidth;
         if (expandedWidth <= 0) return;
         if (compact) bar.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_UNLABELED);
@@ -79,7 +79,7 @@ public final class MainActivity extends AppCompatActivity {
                 || currentDestinationId == R.id.profileFragment;
         boolean visible = topLevel && (!floatingNavigation || !keyboardVisible);
         binding.bottomNavigation.setVisibility(visible ? View.VISIBLE : View.GONE);
-        int barClearance = Math.round(96 * getResources().getDisplayMetrics().density);
+        int barClearance = getResources().getDimensionPixelSize(R.dimen.floating_nav_clearance);
         boolean shortWindow = floatingNavigation && visible
                 && getResources().getConfiguration().screenHeightDp < 500;
         if (floatingNavigation) {

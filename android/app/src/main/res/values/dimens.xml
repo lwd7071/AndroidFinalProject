@@ -30,6 +30,12 @@
     <dimen name="text_size_body_medium">14sp</dimen>
     <dimen name="text_size_label_small">12sp</dimen>
 
-    <dimen name="inbox_action_bottom_margin">104dp</dimen>
-    <dimen name="inbox_list_bottom_padding">176dp</dimen>
+    <dimen name="floating_nav_height">64dp</dimen>
+    <dimen name="floating_nav_side_margin">20dp</dimen>
+    <dimen name="floating_nav_bottom_margin">12dp</dimen>
+    <dimen name="floating_nav_compact_width">208dp</dimen>
+    <dimen name="floating_nav_clearance">88dp</dimen>
+    <dimen name="tablet_nav_width">440dp</dimen>
+    <dimen name="inbox_action_bottom_margin">96dp</dimen>
+    <dimen name="inbox_list_bottom_padding">160dp</dimen>
 </resources>
