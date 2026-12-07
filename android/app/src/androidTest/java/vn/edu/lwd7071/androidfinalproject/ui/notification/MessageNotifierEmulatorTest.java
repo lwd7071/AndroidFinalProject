@@ -60,6 +60,99 @@ public final class MessageNotifierEmulatorTest {
         }
     }
 
+
+    @Test public void staleNotificationAfterSignOutOpensLogin() throws Exception {
+        verifyStaleNotification("phase2-fixture-room", "m100", R.id.loginFragment, (app, uid) ->
+                signOut(app));
+    }
+
+    @Test public void staleNotificationAfterAccountSwitchOpensInbox() throws Exception {
+        verifyStaleNotification("phase2-fixture-room", "m100", R.id.inboxFragment, (app, uid) -> {
+            signOut(app);
+            signIn(app, "phase2-peer@example.test");
+        });
+    }
+
+    @Test public void staleNotificationAfterLosingRoomAccessOpensInbox() throws Exception {
+        verifyStaleNotification("phase2-notification-revoked", "notice-000", R.id.inboxFragment, (app, uid) ->
+                ChatRemote.waitFor(app.container().firestore().collection("conversations")
+                        .document("phase2-notification-revoked")
+                        .update("participantIds", com.google.firebase.firestore.FieldValue.arrayRemove(uid))));
+    }
+
+    private interface SessionChange {
+        void apply(ChatApplication app, String uid) throws Exception;
+    }
+
+    private static void verifyStaleNotification(String room, String clientId, int destination,
+            SessionChange change) throws Exception {
+        assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && !BuildConfig.DEMO_INBOX
+                && "true".equals(InstrumentationRegistry.getArguments().getString("phase2Fixture")));
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        ChatApplication app = ApplicationProvider.getApplicationContext();
+        var manager = app.getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 33) {
+            instrumentation.getUiAutomation().grantRuntimePermission(
+                    app.getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
+        }
+        signOut(app);
+        String uid = signIn(app, "phase2-sync@example.test");
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            await(() -> currentDestination(null) == R.id.inboxFragment);
+            manager.cancel(clientId, 0);
+            MessageNotifier.receive(app, room, clientId);
+            await(() -> Arrays.stream(manager.getActiveNotifications()).anyMatch(n -> clientId.equals(n.getTag())));
+            var intent = Arrays.stream(manager.getActiveNotifications())
+                    .filter(n -> clientId.equals(n.getTag())).findFirst().orElseThrow()
+                    .getNotification().contentIntent;
+            change.apply(app, uid);
+            await(() -> currentDestination(null) == destination);
+            intent.send();
+            await(() -> currentDestination(room) == destination);
+            assertTrue(!MessageNotifier.foregroundMatches(uid, room));
+            String current = MessageNotifier.currentUid(app);
+            assertTrue(current == null || !MessageNotifier.foregroundMatches(current, room));
+        } finally {
+            manager.cancel(clientId, 0);
+            signOut(app);
+        }
+    }
+
+    private static void signOut(ChatApplication app) throws Exception {
+        var completed = new java.util.concurrent.ArrayBlockingQueue<Boolean>(1);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                app.container().accounts().signOut(result -> completed.offer(
+                        result instanceof vn.edu.lwd7071.androidfinalproject.core.ApiResult.Success<?>)));
+        assertEquals(Boolean.TRUE, completed.poll(20, java.util.concurrent.TimeUnit.SECONDS));
+    }
+
+    private static String signIn(ChatApplication app, String email) throws Exception {
+        return ChatRemote.waitFor(app.container().auth().signInWithEmailAndPassword(email,
+                "phase2-emulator-only")).getUser().getUid();
+    }
+
+    private static int currentDestination(String room) {
+        var result = new java.util.concurrent.atomic.AtomicInteger();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            var lifecycle = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance();
+            for (var activity : lifecycle.getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)) {
+                if (!(activity instanceof MainActivity main)) continue;
+                if (room != null) {
+                    var data = main.getIntent().getData();
+                    if (data == null || !"chat-notification".equals(data.getScheme())
+                            || !room.equals(data.getLastPathSegment())) continue;
+                }
+                var host = (androidx.navigation.fragment.NavHostFragment)
+                        main.getSupportFragmentManager().findFragmentById(R.id.nav_host);
+                if (host != null && host.getNavController().getCurrentDestination() != null) {
+                    result.set(host.getNavController().getCurrentDestination().getId());
+                }
+            }
+        });
+        return result.get();
+    }
+
+
     private static void await(BooleanSupplier condition) {
         long deadline = SystemClock.elapsedRealtime() + 20_000;
         while (!condition.getAsBoolean() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100);

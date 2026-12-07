@@ -31,8 +31,9 @@ public final class DemoGroupTest {
             if (ApplicationProvider.getApplicationContext().getResources().getConfiguration().smallestScreenWidthDp < 600) {
                 androidx.test.espresso.Espresso.pressBack();
             }
-            onView(withId(R.id.inbox_new_message)).perform(click());
-            onView(withId(R.id.button_create_group)).perform(click());
+            TabletChatTest.eventually(() -> onView(withId(R.id.inbox_list)).check(matches(isDisplayed())));
+            onView(withId(R.id.contactsFragment)).perform(click());
+            TabletChatTest.eventually(() -> onView(withId(R.id.button_create_group)).perform(click()));
             onView(withId(R.id.group_submit)).check(matches(not(isEnabled())));
             onView(withId(R.id.group_name_input)).perform(replaceText("TV3 local"), closeSoftKeyboard());
             onView(withText("Mai")).perform(click());

@@ -46,9 +46,10 @@ try {
       ['phase2-fixture-room', 'm', 101],
       ['phase2-fixture-other', 'x', 1],
       ['phase2-fixture-long', 'long-', 1],
+      ['phase2-notification-revoked', 'notice-', 1],
     ]) {
       batch.set(doc(firestore, 'conversations', id), { id, type: 'GROUP', title: id,
-        participantIds: [user.uid, recipient.uid, peer], adminIds: [user.uid], memberNames: { [peer]: 'Peer' },
+        participantIds: [user.uid, recipient.uid, peer], adminIds: [id === 'phase2-notification-revoked' ? recipient.uid : user.uid], memberNames: { [peer]: 'Peer' },
         lastMessageAt: now, lastMessageText: 'Fixture message', lastMessageSenderId: peer,
         lastMessageType: 'TEXT', createdAt: now });
       for (let i = 0; i < count; i++) {

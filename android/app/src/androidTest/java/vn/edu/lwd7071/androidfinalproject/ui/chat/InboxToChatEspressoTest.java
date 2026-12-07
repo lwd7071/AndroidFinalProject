@@ -8,6 +8,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.allOf;
 
 import android.os.SystemClock;
+import androidx.test.espresso.AmbiguousViewMatcherException;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Assume;
@@ -37,7 +38,7 @@ public final class InboxToChatEspressoTest {
         long deadline = SystemClock.elapsedRealtime() + 5000;
         while (true) {
             try { check.run(); return; }
-            catch (AssertionError | androidx.test.espresso.NoMatchingViewException pending) {
+            catch (AssertionError | androidx.test.espresso.NoMatchingViewException | AmbiguousViewMatcherException pending) {
                 if (SystemClock.elapsedRealtime() >= deadline) throw pending;
                 SystemClock.sleep(40);
             }
