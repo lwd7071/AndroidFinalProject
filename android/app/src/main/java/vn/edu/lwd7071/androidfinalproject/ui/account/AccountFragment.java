@@ -2,15 +2,28 @@ package vn.edu.lwd7071.androidfinalproject.ui.account;
 
 import android.content.Context;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.View;
 
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
 import androidx.core.os.LocaleListCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputLayout;
@@ -18,8 +31,10 @@ import com.google.android.material.textfield.TextInputLayout;
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
+import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.core.Validators;
 import vn.edu.lwd7071.androidfinalproject.data.repository.FirebaseAccounts;
+import vn.edu.lwd7071.androidfinalproject.data.repository.ResultCallback;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentAccountBinding;
 import vn.edu.lwd7071.androidfinalproject.model.User;
 
@@ -28,6 +43,7 @@ public final class AccountFragment extends Fragment {
     private AccountViewModel vm;
     private int screen;
     private boolean seeded;
+    private Runnable cancelGooglePicker;
 
     public AccountFragment() { super(R.layout.fragment_account); }
 
@@ -51,7 +67,7 @@ public final class AccountFragment extends Fragment {
             status(R.string.account_checking);
             show(binding.accountProgress, true);
             action(binding.accountPrimary, R.string.account_retry, repo::retrySession);
-            action(binding.accountSecondary, R.string.account_sign_out, () -> repo.signOut(null));
+            action(binding.accountSecondary, R.string.account_sign_out, () -> signOut(repo));
         } else if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
             boolean register = screen == R.id.registerFragment;
             show(binding.fieldEmail, true);
@@ -70,6 +86,11 @@ public final class AccountFragment extends Fragment {
             });
             if (register) show(binding.accountSecondary, false);
             else action(binding.accountSecondary, R.string.register_title, () -> nav.navigate(R.id.registerFragment));
+            if (!register && !BuildConfig.USE_FIREBASE_EMULATORS) {
+                show(binding.accountGoogle, true);
+                binding.accountGoogle.setOnClickListener(v ->
+                        vm.<User>perform(cb -> requestGoogleSignIn(repo, cb), false, false));
+            }
             binding.inputPassword.setOnEditorActionListener((v, id, event) -> {
                 if (id != android.view.inputmethod.EditorInfo.IME_ACTION_DONE) return false;
                 binding.accountPrimary.performClick();
@@ -134,6 +155,7 @@ public final class AccountFragment extends Fragment {
                         user.displayName(), user.email(), user.phone()));
             });
             action(binding.accountPrimary, R.string.edit_profile_title, () -> nav.navigate(R.id.editProfileFragment));
+            show(binding.accountSecondary, repo.canChangePassword());
             action(binding.accountSecondary, R.string.change_password_title, () -> {
                 var manager = getChildFragmentManager();
                 if (manager.findFragmentByTag("change-password") == null) {
@@ -151,6 +173,7 @@ public final class AccountFragment extends Fragment {
         show(binding.accountProgress, state.busy());
         updatePrimary(state.busy());
         binding.accountSecondary.setEnabled(!state.busy());
+        binding.accountGoogle.setEnabled(!state.busy());
         binding.searchByName.setEnabled(!state.busy());
         binding.accountResults.setEnabled(!state.busy());
         for (TextInputLayout input : new TextInputLayout[]{binding.fieldName, binding.fieldEmail,
@@ -244,15 +267,86 @@ public final class AccountFragment extends Fragment {
             case "SELF_CONTACT" -> status(R.string.account_self_contact);
             case "CONTACT_EXISTS" -> status(R.string.account_contact_exists);
             case "ROLLBACK_INCOMPLETE" -> status(R.string.account_rollback);
+            case "GOOGLE_SIGN_IN_CONFIGURATION" -> status(R.string.account_google_configuration);
+            case "GOOGLE_SIGN_IN_FAILED" -> status(R.string.account_google_failed);
+            case "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" -> status(R.string.account_google_conflict);
             case "PROFILE_REQUIRED" -> { }
             default -> status(R.string.account_error);
         }
     }
 
+    @android.annotation.SuppressLint("DiscouragedApi")
+    private void requestGoogleSignIn(FirebaseAccounts repo, ResultCallback<User> callback) {
+        var activity = requireActivity();
+        // Google Services generates the resource only for configs that contain a Web OAuth client.
+        int clientId = getResources().getIdentifier("default_web_client_id", "string", activity.getPackageName());
+        if (clientId == 0 || getString(clientId).trim().isEmpty()) {
+            callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_CONFIGURATION", null));
+            return;
+        }
+        var credentials = CredentialManager.create(activity);
+        var request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(getString(clientId)).build())
+                .build();
+        var signal = new CancellationSignal();
+        Runnable cancel = () -> {
+            signal.cancel();
+            callback.onResult(new ApiResult.Success<>(null));
+        };
+        cancelGooglePicker = cancel;
+        credentials.getCredentialAsync(activity, request, signal, ContextCompat.getMainExecutor(activity),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override public void onResult(GetCredentialResponse response) {
+                        if (cancelGooglePicker != cancel) return;
+                        cancelGooglePicker = null;
+                        if (response.getCredential() instanceof CustomCredential credential
+                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                            GoogleIdTokenCredential token;
+                            try {
+                                token = GoogleIdTokenCredential.createFrom(credential.getData());
+                            } catch (Exception invalidToken) {
+                                // googleid 1.1.1 throws a checked exception without a Java throws declaration.
+                                callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                                return;
+                            }
+                            repo.signInWithGoogle(token.getIdToken(), result -> {
+                                if (result instanceof ApiResult.Failure<?> error
+                                        && "ERROR_INVALID_CREDENTIAL".equals(error.code())) {
+                                    callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                                } else callback.onResult(result);
+                            });
+                            return;
+                        }
+                        callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                    }
+
+                    @Override public void onError(GetCredentialException error) {
+                        if (cancelGooglePicker != cancel) return;
+                        cancelGooglePicker = null;
+                        if (error instanceof GetCredentialCancellationException) {
+                            callback.onResult(new ApiResult.Success<>(null));
+                        } else callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                    }
+                });
+    }
+
+    private void signOut(FirebaseAccounts repo) {
+        Context context = requireContext().getApplicationContext();
+        repo.signOut(result -> {
+            if (!(result instanceof ApiResult.Success<?>) || BuildConfig.USE_FIREBASE_EMULATORS) return;
+            CredentialManager.create(context).clearCredentialStateAsync(new ClearCredentialStateRequest(),
+                    null, ContextCompat.getMainExecutor(context),
+                    new CredentialManagerCallback<Void, ClearCredentialException>() {
+                        @Override public void onResult(Void ignored) {}
+                        @Override public void onError(ClearCredentialException ignored) {}
+                    });
+        });
+    }
+
     private void confirmSignOut(FirebaseAccounts repo) {
         new MaterialAlertDialogBuilder(requireContext()).setMessage(R.string.account_confirm_sign_out)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.account_sign_out, (d, which) -> repo.signOut(null)).show();
+                .setPositiveButton(R.string.account_sign_out, (d, which) -> signOut(repo)).show();
     }
     private void language() {
         new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.account_language)
@@ -287,5 +381,13 @@ public final class AccountFragment extends Fragment {
         show(binding.accountStatus, text != 0);
         if (text != 0) binding.accountStatus.setText(text);
     }
-    @Override public void onDestroyView() { binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() {
+        if (cancelGooglePicker != null) {
+            Runnable cancel = cancelGooglePicker;
+            cancelGooglePicker = null;
+            cancel.run();
+        }
+        binding = null;
+        super.onDestroyView();
+    }
 }

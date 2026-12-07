@@ -42,4 +42,8 @@
     <string name="account_done">Saved.</string>
     <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
+    <string name="account_google">Continue with Google</string>
+    <string name="account_google_configuration">Google sign-in is not configured for this build.</string>
+    <string name="account_google_failed">Could not sign in with Google. Try again or use email.</string>
+    <string name="account_google_conflict">This email already has an account. Sign in with the method you used before.</string>
 </resources>

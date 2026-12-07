@@ -42,4 +42,8 @@
     <string name="account_done">Đã lưu.</string>
     <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
+    <string name="account_google">Tiếp tục với Google</string>
+    <string name="account_google_configuration">Bản cài đặt này chưa có cấu hình đăng nhập Google.</string>
+    <string name="account_google_failed">Không thể đăng nhập bằng Google. Hãy thử lại hoặc dùng email.</string>
+    <string name="account_google_conflict">Email này đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.</string>
 </resources>

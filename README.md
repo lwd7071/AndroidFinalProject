@@ -62,6 +62,8 @@ npm.cmd test
 
 Để tích hợp app với Auth và Firestore Emulator, chạy `npm.cmd run emulators` từ `backend`. Từ `android`, chạy `.\gradlew.bat :app:connectedDebugAndroidTest -PuseFirebaseEmulators=true` để kiểm tra kết nối. Bản debug này dùng dự án `demo-android-final-project` tại `10.0.2.2` trên Android Emulator. Với Firebase thật, đăng ký Android app theo `applicationId` của nhóm, bật Email/Password và đặt client config tại `android/app/google-services.json`. Kiểm tra Rules trên emulator trước khi nhóm deploy.
 
+Để dùng **Tiếp tục với Google** trên Firebase thật, bật provider Google, đăng ký SHA-1 của khóa ký APK qua `android/gradlew :app:signingReport`, rồi tải lại `android/app/google-services.json` cho cùng project. File cần có Web OAuth client (loại 3) để Gradle tạo `default_web_client_id`. Tài khoản Google mới hoàn tất hồ sơ với tên và số điện thoại sau khi đăng nhập.
+
 ## Bàn giao nền Phase 1
 
 `AppContainer.accounts()` cấp triển khai tài khoản Firebase/Room; `userRepository()` cấp interface dùng chung cho Danh bạ. [CONTRACTS](docs/CONTRACTS.md) quy định điều hướng phiên và cách hoàn tất hồ sơ.

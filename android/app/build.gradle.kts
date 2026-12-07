@@ -88,6 +88,9 @@ dependencies {
     implementation(libs.guava.android)
     implementation(libs.androidx.swiperefresh)
     implementation(libs.androidx.slidingpane)
+    implementation(libs.androidx.credentials.core)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))
