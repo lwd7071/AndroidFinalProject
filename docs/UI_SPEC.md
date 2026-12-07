@@ -6,7 +6,7 @@ Tài liệu này quy định **màn hình và hành vi nhìn thấy được** c
 
 - Giao diện Android XML Views + View Binding, Material 3 DayNight. Dùng palette, typography, spacing và component styles của `CONTRACTS.md` §5; dark mode dùng color roles tương ứng.
 - `MainActivity` chứa NavHost. Bottom navigation **Tin nhắn / Danh bạ / Cá nhân** chỉ xuất hiện ở ba màn gốc; màn form, chat, nhóm, media và map có toolbar với nút Quay lại. Khi đăng xuất, xóa back stack và về Đăng nhập.
-- Điện thoại: một màn mỗi lần; ba màn gốc dùng thanh điều hướng nổi dạng viên nang, cách mép ngang 16dp và mép dưới nội dung 8dp. Thanh chỉ xuất hiện ở màn gốc, ẩn khi bàn phím mở và thu thành ba biểu tượng (vẫn có nhãn trợ năng) khi cuộn Inbox xuống; nút Tin nhắn mới cũng ẩn để nhường chỗ cho danh sách. Cuộn lên hiện lại cả nút và nhãn tab. Ở cửa sổ thấp dưới 500dp, vùng nội dung dừng phía trên thanh và nút tạo chat luôn ẩn để không che dòng; tab Danh bạ vẫn là điểm vào tạo chat. Chat có composer bám phía trên bàn phím. Tablet `sw600dp` giữ thanh điều hướng trong luồng bố cục để màn Tin nhắn hai pane (danh sách trái, chat phải) và composer không bị che; khi chưa chọn phòng, pane phải hiển thị lời mời chọn cuộc trò chuyện. Các màn khác dùng bề rộng đọc hợp lý, không kéo form ra toàn màn.
+- Điện thoại: một màn mỗi lần; ba màn gốc dùng thanh điều hướng nổi dạng viên nang cao 64dp, cách mép ngang 20dp và mép dưới nội dung 12dp. Thanh chỉ xuất hiện ở màn gốc, ẩn khi bàn phím mở và thu thành ba biểu tượng (vẫn có nhãn trợ năng) khi cuộn Inbox xuống; nút Tin nhắn mới cũng ẩn để nhường chỗ cho danh sách. Cuộn lên hiện lại cả nút và nhãn tab. Ở cửa sổ thấp dưới 500dp, vùng nội dung dừng phía trên thanh và nút tạo chat luôn ẩn để không che dòng; tab Danh bạ vẫn là điểm vào tạo chat. Chat có composer bám phía trên bàn phím. Tablet `sw600dp` giữ thanh điều hướng rộng 440dp, đặt giữa và trong luồng bố cục để màn Tin nhắn hai pane (danh sách trái, chat phải) và composer không bị che; khi chưa chọn phòng, pane phải hiển thị lời mời chọn cuộc trò chuyện. Các màn khác dùng bề rộng đọc hợp lý, không kéo form ra toàn màn.
 - Không vẽ giả status bar hoặc gesture bar trong layout Android; dùng edge-to-edge/insets thật. Không hiện trạng thái online/“Đang hoạt động” khi chưa có dữ liệu presence. Không tạo nút “Quên mật khẩu” trừ khi bổ sung nghiệp vụ đặt lại mật khẩu vào SPEC.
 - Điều hướng chỉ truyền `conversationId`, `userId`, `latitude`, `longitude` qua Safe Args. Nếu ID không còn tồn tại hoặc user không còn quyền xem, hiển thị lỗi có nút Quay lại; không để màn trắng.
 - Nội dung hiển thị tiếng Việt có dấu hoặc English theo cài đặt; các ví dụ bên dưới dùng tiếng Việt. Mọi chữ, plural, thông báo lỗi và `contentDescription` phải lấy từ resources. Không cắt dấu tiếng Việt; thử font scale 1.3 và tên dài.
@@ -55,7 +55,7 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 3.2 Danh bạ — `ContactsFragment`
 
-- **Bố cục:** toolbar “Danh bạ” với nút Thêm; ô tìm kiếm; hành động “Tạo nhóm”; danh sách avatar, tên, SĐT; bottom navigation. Không dùng card bao quanh từng liên hệ.
+- **Bố cục:** toolbar “Danh bạ”, ô tìm kiếm nền `colorSurfaceVariant` bo 24dp; nút chính “Thêm liên hệ” và nút phụ “Tạo nhóm” cách nhau ít nhất 8dp; danh sách avatar 48dp, tên, SĐT với dòng cao tối thiểu 80dp; bottom navigation. Không dùng card bao quanh từng liên hệ.
 - **Hành vi:** tìm trong danh bạ local theo tên/SĐT; Thêm mở màn 3.3; chạm người mở Hồ sơ người khác; Tạo nhóm mở 5.1.
 - **Trạng thái:** danh bạ rỗng có CTA “Thêm liên hệ”; tìm không thấy có mô tả riêng; offline giữ cache, việc tra cứu SĐT mới báo cần mạng.
 
@@ -67,9 +67,10 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 3.4 Cá nhân và Cài đặt — `ProfileFragment`
 
-- **Bố cục:** avatar, tên, email, SĐT; nhóm “Tài khoản” (Chỉnh sửa hồ sơ, Đổi mật khẩu); nhóm “Giao diện & Ngôn ngữ” (Tiếng Việt/English, Sáng/Tối/Theo hệ thống); Đăng xuất ở cuối; bottom navigation.
+- **Bố cục:** màn riêng với avatar 80dp, tên, email và SĐT căn giữa; nhóm “Tài khoản” (Chỉnh sửa hồ sơ, Đổi mật khẩu) và “Giao diện & Ngôn ngữ” (Tiếng Việt/English, Sáng/Tối/Theo hệ thống) cách nhau 32dp. Các nút trong nhóm cách nhau ít nhất 8dp, Đăng xuất nằm cuối và tách khỏi nhóm bằng 24dp. Nội dung rộng tối đa 480dp trên tablet; bottom navigation.
 - **Hành vi:** đổi ngôn ngữ/theme áp dụng ngay và lưu cài đặt; mở màn 6.1/6.2; Đăng xuất xác nhận rồi xóa session/cache theo SPEC. Phase 1 avatar chỉ xem; Phase 3 mới hiện nút đổi ảnh.
 - **Trạng thái:** cập nhật setting có thông báo nhỏ; nếu hồ sơ cache cũ, vẫn hiển thị và báo offline.
+- **Bản demo:** `-PdemoInbox=true` tiếp tục hiện thông báo màn Cá nhân chưa có tài khoản; không tạo hồ sơ giả hoặc thao tác đăng xuất giả.
 
 ## 4. Hồ sơ người khác và chat — Phase 1–3
 
@@ -85,7 +86,7 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 **Chat chữ Phase 2.** Khi Firebase và API gửi tin đã được cấu hình, composer dùng outbox cho DIRECT và GROUP. Phòng chưa có trong Room hoặc bản build thiếu cấu hình gửi sẽ khóa composer.
 
-- **Bố cục:** toolbar Quay lại, avatar/tên người kia, nút Gọi điện; danh sách tin có ngày ngăn nhóm; composer gồm Đính kèm, ô nhập, Gửi. Tin mình bên phải, tin nhận bên trái, max 80% chiều rộng. Không hiện “Đang hoạt động” vì chưa có presence trong schema.
+- **Bố cục:** toolbar Quay lại, avatar/tên người kia, nút Gọi điện; danh sách tin có ngày ngăn nhóm; composer gồm Đính kèm, ô nhập bo 24dp nền `colorSurfaceVariant` và nút Gửi cách ô nhập 12dp. Tin mình bên phải, tin nhận bên trái, max 80% chiều rộng. Trạng thái gửi thông thường gọn, nhưng Thử lại giữ vùng chạm 48dp. Không hiện “Đang hoạt động” vì chưa có presence trong schema.
 - **Hành vi.** Khi mở Chat hiển thị tối đa 50 tin gần nhất. Vuốt lên đầu danh sách để tải thêm tối đa 50 tin và giữ vị trí đang đọc. Activity tạo lại giữ số trang đã mở, vị trí cuộn và draft. Cập nhật mốc đọc tới tin đã xác nhận và hiển thị trọn vẹn khi Chat đang hoạt động. Chạm ảnh/video/file/vị trí mở màn tương ứng. Giữ tin mở menu “Sao chép” / “Chia sẻ”. Đính kèm mở sheet 4.4. Gửi text sau trim, khóa nút Gửi khi nội dung rỗng.
 - **Trạng thái:** `SENDING` = icon + “Đang gửi”, `SENT` = icon + “Đã gửi”, `FAILED` = icon lỗi + “Gửi thất bại · Thử lại”; retry giữ bubble và `clientId`. Offline vẫn cho nhập/gửi vào outbox; lỗi không có cache có Thử lại. Tin media chờ upload hiện preview local và tiến trình đơn giản.
 - **Retry:** chỉ chuyển sang “Đã gửi” sau khi Worker/API xác nhận thành công.
