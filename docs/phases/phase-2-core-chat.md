@@ -55,4 +55,4 @@ Review mã còn ghi nhận ba trường hợp cần kiểm thử riêng: phân t
 - Màn nhóm demo, thông báo Android với payload thử và bố cục tablet hai pane đã vào `dev` qua [PR #9](https://github.com/lwd7071/AndroidFinalProject/pull/9). TV3 nối thao tác nhóm thật sau khi TV2 bàn giao Group repository. Vòng đời token FCM thuộc phần tích hợp của TV2.
 - Chạy demo hai máy qua HTTPS, gồm nhắn DIRECT/nhóm sau khi mất mạng và chạm thông báo mở đúng phòng khi app nhận đã đóng.
 
-Lượt nghiệm thu TV3 trên mốc `48adf8f` đã build thành công, qua 20/20 unit test và lint có 0 lỗi, 42 cảnh báo. Các ca Android hồi quy thông báo và lượt chạy lại điện thoại, tablet, hai AVD với API giả vẫn chờ xác nhận. Xem [nhật ký TV3](../progress/TV3.md#2026-12-07--tình-trạng-nghiệm-thu-tv3-trên-mốc-dev-48adf8f).
+Lượt chạy lại TV3 trên mốc `48adf8f` đã xác minh điều hướng thông báo, điện thoại, tablet, phân trang, mốc đọc và outbox trên một AVD. Trong kịch bản hai AVD với API giả, ca phía gửi đã qua một lượt. Runner API 26 phía nhận thoát trước khi trả kết quả, nên vẫn chờ xác nhận đủ cả hai phía. Xem [kết quả và ảnh nghiệm thu TV3](../progress/TV3.md#2026-12-07--kết-quả-chạy-lại-phase-1-và-phase-2).

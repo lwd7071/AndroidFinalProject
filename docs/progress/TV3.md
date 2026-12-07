@@ -1,5 +1,14 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-07 — Kết quả chạy lại Phase 1 và Phase 2
+
+- **Phase 1 trên Firebase thật.** Pixel API 36 với `android-final-project-211ad` qua 1/1 luồng UI hai tài khoản. Đã đăng ký và hoàn tất hồ sơ, tìm theo số điện thoại, thêm liên hệ, mở hồ sơ, xác nhận danh bạ đã lưu khi offline và kiểm tra danh bạ tách đúng theo phiên. Đã kiểm tra EN/sáng và VI/tối khi xoay ngang ở font scale 1.3. Đã dọn hai tài khoản thử và năm document. [Hồ sơ EN sáng](../../screenshots/tv3-acceptance-2026-12-07/cloud-peer-en-light.png) · [Danh bạ offline](../../screenshots/tv3-acceptance-2026-12-07/cloud-contacts-offline.png) · [Danh bạ VI tối màn ngang](../../screenshots/tv3-acceptance-2026-12-07/cloud-contacts-vi-dark-landscape.png)
+- **Thông báo Android trên Firebase Emulator.** Ba ca thông báo cũ qua trong cùng lượt chạy. Sau đăng xuất về Đăng nhập, sau đổi tài khoản hoặc mất quyền đọc phòng về Inbox. Ca mở đúng phòng và chống trùng qua khi chạy lại riêng, sau timeout ở bước Auth của lượt đầu.
+- **Demo và API giả.** Pixel API 36 qua 4/4 ca điện thoại, 2/2 ca tablet và 3/3 ca phân trang, mốc đọc tin dài và gửi lại sau mất mạng trên một AVD. Tablet giữ phòng và draft khi xoay, đồng thời xác nhận ô nhập và nút gửi hiện trọn khi bàn phím mở. [Tạo nhóm trên điện thoại](../../screenshots/tv3-acceptance-2026-12-07/phone-create-group.png) · [Inbox và Chat trên tablet](../../screenshots/tv3-acceptance-2026-12-07/tablet-inbox-chat.png)
+- **Hai AVD với API giả.** Pixel API 36 phía gửi đã qua một lượt, xác nhận phòng DIRECT có đúng một tin với `clientId` ban đầu và nhận phản hồi nhóm cùng badge 102. Runner phía nhận API 26 thoát với `Process crashed` trước khi trả kết quả, kể cả khi tăng RAM. Chưa đánh dấu đạt đủ cả hai runner.
+- **Build.** `assembleDebug`, `assembleDebugAndroidTest` và `lintDebug` thành công. Bản demo đã sửa qua 20/20 unit test, lint có 0 lỗi và 29 cảnh báo.
+- **Tích hợp còn chờ.** Nhóm thật cần Group repository của TV2. Gửi qua HTTPS và push FCM thật cần vòng đời token của TV2 và endpoint của TV4.
+
 ## 2026-12-07 — Tình trạng nghiệm thu TV3 trên mốc dev 48adf8f
 
 - **Đã triển khai.** Thêm ba ca Android cho thông báo cũ. Sau đăng xuất, chạm thông báo phải về Đăng nhập. Sau đổi tài khoản hoặc mất quyền đọc phòng, chạm thông báo phải về Inbox. Ca mất quyền dùng phòng fixture riêng trên Firebase Emulator.
