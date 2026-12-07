@@ -4,12 +4,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:background="@color/convo_canvas"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
+        style="@style/Widget.Chat.CompactToolbar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurface" />
+        android:layout_height="wrap_content" />
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/nav_host"
@@ -22,18 +23,10 @@
 
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottom_navigation"
+        style="@style/Widget.Chat.FloatingNavigation"
         android:layout_width="@dimen/tablet_nav_width"
         android:layout_height="@dimen/floating_nav_height"
         android:minHeight="@dimen/floating_nav_height"
         android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="@dimen/floating_nav_bottom_margin"
-        android:background="@drawable/bg_floating_nav"
-        android:clipToOutline="true"
-        android:elevation="8dp"
-        app:itemPaddingTop="4dp"
-        app:itemPaddingBottom="4dp"
-        app:itemIconTint="@color/floating_nav_item"
-        app:itemTextColor="@color/floating_nav_item"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/main_bottom_navigation" />
+        android:layout_marginBottom="@dimen/floating_nav_bottom_margin" />
 </LinearLayout>

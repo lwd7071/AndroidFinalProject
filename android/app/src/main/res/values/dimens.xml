@@ -31,12 +31,30 @@
     <dimen name="text_size_body_medium">14sp</dimen>
     <dimen name="text_size_label_small">12sp</dimen>
 
-    <dimen name="floating_nav_height">64dp</dimen>
-    <dimen name="floating_nav_side_margin">20dp</dimen>
-    <dimen name="floating_nav_bottom_margin">12dp</dimen>
+    <dimen name="floating_nav_height">58dp</dimen>
+    <dimen name="floating_nav_bottom_margin">10dp</dimen>
     <dimen name="floating_nav_compact_width">208dp</dimen>
-    <dimen name="floating_nav_clearance">88dp</dimen>
+    <dimen name="floating_nav_clearance">76dp</dimen>
     <dimen name="tablet_nav_width">440dp</dimen>
-    <dimen name="inbox_action_bottom_margin">96dp</dimen>
-    <dimen name="inbox_list_bottom_padding">160dp</dimen>
+    <dimen name="inbox_action_bottom_margin">76dp</dimen>
+    <dimen name="inbox_list_bottom_padding">132dp</dimen>
+    <dimen name="spacing_20">20dp</dimen>
+    <dimen name="compact_toolbar_height">48dp</dimen>
+    <dimen name="compact_heading">22sp</dimen>
+    <dimen name="compact_title">16sp</dimen>
+    <dimen name="compact_body">14sp</dimen>
+    <dimen name="compact_meta">12sp</dimen>
+    <dimen name="compact_nav_label">11sp</dimen>
+    <dimen name="compact_nav_icon">20dp</dimen>
+    <dimen name="compact_radius">18dp</dimen>
+    <dimen name="compact_chip_height">32dp</dimen>
+    <dimen name="compact_inbox_row">60dp</dimen>
+    <dimen name="compact_inbox_avatar">42dp</dimen>
+    <dimen name="compact_profile_avatar">72dp</dimen>
+    <dimen name="compact_settings_row">52dp</dimen>
+    <dimen name="compact_settings_icon">28dp</dimen>
+    <dimen name="compact_badge_size">18dp</dimen>
+    <dimen name="inbox_short_list_padding">76dp</dimen>
+    <dimen name="profile_scroll_bottom_padding">84dp</dimen>
+    <item name="floating_nav_width_fraction" type="dimen" format="float">0.86</item>
 </resources>

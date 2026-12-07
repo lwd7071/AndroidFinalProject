@@ -13,6 +13,15 @@
     <color name="color_outline_variant">#424750</color>
     <color name="color_error">#FFB4AB</color>
     <color name="color_on_error">#690005</color>
-    <color name="floating_nav_surface">#F0202833</color>
-    <color name="floating_nav_outline">#52606F</color>
+    <color name="floating_nav_surface">#F7181818</color>
+    <color name="floating_nav_outline">#252525</color>
+    <color name="convo_canvas">#000000</color>
+    <color name="convo_card">#181818</color>
+    <color name="convo_muted">#222222</color>
+    <color name="convo_text">#F5F5F5</color>
+    <color name="convo_secondary">#A0A0A0</color>
+    <color name="convo_accent">#38A8E0</color>
+    <color name="convo_selection">#142D3D</color>
+    <color name="convo_selected_text">#A8DCFA</color>
+    <color name="convo_on_accent">#111111</color>
 </resources>

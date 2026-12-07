@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="inbox_action_bottom_margin">12dp</dimen>
-    <dimen name="inbox_list_bottom_padding">88dp</dimen>
+    <dimen name="inbox_list_bottom_padding">72dp</dimen>
+    <dimen name="inbox_short_list_padding">16dp</dimen>
+    <dimen name="profile_scroll_bottom_padding">20dp</dimen>
 </resources>
