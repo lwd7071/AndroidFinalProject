@@ -2,6 +2,8 @@
 
 ## 2026-12-07 — Kết quả chạy lại Phase 1 và Phase 2
 
+**Trạng thái Phase 2 của TV3.** Hoàn thành triển khai và kiểm thử phần UI Android. Chờ nghiệm thu tích hợp hai máy cùng TV2 và TV4.
+
 - **Phase 1 trên Firebase thật.** Pixel API 36 với `android-final-project-211ad` qua 1/1 luồng UI hai tài khoản. Đã đăng ký và hoàn tất hồ sơ, tìm theo số điện thoại, thêm liên hệ, mở hồ sơ, xác nhận danh bạ đã lưu khi offline và kiểm tra danh bạ tách đúng theo phiên. Đã kiểm tra EN/sáng và VI/tối khi xoay ngang ở font scale 1.3. Đã dọn hai tài khoản thử và năm document. [Hồ sơ EN sáng](../../screenshots/tv3-acceptance-2026-12-07/cloud-peer-en-light.png) · [Danh bạ offline](../../screenshots/tv3-acceptance-2026-12-07/cloud-contacts-offline.png) · [Danh bạ VI tối màn ngang](../../screenshots/tv3-acceptance-2026-12-07/cloud-contacts-vi-dark-landscape.png)
 - **Thông báo Android trên Firebase Emulator.** Ba ca thông báo cũ qua trong cùng lượt chạy. Sau đăng xuất về Đăng nhập, sau đổi tài khoản hoặc mất quyền đọc phòng về Inbox. Ca mở đúng phòng và chống trùng qua khi chạy lại riêng, sau timeout ở bước Auth của lượt đầu.
 - **Demo và API giả.** Pixel API 36 qua 4/4 ca điện thoại, 2/2 ca tablet và 3/3 ca phân trang, mốc đọc tin dài và gửi lại sau mất mạng trên một AVD. Tablet giữ phòng và draft khi xoay, đồng thời xác nhận ô nhập và nút gửi hiện trọn khi bàn phím mở. [Tạo nhóm trên điện thoại](../../screenshots/tv3-acceptance-2026-12-07/phone-create-group.png) · [Inbox và Chat trên tablet](../../screenshots/tv3-acceptance-2026-12-07/tablet-inbox-chat.png)
