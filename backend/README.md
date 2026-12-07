@@ -9,11 +9,11 @@ cd backend
 npm run test:api
 ```
 
-Có thể chạy `node --test test/messages-api.test.js` với Node.js mà không cần cài Firebase. Bộ test mô phỏng Auth, Firestore transaction và FCM để chạy độc lập. Dùng `npm install` và `npm test` để chạy cùng các bài test Firestore Rules trên emulator.
+Có thể chạy `node --test test/messages-api.test.js` với Node.js mà không cần cài Firebase. Bộ test mô phỏng Auth, Firestore transaction và FCM để chạy độc lập. Dùng `npm ci` và `npm test` để chạy cùng các bài test Firestore Rules trên emulator.
 
 ## Deploy dự án `convo-api`
 
-1. Trên Vercel, kiểm tra Git Repository là `lwd7071/AndroidFinalProject`, Production Branch là `dev`, Root Directory là `backend`, Framework Preset là **Other** và Node.js là **24.x**. Vercel nhận `api/messages.js` làm Node.js Function và dùng `npm install` theo lockfile npm. Nếu dự án đang có Install Command đặt riêng là `npm ci`, cập nhật `package-lock.json` bằng `npm install --package-lock-only` trong `backend/` trước khi deploy.
+1. Trên Vercel, kiểm tra Git Repository là `lwd7071/AndroidFinalProject`, Production Branch là `dev`, Root Directory là `backend`, Framework Preset là **Other** và Node.js là **24.x**. Vercel nhận `api/messages.js` làm Node.js Function. Lockfile đã được đồng bộ để chạy `npm ci` trong `backend/`.
 2. Dùng `FIREBASE_PROJECT_ID` và `FIREBASE_SERVICE_ACCOUNT_JSON` đã cấu hình ở Production. Nếu dùng Preview trước khi merge, Vercel cần hai biến đó ở phạm vi Preview phù hợp và URL phải cho phép Android gọi trực tiếp. Dùng project Firebase thử nghiệm riêng nếu muốn tách dữ liệu kiểm thử. Lưu cấu hình trong Vercel và chọn lại deployment sau khi cập nhật biến môi trường.
 3. Mở PR vào `dev`. Sau khi review và merge, kiểm tra deployment từ commit merge ở trạng thái **Ready**. Lấy domain HTTPS ở trang deployment của `convo-api` và chạy smoke test bên dưới trước khi gửi URL cho nhóm.
 

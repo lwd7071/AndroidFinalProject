@@ -126,11 +126,23 @@ async function persist({ db, serverTimestamp }, senderId, payload) {
   return { ...result, message };
 }
 
+const staleTokenCodes = new Set([
+  'messaging/registration-token-not-registered', 'messaging/invalid-registration-token',
+]);
+
+async function deleteStaleDevice(db, ref, token) {
+  await db.runTransaction(async transaction => {
+    const current = await transaction.get(ref);
+    // The app may have registered a replacement token while the push was in flight.
+    if (current.exists && current.get('fcmToken') === token) transaction.delete(ref);
+  });
+}
+
 async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
   let failed = 0;
   const users = db.collection('users');
   const deviceLists = await Promise.allSettled(recipientIds.map(id => users.doc(id).collection('devices').get()));
-  const tokens = new Set();
+  const devicesByToken = new Map();
   for (const list of deviceLists) {
     if (list.status === 'rejected') {
       failed++;
@@ -138,16 +150,25 @@ async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
     }
     for (const device of list.value.docs) {
       const token = device.get('fcmToken');
-      if (typeof token === 'string' && token.trim()) tokens.add(token.trim());
+      if (typeof token !== 'string' || !token.trim()) continue;
+      const key = token.trim();
+      const devices = devicesByToken.get(key) ?? [];
+      devices.push({ ref: device.ref, token });
+      devicesByToken.set(key, devices);
     }
   }
 
-  const uniqueTokens = [...tokens];
+  const uniqueTokens = [...devicesByToken.keys()];
   for (let i = 0; i < uniqueTokens.length; i += 500) {
     const batch = uniqueTokens.slice(i, i + 500);
     try {
       const result = await messaging().sendEachForMulticast({ tokens: batch, data, android: { priority: 'high' } });
       failed += result.failureCount;
+      const stale = batch.flatMap((token, index) => staleTokenCodes.has(result.responses[index]?.error?.code)
+        ? devicesByToken.get(token) : []);
+      const cleanup = await Promise.allSettled(stale.map(({ ref, token }) => deleteStaleDevice(db, ref, token)));
+      const cleanupFailures = cleanup.filter(entry => entry.status === 'rejected').length;
+      if (cleanupFailures) logger.warn('FCM device cleanup failed', { failed: cleanupFailures });
     } catch {
       failed += batch.length;
     }

@@ -28,7 +28,7 @@ function fixture(overrides = {}) {
   }));
 
   function snapshot(path) {
-    return { exists: documents.has(path), get: field => documents.get(path)?.[field] };
+    return { ref: { path }, exists: documents.has(path), get: field => documents.get(path)?.[field] };
   }
 
   function collection(path) {
@@ -64,10 +64,14 @@ function fixture(overrides = {}) {
         assert.ok(documents.has(ref.path));
         staged.push({ path: ref.path, value: { ...documents.get(ref.path), ...value } });
       },
+      delete(ref) {
+        staged.push({ path: ref.path, deleted: true });
+      },
     };
     const result = await operation(transaction);
-    for (const { path, value } of staged) {
-      documents.set(path, Object.fromEntries(Object.entries(value)
+    for (const { path, value, deleted } of staged) {
+      if (deleted) documents.delete(path);
+      else documents.set(path, Object.fromEntries(Object.entries(value)
         .map(([field, entry]) => [field, entry === serverTimestamp ? savedAt : entry])));
       writes.push(path);
     }
@@ -97,7 +101,12 @@ function fixture(overrides = {}) {
         assert.ok(writes.some(path => path.endsWith(`/messages/${batch.data.clientId}`)), 'push requires a committed message');
         push.push(batch);
         if (overrides.pushFails) throw new Error('FCM unavailable');
-        return { failureCount: overrides.failedTokens ?? 0 };
+        overrides.onPush?.(documents);
+        const responses = batch.tokens.map(token => {
+          const code = overrides.tokenErrors?.[token];
+          return code ? { success: false, error: { code } } : { success: true };
+        });
+        return { responses, failureCount: overrides.failedTokens ?? responses.filter(r => !r.success).length };
       },
     }),
   }), { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) });
@@ -229,4 +238,24 @@ test('405: endpoint advertises POST', async () => {
   const response = await fixture().post({ method: 'GET', token: null });
   expectError(response, 405, 'METHOD_NOT_ALLOWED');
   assert.equal(response.headers.Allow, 'POST');
+});
+
+test('removes obsolete FCM registrations but preserves refreshed and temporarily unavailable devices', async () => {
+  const f = fixture({
+    tokenErrors: {
+      'bob-phone': 'messaging/invalid-registration-token',
+      'bob-tablet': 'messaging/registration-token-not-registered',
+      'carol-phone': 'messaging/server-unavailable',
+    },
+    onPush(documents) {
+      documents.set('users/bob/devices/tablet', { fcmToken: 'new-tablet-token' });
+    },
+  });
+  const result = await f.post({ body: { ...draft, conversationId: 'group', peerUserId: null } });
+  assert.equal(result.status, 200);
+  assert.equal(f.documents.has('users/bob/devices/phone'), false);
+  assert.equal(f.documents.has('users/carol/devices/duplicate'), false);
+  assert.equal(f.documents.get('users/bob/devices/tablet').fcmToken, 'new-tablet-token');
+  assert.equal(f.documents.get('users/carol/devices/phone').fcmToken, 'carol-phone');
+  assert.equal(f.documents.get('users/alice/devices/phone').fcmToken, 'alice-phone');
 });
