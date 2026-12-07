@@ -20,6 +20,7 @@
     <dimen name="chat_bubble_spacing_diff_sender">12dp</dimen>
     <dimen name="chat_bubble_padding_horizontal">16dp</dimen>
     <dimen name="chat_bubble_padding_vertical">10dp</dimen>
+    <dimen name="chat_status_min_height">24dp</dimen>
     <dimen name="avatar_size_default">48dp</dimen>
     <dimen name="avatar_size_large">80dp</dimen>
 
