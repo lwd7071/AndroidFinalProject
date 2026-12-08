@@ -149,21 +149,23 @@ test('room membership controls message reads and clients cannot change messages 
   await assertFails(updateDoc(room(an), { lastMessageText: 'changed' }));
 });
 
-test('group administration and self-leave preserve member and admin boundaries', async () => {
+test('group membership and admin mutations are reserved for the group API', async () => {
   const an = client('an');
   const bao = client('bao');
   const group = db => doc(db, 'conversations/group');
-  const data = { id: 'group', type: 'GROUP', title: 'Nhóm', participantIds: ['an', 'bao', 'chi'],
-    adminIds: ['an'], memberNames: { an: 'An', bao: 'Bảo', chi: 'Chi' }, createdAt: serverTimestamp() };
-  await assertFails(setDoc(group(an), { ...data, type: 'DIRECT' }));
-  await assertSucceeds(setDoc(group(an), data));
+  const data = { id: 'group', type: 'GROUP', title: 'Nhom', participantIds: ['an', 'bao', 'chi'],
+    adminIds: ['an'], memberNames: { an: 'An', bao: 'Bao', chi: 'Chi' }, createdAt: serverTimestamp() };
+  await assertFails(setDoc(group(an), data));
+  await environment.withSecurityRulesDisabled(context => setDoc(group(context.firestore()), data));
+  await assertSucceeds(getDoc(group(bao)));
   await assertFails(updateDoc(group(bao), { adminIds: ['bao'] }));
-  await assertFails(updateDoc(group(bao), { participantIds: ['an', 'bao'], 'memberNames.chi': 'Chi' }));
-  await assertFails(updateDoc(group(an), { lastMessageAt: serverTimestamp() }));
-  await assertFails(updateDoc(group(an), { adminIds: [] }));
-  await assertSucceeds(updateDoc(group(an), { title: 'Nhóm mới', adminIds: ['an', 'chi'] }));
-  await assertSucceeds(updateDoc(group(bao), { participantIds: ['an', 'chi'], memberNames: { an: 'An', chi: 'Chi' } }));
+  await assertFails(updateDoc(group(an), { title: 'Nhom moi' }));
+  await assertFails(updateDoc(group(an), { participantIds: ['an', 'chi'] }));
+  await environment.withSecurityRulesDisabled(context =>
+    updateDoc(group(context.firestore()), { participantIds: ['an', 'chi'] }));
   await assertFails(getDoc(group(bao)));
+  await assertFails(getDoc(doc(an, 'conversations/group/messageRequests/sample')));
+  await assertFails(getDoc(doc(an, 'conversations/group/messageOperations/sample')));
 });
 
 test('a read marker is tied to a real message, only updates the current UID and never regresses', async () => {
@@ -179,4 +181,22 @@ test('a read marker is tied to a real message, only updates the current UID and 
   await assertFails(updateDoc(room, { 'lastReadAt.an': Timestamp.fromMillis(2000), 'lastReadIds.an': 'b' }));
   await assertSucceeds(updateDoc(room, { 'lastReadAt.an': stamp, 'lastReadIds.an': 'b' }));
   await assertFails(updateDoc(room, { 'lastReadAt.an': stamp, 'lastReadIds.an': 'a' }));
+});
+
+test('delivery and typing markers are scoped to the authenticated member', async () => {
+  const stamp = Timestamp.fromMillis(1000);
+  await environment.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'conversations/room'), { participantIds: ['an', 'bao'], type: 'DIRECT' });
+    await setDoc(doc(db, 'conversations/room/messages/a'), { createdAt: stamp });
+  });
+  const an = client('an');
+  const room = doc(an, 'conversations/room');
+  await assertFails(updateDoc(room, { lastDeliveredAt: { bao: stamp }, lastDeliveredIds: { bao: 'a' } }));
+  await assertSucceeds(updateDoc(room, { lastDeliveredAt: { an: stamp }, lastDeliveredIds: { an: 'a' } }));
+  const typing = uid => doc(an, 'conversations/room/typing', uid);
+  await assertFails(setDoc(typing('bao'), { at: serverTimestamp() }));
+  await assertSucceeds(setDoc(typing('an'), { at: serverTimestamp() }));
+  await assertFails(setDoc(typing('an'), { at: serverTimestamp() }));
+  await assertFails(getDoc(doc(client('chi'), 'conversations/room/typing/an')));
 });

@@ -43,6 +43,11 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/inbox_retry" android:visibility="gone" />
     </LinearLayout>
+    <com.google.android.material.button.MaterialButton android:id="@+id/inbox_archived"
+        style="?attr/borderlessButtonStyle" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:minHeight="@dimen/touch_target_min"
+        android:text="@string/inbox_archived" android:visibility="gone" />
+
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/inbox_refresh"
             android:layout_width="match_parent" android:layout_height="match_parent">

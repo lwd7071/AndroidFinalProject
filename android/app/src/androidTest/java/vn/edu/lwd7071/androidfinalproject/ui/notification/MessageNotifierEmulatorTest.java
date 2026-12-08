@@ -74,10 +74,38 @@ public final class MessageNotifierEmulatorTest {
     }
 
     @Test public void staleNotificationAfterLosingRoomAccessOpensInbox() throws Exception {
-        verifyStaleNotification("phase2-notification-revoked", "notice-000", R.id.inboxFragment, (app, uid) ->
-                ChatRemote.waitFor(app.container().firestore().collection("conversations")
-                        .document("phase2-notification-revoked")
-                        .update("participantIds", com.google.firebase.firestore.FieldValue.arrayRemove(uid))));
+        verifyStaleNotification("phase2-notification-revoked", "notice-000", R.id.inboxFragment, (app, uid) -> {
+            String room = "phase2-notification-revoked";
+            var firestore = app.container().firestore();
+            var before = ChatRemote.waitFor(firestore.collection("conversations").document(room)
+                    .get(com.google.firebase.firestore.Source.SERVER));
+            var ids = new org.json.JSONArray();
+            for (var id : (java.util.List<?>) before.get("participantIds")) {
+                if (!uid.equals(id)) ids.put(new org.json.JSONObject().put("stringValue", id));
+            }
+            // Only the local emulator admin can seed membership changes without going through Vercel.
+            var url = new java.net.URL("http://10.0.2.2:8080/v1/projects/demo-android-final-project/"
+                    + "databases/(default)/documents/conversations/" + room + "?updateMask.fieldPaths=participantIds");
+            var connection = (java.net.HttpURLConnection) url.openConnection();
+            try {
+                connection.setRequestMethod("PATCH");
+                connection.setConnectTimeout(5_000);
+                connection.setReadTimeout(5_000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Authorization", "Bearer owner");
+                connection.setRequestProperty("Content-Type", "application/json");
+                var values = new org.json.JSONObject().put("values", ids);
+                var fields = new org.json.JSONObject().put("participantIds",
+                        new org.json.JSONObject().put("arrayValue", values));
+                try (var stream = connection.getOutputStream()) {
+                    stream.write(new org.json.JSONObject().put("fields", fields).toString()
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                assertEquals(200, connection.getResponseCode());
+            } finally {
+                connection.disconnect();
+            }
+        });
     }
 
     private interface SessionChange {

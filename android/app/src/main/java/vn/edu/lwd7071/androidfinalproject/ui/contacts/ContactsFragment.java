@@ -60,7 +60,7 @@ public final class ContactsFragment extends Fragment {
         binding.recyclerContacts.setAdapter(adapter);
         binding.buttonAddContact.setOnClickListener(v -> NavHostFragment.findNavController(this)
                 .navigate(ContactsFragmentDirections.actionContactsToAddContact()));
-        binding.buttonCreateGroup.setVisibility(BuildConfig.DEMO_INBOX ? View.VISIBLE : View.GONE);
+        binding.buttonCreateGroup.setVisibility(BuildConfig.DEMO_INBOX || !BuildConfig.MESSAGE_API_BASE_URL.trim().isEmpty() ? View.VISIBLE : View.GONE);
         binding.buttonCreateGroup.setOnClickListener(v -> NavHostFragment.findNavController(this)
                 .navigate(R.id.createGroupFragment));
         binding.inputSearch.addTextChangedListener(new TextWatcher() {

@@ -20,9 +20,16 @@ import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 
 public final class ChatViewModel extends ViewModel {
     private static final int PAGE_SIZE = 50;
-    public enum Status { SENDING, SENT, FAILED }
+    public enum Status { PENDING, SENDING, SENT, DELIVERED, READ, FAILED }
     public record Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
-                          Integer rejectionHttpStatus) {
+                          Integer rejectionHttpStatus, long version,
+                          Long editedAt, Long unsentAt, String replyToId, long createdAt,
+                          String quoteText, boolean quoteUnsent, String systemActor,
+                          Long serverMicros, String recipientIds, int expectedReaders, List<String> readers, String reactions, Long pinnedAt, String senderName) {
+        Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
+                Integer rejectionHttpStatus) {
+            this(id, text, outgoing, status, confirmed, rejectionHttpStatus, 0, null, null, null, 0, null, false, null, null, null, 0, Collections.emptyList(), null, null, null);
+        }
         Message(String id, String text, boolean outgoing, Status status) {
             this(id, text, outgoing, status, false, null);
         }
@@ -39,6 +46,8 @@ public final class ChatViewModel extends ViewModel {
     private final ChatRepository repository;
     private final MutableLiveData<Integer> visibleLimit;
     private String title;
+    private List<vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationMemberEntity> members =
+            Collections.emptyList();
     private boolean found;
     private boolean sending;
     private boolean loadingOlder;
@@ -46,6 +55,8 @@ public final class ChatViewModel extends ViewModel {
     private boolean marking;
     private String nextVisible;
     private Runnable stopWatch;
+    private final MutableLiveData<String> jumpTarget = new MutableLiveData<>();
+    private final java.util.Map<List<Object>, String> mutationIds = new java.util.HashMap<>();
 
     public ChatViewModel(String conversationId, boolean demo, InboxRepository inbox,
                          SavedStateHandle saved, ChatRepository repository) {
@@ -55,6 +66,16 @@ public final class ChatViewModel extends ViewModel {
         this.repository = repository;
         visibleLimit = saved.getLiveData("visibleLimit", PAGE_SIZE);
         this.messages = demoMessages(conversationId, demo);
+        if (repository != null && !saved.contains("draft") && !saved.contains("replyToId")) {
+            repository.readDraft(conversationId, result -> {
+                if (result instanceof ApiResult.Success<vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatDraft> success
+                        && success.value() != null && !saved.contains("draft") && !saved.contains("replyToId")) {
+                    saved.set("replyToId", success.value().replyToId());
+                    saved.set("draft", success.value().body());
+                    render();
+                }
+            });
+        }
         render();
         screen.addSource(inbox.observeInbox(), state -> {
             List<InboxItem> rows = null;
@@ -73,20 +94,41 @@ public final class ChatViewModel extends ViewModel {
                 render();
             }
         });
+        if (repository != null) screen.addSource(repository.observeMembers(conversationId), rows -> {
+            members = rows;
+            render();
+        });
         if (repository != null) screen.addSource(Transformations.switchMap(visibleLimit,
                 limit -> repository.observeMessages(conversationId, limit)), rows -> {
             messages.clear();
             for (var row : rows) {
                 messages.add(new Message(row.clientId(), row.text(), row.outgoing(), Status.valueOf(row.status()),
-                        row.serverConfirmed(), row.rejectionHttpStatus()));
+                        row.serverConfirmed(), row.rejectionHttpStatus(), row.version(),
+                        row.editedAt(), row.unsentAt(), row.replyToId(), row.createdAt(), row.quoteText(), row.quoteUnsent(),
+                        "SYSTEM".equals(row.type()) ? row.senderName() : null,
+                        row.serverMicros(), row.recipientIds(), 0, Collections.emptyList(), row.reactions(), row.pinnedAt(), row.senderName()));
             }
             render();
         });
     }
 
     public LiveData<Screen> screen() { return screen; }
+    ChatRepository repository() { return repository; }
+    String memberName(String uid) {
+        for (var member : members) if (uid.equals(member.userId())) return member.displayName();
+        return "";
+    }
     public String draft() { String value = saved.get("draft"); return value == null ? "" : value; }
-    public void setDraft(String draft) { saved.set("draft", draft); }
+    LiveData<String> draftChanges() { return saved.getLiveData("draft"); }
+    public void setDraft(String draft) {
+        if (java.util.Objects.equals(saved.get("draft"), draft)) return;
+        saved.set("draft", draft);
+        persistDraft();
+    }
+
+    private void persistDraft() {
+        if (repository != null) repository.saveDraft(conversationId, draft(), replyToId());
+    }
     LiveData<Integer> errors() { return errors; }
     boolean composerAvailable() { return found && (demo && conversationId.startsWith("demo-direct-")
             || repository != null && repository.canDeliver()); }
@@ -94,15 +136,46 @@ public final class ChatViewModel extends ViewModel {
     static boolean valid(String input) { return input != null && !input.trim().isEmpty()
             && input.trim().length() <= 4000; }
 
+    String replyToId() { return saved.get("replyToId"); }
+    void setReplyTo(String id) { saved.set("replyToId", id); persistDraft(); render(); }
+    LiveData<String> jumpTarget() { return jumpTarget; }
+    void clearJump() { jumpTarget.setValue(null); }
+
+    void jumpTo(String id) {
+        if (repository == null) return;
+        repository.positionOf(conversationId, id, result -> {
+            if (result instanceof ApiResult.Success<Integer> success) {
+                visibleLimit.setValue(Math.max(visibleLimit.getValue(), success.value() + 1));
+                jumpTarget.setValue(id);
+            } else notifyError();
+        });
+    }
+
+    void changeMessage(Message message, String action, String text, Runnable onSaved) {
+        if (repository == null || !message.confirmed() || message.unsentAt() != null) return;
+        var key = java.util.Arrays.<Object>asList(message.id(), action, text == null ? "" : text, message.version());
+        String operationId = mutationIds.computeIfAbsent(key, unused -> UUID.randomUUID().toString());
+        repository.changeMessage(conversationId, message.id(), action, text, message.version(), operationId,
+                result -> {
+                    if (result instanceof ApiResult.Success<?>) {
+                        mutationIds.remove(key);
+                        onSaved.run();
+                    } else notifyError();
+                });
+    }
+
     public void send(String input, Runnable onSaved) {
         if (!canSend(input)) return;
         if (repository != null) {
             sending = true;
             render();
-            repository.sendText(conversationId, input, result -> {
+            String reply = replyToId();
+            repository.sendText(conversationId, input, reply, result -> {
                 sending = false;
                 if (result instanceof ApiResult.Success<?>) {
+                    if (java.util.Objects.equals(reply, replyToId())) saved.set("replyToId", null);
                     if (input.equals(draft())) setDraft("");
+                    else persistDraft();
                     onSaved.run();
                 } else notifyError();
                 render();
@@ -203,7 +276,41 @@ public final class ChatViewModel extends ViewModel {
     }
 
     private void render() {
-        screen.setValue(new Screen(title, found, demo, Collections.unmodifiableList(new ArrayList<>(messages))));
+        var timeline = new ArrayList<Message>();
+        for (var message : messages) timeline.add(withReceipts(message));
+        screen.setValue(new Screen(title, found, demo, Collections.unmodifiableList(timeline)));
+    }
+
+    private Message withReceipts(Message message) {
+        if (!message.outgoing() || message.status() != Status.SENT || message.serverMicros() == null
+                || message.recipientIds() == null || message.unsentAt() != null) return message;
+        var readers = new ArrayList<String>();
+        var recipients = new java.util.HashSet<String>();
+        try {
+            var ids = new org.json.JSONArray(message.recipientIds());
+            for (int i = 0; i < ids.length(); i++) recipients.add(ids.getString(i));
+        } catch (org.json.JSONException invalid) { return message; }
+        int eligible = 0;
+        int delivered = 0;
+        var target = new vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote.Position(
+                message.serverMicros(), message.id());
+        for (var member : members) {
+            if (!recipients.contains(member.userId())) continue;
+            eligible++;
+            boolean read = member.readMicros() != null
+                    && new vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote.Position(
+                            member.readMicros(), member.readId()).compareTo(target) >= 0;
+            if (read) readers.add(member.displayName());
+            if (read || member.deliveredMicros() != null
+                    && new vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote.Position(
+                            member.deliveredMicros(), member.deliveredId()).compareTo(target) >= 0) delivered++;
+        }
+        Status status = eligible == 0 ? Status.SENT : readers.size() == eligible ? Status.READ
+                : delivered == eligible ? Status.DELIVERED : Status.SENT;
+        return new Message(message.id(), message.text(), message.outgoing(), status, message.confirmed(),
+                message.rejectionHttpStatus(), message.version(), message.editedAt(),
+                message.unsentAt(), message.replyToId(), message.createdAt(), message.quoteText(), message.quoteUnsent(),
+                message.systemActor(), message.serverMicros(), message.recipientIds(), eligible, Collections.unmodifiableList(readers), message.reactions(), message.pinnedAt(), message.senderName());
     }
 
     static List<Message> demoMessages(String id, boolean demo) {

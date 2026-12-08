@@ -42,6 +42,10 @@ try {
     const direct = doc(firestore, 'conversations', directId);
     for (const message of (await getDocs(collection(direct, 'messages'))).docs) batch.delete(message.ref);
     batch.delete(direct);
+    batch.set(doc(firestore, 'conversations', 'phase2-fixture-empty'), {
+      id: 'phase2-fixture-empty', type: 'GROUP', title: 'Empty group',
+      participantIds: [user.uid, recipient.uid, peer], adminIds: [user.uid], createdAt: now,
+    });
     for (const [id, prefix, count] of [
       ['phase2-fixture-room', 'm', 101],
       ['phase2-fixture-other', 'x', 1],

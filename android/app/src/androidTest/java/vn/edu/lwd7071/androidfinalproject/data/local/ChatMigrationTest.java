@@ -29,6 +29,10 @@ public final class ChatMigrationTest {
         checkPendingMessageSurvivesMigration(2);
     }
 
+    @Test public void migratingFromV3RejectsStaleSnapshotsAfterUnsend() throws Exception {
+        checkPendingMessageSurvivesMigration(3);
+    }
+
     private static void checkPendingMessageSurvivesMigration(int oldVersion) throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         String name = "chat-migration-" + UUID.randomUUID();
@@ -40,7 +44,7 @@ public final class ChatMigrationTest {
                 before.execSQL("INSERT INTO conversations (id, type, lastMessageAt, unreadCount, isRemoteCreated)"
                         + " VALUES ('direct_a_b', 'DIRECT', 0, 0, 0)");
                 before.execSQL("INSERT INTO conversations (id, type, lastMessageAt, unreadCount, isRemoteCreated)"
-                        + " VALUES ('empty_group', 'GROUP', 20, 0, 1)");
+                        + " VALUES ('empty_group', 'GROUP', " + (oldVersion == 3 ? 0 : 20) + ", 0, 1)");
                 before.execSQL("INSERT INTO conversations (id, type, lastMessageAt, lastMessageType, unreadCount,"
                         + " isRemoteCreated) VALUES ('active_group', 'GROUP', 30, 'IMAGE', 1, 1)");
                 before.execSQL("INSERT INTO messages (clientId, conversationId, senderId, senderName,"
@@ -48,7 +52,8 @@ public final class ChatMigrationTest {
                         + " 'TEXT', 'offline', 42, 'SENDING')");
             }
             ChatDatabase after = Room.databaseBuilder(context, ChatDatabase.class, name)
-                    .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3).build();
+                    .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3,
+                            ChatDatabase.MIGRATION_3_4).build();
             try {
                 assertEquals(0L, after.conversations().find("empty_group").lastMessageAt());
                 assertEquals(30L, after.conversations().find("active_group").lastMessageAt());
@@ -67,6 +72,20 @@ public final class ChatMigrationTest {
                 after.messages().upsertByClientId(confirmed);
                 after.messages().upsertByClientId(pending);
                 assertEquals(confirmed, after.messages().find("same-id"));
+                var tombstone = new MessageEntity("same-id", "direct_a_b", "a", "An", "TEXT", null,
+                        null, null, null, null, null, null, null, null, 50, 50L, "SENT", 0, 50_001L,
+                        null, 1, null, 60L, null);
+                after.messages().upsertByClientId(tombstone);
+                after.messages().upsertByClientId(confirmed);
+                assertEquals(tombstone, after.messages().find("same-id"));
+                var draft = new vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatDraft(
+                        "direct_a_b", "a", "Saved draft", null);
+                after.conversations().saveDraft(draft);
+                assertEquals(draft, after.conversations().draft("direct_a_b", "a"));
+                assertNull(after.conversations().draft("direct_a_b", "b"));
+                after.messages().insertHidden(java.util.Collections.singletonList(
+                        new vn.edu.lwd7071.androidfinalproject.data.local.entity.HiddenMessage("direct_a_b", "same-id")));
+                assertEquals(0, after.messages().countInConversation("direct_a_b"));
             } finally {
                 after.close();
             }

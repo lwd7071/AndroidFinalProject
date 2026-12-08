@@ -2,11 +2,13 @@ package vn.edu.lwd7071.androidfinalproject.ui.chat;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.allOf;
 
+import android.content.ClipboardManager;
 import android.os.SystemClock;
 import androidx.test.espresso.AmbiguousViewMatcherException;
 import androidx.test.core.app.ActivityScenario;
@@ -31,6 +33,22 @@ public final class InboxToChatEspressoTest {
             onView(withId(R.id.chat_send)).perform(click());
             eventually(() -> onView(allOf(withId(R.id.chat_bubble), withText("Test chat"))).check(matches(isDisplayed())));
             onView(withId(R.id.chat_input)).check(matches(withText("")));
+        }
+    }
+
+    @Test public void longPressOffersShareAndCopiesTheSelectedMessage() {
+        Assume.assumeTrue(BuildConfig.DEMO_INBOX);
+        String text = "Tin nhắn này cần gửi lại.";
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> onView(withText("Mai")).perform(click()));
+            eventually(() -> onView(allOf(withId(R.id.chat_bubble), withText(text))).perform(longClick()));
+            onView(withText(R.string.chat_share)).check(matches(isDisplayed()));
+            onView(withText(R.string.chat_copy)).perform(click());
+            scenario.onActivity(activity -> {
+                var clipboard = activity.getSystemService(ClipboardManager.class);
+                org.junit.Assert.assertEquals(text, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                if (android.os.Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip();
+            });
         }
     }
 

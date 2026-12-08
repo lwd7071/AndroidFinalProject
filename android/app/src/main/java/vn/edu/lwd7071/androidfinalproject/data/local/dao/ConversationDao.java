@@ -28,6 +28,12 @@ public interface ConversationDao {
     @Query("SELECT * FROM conversation_members WHERE conversationId = :id ORDER BY displayName, userId")
     List<ConversationMemberEntity> members(String id);
 
+    @Query("SELECT * FROM conversation_members WHERE conversationId = :id ORDER BY displayName, userId")
+    LiveData<List<ConversationMemberEntity>> observeMembers(String id);
+
+    @Query("SELECT * FROM conversation_members WHERE conversationId = :id AND userId = :uid")
+    ConversationMemberEntity member(String id, String uid);
+
     @Query("DELETE FROM conversation_members WHERE conversationId = :id AND userId = :uid")
     void removeMember(String id, String uid);
 
@@ -43,25 +49,56 @@ public interface ConversationDao {
             """)
     LiveData<List<ConversationEntity>> observeInbox(String query, boolean unreadOnly);
 
-    record InboxRow(@Embedded ConversationEntity conversation, String peerName, String senderName) {}
+    record InboxRow(@Embedded ConversationEntity conversation, String peerName, String senderName,
+                    boolean archived, long pinnedAtMs, long muteUntilMs, boolean hiddenPreview) {}
 
     @Query("""
             SELECT c.*, COALESCE(p.displayName, NULLIF(mp.displayName, '')) AS peerName,
-                    COALESCE(s.displayName, NULLIF(ms.displayName, '')) AS senderName
+                    COALESCE(s.displayName, NULLIF(ms.displayName, '')) AS senderName,
+                    COALESCE(cp.archived, 0) AS archived, COALESCE(cp.pinnedAtMs, 0) AS pinnedAtMs,
+                    COALESCE(cp.muteUntilMs, 0) AS muteUntilMs,
+                    (COALESCE(cp.hideBeforeMicros, 0) > 0 AND c.lastMessageAt * 1000 <= cp.hideBeforeMicros
+                      OR EXISTS (SELECT 1 FROM hidden_messages WHERE conversationId = c.id
+                                 AND clientId = c.lastMessageId)) AS hiddenPreview
             FROM conversations c
             LEFT JOIN users p ON p.uid = c.peerUserId
             LEFT JOIN users s ON s.uid = c.lastMessageSenderId
             LEFT JOIN conversation_members mp ON mp.conversationId = c.id AND mp.userId = c.peerUserId
             LEFT JOIN conversation_members ms ON ms.conversationId = c.id AND ms.userId = c.lastMessageSenderId
-            ORDER BY c.lastMessageAt DESC, c.id ASC
+            LEFT JOIN conversation_prefs cp ON cp.id = c.id
+            ORDER BY COALESCE(cp.pinnedAtMs, 0) DESC, c.lastMessageAt DESC, c.id ASC
             """)
     LiveData<List<InboxRow>> observeInboxRows();
+
+    @Query("SELECT * FROM conversation_prefs WHERE id = :id")
+    LiveData<vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationPreference> observePreference(String id);
+
+    @Query("DELETE FROM conversation_prefs")
+    void clearPreferences();
+
+    @Upsert
+    void upsertPreferences(List<vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationPreference> rows);
+
+    @Query("SELECT * FROM chat_drafts WHERE conversationId = :id AND uid = :uid")
+    vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatDraft draft(String id, String uid);
+
+    @Upsert
+    void saveDraft(vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatDraft draft);
+
+    @Query("DELETE FROM chat_drafts WHERE conversationId = :id AND uid = :uid")
+    void removeDraft(String id, String uid);
 
     @Query("DELETE FROM conversations WHERE id = :id")
     void delete(String id);
 
     @Query("SELECT * FROM conversations WHERE id = :id")
     ConversationEntity find(String id);
+
+    @Query("SELECT * FROM conversations WHERE id = :id")
+    LiveData<ConversationEntity> observe(String id);
+
+    @Query("SELECT role FROM conversation_members WHERE conversationId = :id AND userId = :uid")
+    LiveData<String> observeRole(String id, String uid);
 
     @Query("SELECT isRemoteCreated FROM conversations WHERE id = :id")
     LiveData<Boolean> observeRemoteCreated(String id);
@@ -74,6 +111,9 @@ public interface ConversationDao {
 
     @Query("SELECT * FROM chat_sync_state WHERE conversationId = :id")
     ChatSyncState syncState(String id);
+
+    @Query("SELECT * FROM chat_sync_state WHERE conversationId = :id")
+    LiveData<ChatSyncState> observeSyncState(String id);
 
     @Upsert
     void upsertSyncState(ChatSyncState state);

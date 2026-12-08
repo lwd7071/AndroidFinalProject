@@ -14,4 +14,5 @@ interface GroupActions {
     void rename(String id, String name);
     void remove(String id, String member);
     void leave(String id);
+    void promote(String id, String member);
 }

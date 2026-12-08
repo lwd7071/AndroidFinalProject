@@ -60,6 +60,14 @@ service cloud.firestore {
           && request.resource.data.addedAt == request.time;
       }
 
+      match /conversationPrefs/{conversationId} {
+        allow get, list: if owner(uid);
+        match /hidden/{clientId} {
+          allow get, list: if owner(uid) && uid in
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        }
+      }
+
       match /devices/{deviceId} {
         allow get, list, delete: if owner(uid);
         allow create, update: if owner(uid)
@@ -84,22 +92,18 @@ service cloud.firestore {
 
     match /conversations/{conversationId} {
       allow get, list: if signedIn() && request.auth.uid in resource.data.participantIds;
-      allow create: if signedIn() && request.resource.data.type == 'GROUP'
-        && request.resource.data.keys().hasOnly([
-          'id', 'type', 'title', 'avatarUrl', 'participantIds', 'adminIds', 'memberNames',
-          'memberAvatars', 'lastReadAt', 'lastReadIds', 'createdAt'
-        ])
-        && request.resource.data.id == conversationId
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.participantIds.size() >= 3
-        && request.resource.data.adminIds == [request.auth.uid]
-        && request.resource.data.get('lastReadAt', {}) == {}
-        && request.resource.data.get('lastReadIds', {}) == {}
-        && validGroup(request.resource.data);
       allow update: if signedIn() && request.auth.uid in resource.data.participantIds
-        && (changesReadMarker(conversationId)
-          || (resource.data.type == 'GROUP' && validGroup(request.resource.data)
-            && (groupAdminUpdate() || leavesGroup())));
+        && (changesMarker(conversationId, 'lastReadAt', 'lastReadIds')
+          || changesMarker(conversationId, 'lastDeliveredAt', 'lastDeliveredIds'));
+
+      match /typing/{uid} {
+        allow get, list: if signedIn() && request.auth.uid in
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow create, update: if owner(uid) && uid in
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+          && (resource == null || resource.data.at + duration.value(2, 's') <= request.time);
+      }
 
       match /messages/{clientId} {
         allow get, list: if signedIn() && request.auth.uid in
@@ -107,47 +111,18 @@ service cloud.firestore {
       }
     }
 
-    function validGroup(group) {
-      return group.title is string && group.title.size() > 0
-        && (group.get('avatarUrl', null) == null || group.avatarUrl is string)
-        && group.participantIds is list && group.adminIds is list
-        && group.participantIds.toSet().size() == group.participantIds.size()
-        && group.adminIds.toSet().size() == group.adminIds.size()
-        && group.adminIds.size() > 0 && group.participantIds.hasAll(group.adminIds)
-        && group.get('memberNames', {}).keys().hasOnly(group.participantIds)
-        && group.get('memberAvatars', {}).keys().hasOnly(group.participantIds);
-    }
-
-    function groupAdminUpdate() {
-      return request.auth.uid in resource.data.adminIds
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'avatarUrl', 'participantIds', 'adminIds', 'memberNames', 'memberAvatars'
-        ]);
-    }
-
-    function leavesGroup() {
-      let uid = request.auth.uid;
-      let before = resource.data;
-      let after = request.resource.data;
-      return after.diff(before).affectedKeys().hasOnly(['participantIds', 'adminIds', 'memberNames', 'memberAvatars'])
-        && after.participantIds.toSet() == before.participantIds.toSet().difference([uid].toSet())
-        && after.adminIds.toSet() == before.adminIds.toSet().difference([uid].toSet())
-        && after.get('memberNames', {}).diff(before.get('memberNames', {})).affectedKeys().hasOnly([uid])
-        && after.get('memberAvatars', {}).diff(before.get('memberAvatars', {})).affectedKeys().hasOnly([uid]);
-    }
-
-    function changesReadMarker(conversationId) {
+    function changesMarker(conversationId, timeKey, idKey) {
       let uid = request.auth.uid;
       let after = request.resource.data;
-      let oldTimes = resource.data.get('lastReadAt', {});
-      let oldIds = resource.data.get('lastReadIds', {});
-      let stamp = after.get('lastReadAt', {}).get(uid, null);
-      let id = after.get('lastReadIds', {}).get(uid, null);
+      let oldTimes = resource.data.get(timeKey, {});
+      let oldIds = resource.data.get(idKey, {});
+      let stamp = after.get(timeKey, {}).get(uid, null);
+      let id = after.get(idKey, {}).get(uid, null);
       let previous = oldTimes.get(uid, null);
       let previousId = oldIds.get(uid, null);
-      return after.diff(resource.data).affectedKeys().hasOnly(['lastReadAt', 'lastReadIds'])
-        && after.lastReadAt.diff(oldTimes).affectedKeys().hasOnly([uid])
-        && after.lastReadIds.diff(oldIds).affectedKeys().hasOnly([uid])
+      return after.diff(resource.data).affectedKeys().hasOnly([timeKey, idKey])
+        && after[timeKey].diff(oldTimes).affectedKeys().hasOnly([uid])
+        && after[idKey].diff(oldIds).affectedKeys().hasOnly([uid])
         && stamp is timestamp && id is string && id.matches('[^/]+')
         && (previous == null || stamp > previous
           || (stamp == previous && previousId is string && id >= previousId))

@@ -7,6 +7,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import com.google.android.material.snackbar.Snackbar;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
 
@@ -17,13 +18,17 @@ abstract class GroupScreen extends Fragment {
 
     <T> void run(Function<GroupActions, T> task, Consumer<T> callback, Runnable failed) {
         var app = (ChatApplication) requireActivity().getApplication();
-        var store = new RoomDemoGroups(app.container().database(), getString(R.string.group_you));
+        var container = app.container();
+        GroupActions store = BuildConfig.DEMO_INBOX
+                ? new RoomDemoGroups(container.database(), getString(R.string.group_you))
+                : new RemoteGroups(container.database(), container.auth());
         var executors = app.container().executors();
         View view = requireView();
-        executors.diskIO().execute(() -> {
+        (BuildConfig.DEMO_INBOX ? executors.diskIO() : executors.networkIO()).execute(() -> {
             try {
                 T result = task.apply(store);
                 executors.mainThread().execute(() -> {
+                    if (!BuildConfig.DEMO_INBOX && container.chat() != null) container.chat().syncAll(null);
                     if (getView() == view) callback.accept(result);
                 });
             } catch (RuntimeException rejected) {

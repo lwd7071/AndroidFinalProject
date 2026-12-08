@@ -1,10 +1,10 @@
+import { conversationPreference, mutedAt } from './conversation-preferences.js';
+import { originalPayload } from './message-payload.js';
+import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
+
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const optionalMedia = ['mediaUrl', 'fileName', 'fileSize', 'mimeType', 'durationMs', 'latitude', 'longitude'];
-const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', ...optionalMedia]);
-const invalidTokenCodes = new Set([
-  'auth/argument-error', 'auth/invalid-argument', 'auth/invalid-id-token', 'auth/id-token-expired',
-  'auth/id-token-revoked', 'auth/user-disabled', 'auth/user-not-found',
-]);
+const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', ...optionalMedia]);
 const errors = {
   invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid TEXT message payload.'],
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
@@ -14,62 +14,18 @@ const errors = {
   method: [405, 'METHOD_NOT_ALLOWED', 'Use POST to send messages.'],
 };
 
-function isDocumentId(value) {
-  return typeof value === 'string' && value.length > 0 && Buffer.byteLength(value) <= 1500
-    && !value.includes('/') && !value.includes('\0') && value !== '.' && value !== '..'
-    && !(value.startsWith('__') && value.endsWith('__'));
-}
-
 function textPayload(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)
       || Object.keys(body).some(key => !fields.has(key)) || body.type !== 'TEXT'
       || typeof body.clientId !== 'string' || !uuidV4.test(body.clientId)
       || !isDocumentId(body.conversationId) || typeof body.text !== 'string'
       || (body.peerUserId != null && (!isDocumentId(body.peerUserId) || body.peerUserId.length > 128))
+      || (body.replyToId != null && (!isDocumentId(body.replyToId) || body.replyToId === body.clientId))
       || optionalMedia.some(field => body[field] != null)) return null;
 
   const text = body.text.trim();
   if (!text || text.length > 4000) return null;
-  return { clientId: body.clientId, conversationId: body.conversationId, peerUserId: body.peerUserId, text };
-}
-
-async function readPayload(request) {
-  const contentType = request.headers['content-type'];
-  if (typeof contentType !== 'string' || contentType.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    return null;
-  }
-  const limit = 32 * 1024;
-  if (Number(request.headers['content-length']) > limit) return null;
-
-  try {
-    let body = request.body;
-    if (body === undefined) {
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-        size += chunk.length;
-        if (size > limit) return null;
-        chunks.push(chunk);
-      }
-      body = Buffer.concat(chunks);
-    }
-    if (Buffer.isBuffer(body) || typeof body === 'string') {
-      if (Buffer.byteLength(body) > limit) return null;
-      body = JSON.parse(body.toString());
-    }
-    return textPayload(body);
-  } catch {
-    return null;
-  }
-}
-
-function writeJson(response, status, body) {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  response.end(JSON.stringify(body));
-}
-
-function fail(response, [status, code, message]) {
-  writeJson(response, status, { code, message });
+  return { clientId: body.clientId, conversationId: body.conversationId, peerUserId: body.peerUserId, text, replyToId: body.replyToId ?? null };
 }
 
 function profileName(snapshot) {
@@ -78,7 +34,7 @@ function profileName(snapshot) {
 }
 
 async function persist({ db, serverTimestamp }, senderId, payload) {
-  const { conversationId, clientId, peerUserId, text } = payload;
+  const { conversationId, clientId, peerUserId, text, replyToId } = payload;
   const conversations = db.collection('conversations');
   const users = db.collection('users');
   const room = conversations.doc(conversationId);
@@ -101,18 +57,36 @@ async function persist({ db, serverTimestamp }, senderId, payload) {
 
     const existing = await tx.get(message);
     if (existing.exists) {
-      if (!currentRoom.exists || existing.get('senderId') !== senderId || existing.get('type') !== 'TEXT'
-          || existing.get('text') !== text) return { error: errors.conflict };
+      if (!currentRoom.exists || existing.get('senderId') !== senderId || existing.get('type') !== 'TEXT') {
+        return { error: errors.conflict };
+      }
+      const original = await tx.get(room.collection('messageRequests').doc(clientId));
+      const fingerprint = original.exists ? original.get('fingerprint')
+        : originalPayload(existing.get('text'), existing.get('replyToId'));
+      if (fingerprint !== originalPayload(text, replyToId)) return { error: errors.conflict };
       return { created: false, timestamp: existing.get('createdAt') };
     }
 
+    if (replyToId != null) {
+      if (!currentRoom.exists) return { error: errors.invalid };
+      const target = await tx.get(room.collection('messages').doc(replyToId));
+      if (!target.exists || target.get('unsentAt') || target.get('type') === 'SYSTEM') return { error: errors.invalid };
+    }
     const senderName = profileName(await tx.get(users.doc(senderId)));
     if (!senderName) return { error: errors.forbidden };
 
     const stamp = serverTimestamp();
-    const preview = { lastMessageText: text, lastMessageType: 'TEXT', lastMessageSenderId: senderId, lastMessageAt: stamp };
+    const preview = { lastMessageText: text, lastMessageType: 'TEXT', lastMessageSenderId: senderId, lastMessageAt: stamp, lastMessageId: clientId };
     const peerName = peerUserId == null ? null : profileName(await tx.get(users.doc(peerUserId)));
     if (peerUserId != null && !peerName) return { error: errors.forbidden };
+
+    const now = Date.now();
+    const recipients = [...new Set(participantIds.filter(id => id !== senderId && isDocumentId(id)))];
+    const preferences = await Promise.all(recipients.map(async uid => {
+      const ref = conversationPreference(db, uid, conversationId);
+      return { uid, ref, row: await tx.get(ref) };
+    }));
+    const notify = preferences.filter(({ row }) => !mutedAt(row, now));
 
     if (currentRoom.exists) {
       tx.update(room, preview);
@@ -120,8 +94,12 @@ async function persist({ db, serverTimestamp }, senderId, payload) {
       tx.create(room, { id: conversationId, type: 'DIRECT', participantIds, adminIds: [],
         memberNames: { [senderId]: senderName, [peerUserId]: peerName }, createdAt: stamp, ...preview });
     }
-    tx.create(message, { clientId, conversationId, senderId, senderName, type: 'TEXT', text, createdAt: stamp });
-    return { created: true, recipientIds: [...new Set(participantIds.filter(id => id !== senderId && isDocumentId(id)))] };
+    tx.create(message, { clientId, conversationId, senderId, senderName, type: 'TEXT', text, createdAt: stamp, version: 0, recipientIds: recipients,
+      ...(replyToId == null ? {} : { replyToId }) });
+    for (const { ref, row } of notify) {
+      if (row.get('archived') === true) tx.update(ref, { archived: false });
+    }
+    return { created: true, recipientIds: notify.map(entry => entry.uid) };
   });
   return { ...result, message };
 }
@@ -188,16 +166,10 @@ export function createMessageHandler(getFirebase, logger = console) {
 
     try {
       const firebase = getFirebase();
-      let senderId;
-      try {
-        ({ uid: senderId } = await firebase.auth.verifyIdToken(bearer[1], true));
-      } catch (error) {
-        if (invalidTokenCodes.has(error?.code)) return fail(response, errors.unauthorized);
-        throw error;
-      }
-      if (!isDocumentId(senderId)) return fail(response, errors.unauthorized);
+      const senderId = await authenticatedUid(request, firebase.auth);
+      if (!senderId) return fail(response, errors.unauthorized);
 
-      const payload = await readPayload(request);
+      const payload = textPayload(await readJson(request));
       if (!payload || payload.peerUserId === senderId) return fail(response, errors.invalid);
 
       const result = await persist(firebase, senderId, payload);

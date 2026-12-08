@@ -14,8 +14,9 @@ import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 
 final class InboxAdapter extends ListAdapter<InboxItem, InboxAdapter.Holder> {
     private final Consumer<String> onClick;
+    private final Consumer<InboxItem> onLongClick;
 
-    InboxAdapter(Consumer<String> onClick) {
+    InboxAdapter(Consumer<String> onClick, Consumer<InboxItem> onLongClick) {
         super(new DiffUtil.ItemCallback<>() {
             @Override public boolean areItemsTheSame(@NonNull InboxItem a, @NonNull InboxItem b) {
                 return a.conversationId().equals(b.conversationId());
@@ -25,6 +26,7 @@ final class InboxAdapter extends ListAdapter<InboxItem, InboxAdapter.Holder> {
             }
         });
         this.onClick = onClick;
+        this.onLongClick = onLongClick;
     }
 
     @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -39,6 +41,12 @@ final class InboxAdapter extends ListAdapter<InboxItem, InboxAdapter.Holder> {
                 ? context.getString(R.string.inbox_unknown_title) : item.title();
         String avatarName = title.trim();
         b.inboxTitle.setText(title);
+        java.util.ArrayList<String> status = new java.util.ArrayList<>();
+        if (item.pinnedAtMs() > 0) status.add(context.getString(R.string.inbox_pinned));
+        if (item.muted(System.currentTimeMillis())) status.add(context.getString(R.string.inbox_muted));
+        var badges = new android.text.SpannableStringBuilder(title);
+        for (String value : status) badges.append(" · ").append(value);
+        b.inboxTitle.setText(badges);
         b.inboxAvatar.setText(avatarName.substring(0, avatarName.offsetByCodePoints(0, 1)));
         b.inboxPreview.setText(item.preview() == null ? context.getString(R.string.inbox_no_preview)
                 : item.senderName() == null ? item.preview()
@@ -51,6 +59,10 @@ final class InboxAdapter extends ListAdapter<InboxItem, InboxAdapter.Holder> {
         b.inboxCount.setContentDescription(context.getResources().getQuantityString(
                 R.plurals.inbox_unread_count, item.unreadCount(), item.unreadCount()));
         b.getRoot().setOnClickListener(view -> onClick.accept(item.conversationId()));
+        b.getRoot().setOnLongClickListener(onLongClick == null ? null : view -> {
+            onLongClick.accept(item);
+            return true;
+        });
     }
 
     static final class Holder extends RecyclerView.ViewHolder {

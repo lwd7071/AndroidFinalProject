@@ -45,6 +45,7 @@ import vn.edu.lwd7071.androidfinalproject.model.User;
 
 /** All public calls and Firebase callbacks run on main; only Room work runs on diskIO. */
 public final class FirebaseAccounts implements AuthRepository, UserRepository {
+    private final Context context;
     private final FirebaseAuth auth;
     private final FirebaseFirestore firestore;
     private final ChatDatabase db;
@@ -67,6 +68,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
 
     public FirebaseAccounts(Context context, FirebaseAuth auth, FirebaseFirestore firestore,
             ChatDatabase db, Executor disk, Executor main) {
+        this.context = context.getApplicationContext();
         this.auth = auth;
         this.firestore = firestore;
         this.db = db;
@@ -372,7 +374,15 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         detach();
         session.setValue(SessionState.CHECKING_PROFILE);
         // The chat session observer cancels its WorkManager queue before Room is cleared.
+        String owner = uid();
+        var unregister = owner == null || vn.edu.lwd7071.androidfinalproject.BuildConfig.USE_FIREBASE_EMULATORS
+                ? null : vn.edu.lwd7071.androidfinalproject.data.remote.PushDevice.reference(context, firestore, owner).delete();
         disk.execute(() -> {
+            if (unregister != null) {
+                try { Tasks.await(unregister, 2, java.util.concurrent.TimeUnit.SECONDS); }
+                catch (InterruptedException cancelled) { Thread.currentThread().interrupt(); }
+                catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException unavailable) { }
+            }
             db.clearAllTables();
             prefs.edit().remove("uid").commit();
             main.execute(() -> {
