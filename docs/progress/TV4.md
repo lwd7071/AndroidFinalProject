@@ -1,5 +1,13 @@
 # Tiến độ TV4 — Media, Maps, Vercel API
 
+## 2026-12-09 - Phase 2 - Nghiệm thu backend sau PR #17
+
+- **Mã đối chiếu** [PR #17 đã merge](https://github.com/lwd7071/AndroidFinalProject/pull/17) tại `4ae65ad`. `dev` tại `44cebff` có cùng Firestore Rules. [Rules theo commit](https://github.com/lwd7071/AndroidFinalProject/blob/4ae65ad7be18c194fa2683303ccdc2a2c722c0c2/backend/firestore.rules) có SHA-256 `0a6fd708e29c4d828df33df92e0f9e6061f7a8599e06aa3880c615fcfa5ae988`.
+- **Đã kiểm tra** Chạy `node --test backend/test/messages-api.test.js backend/test/wallpaper-api.test.js` trên commit merge. 19/19 test mô phỏng đạt, gồm gửi lại cùng `clientId`, chặn người ngoài nhóm, cấm thành viên đã rời gửi lại và chỉ chọn token người nhận.
+- **HTTPS** Domain Vercel được ghi ở mục About của repo là `https://convo-api-delta.vercel.app`. `GET /api/messages` và `GET /api/groups` đều trả `500 FUNCTION_INVOCATION_FAILED`. Preview của PR #17 yêu cầu xác thực Vercel. Cần xác nhận lại domain này sau khi xem Runtime Logs và xử lý lỗi.
+- **Firebase test** Project `android-final-project-211ad`. Console yêu cầu bật xác minh hai bước với phiên hiện tại. Chưa xác nhận bản Rules đang chạy trên Firebase. Khi vào được Console, đối chiếu rules đã publish với file trên. Nếu khác, chạy `npm ci` và `npm test` trong `backend/`, sau đó từ cùng thư mục chạy `npx --no-install firebase deploy --only firestore:rules --project test` và kiểm tra lại bản publish.
+- **Nghiệm thu tài khoản thật** Dùng GROUP thử có A và B là thành viên, C ở ngoài. Để B chạy nền và cho phép thông báo. Đặt `TV4_API_BASE_URL` thành origin đã xác nhận, `TV4_GROUP_ID` thành ID của nhóm, đặt các Firebase ID token ngắn hạn của A/B/C lần lượt vào `TV4_SENDER_ID_TOKEN`, `TV4_RECIPIENT_ID_TOKEN`, `TV4_OUTSIDER_ID_TOKEN` trên phiên chạy cục bộ. Chạy `node backend/smoke/phase2-https.mjs` từ gốc repo. Script kiểm tra 401 thiếu token, 403 với C, một tin sau hai lần gửi, B đọc được tin và C bị Rules từ chối. Ghi bằng chứng thiết bị B nhận đúng một thông báo và A/C không nhận. Không đưa token vào PR hoặc log.
+
 ## 2026-12-07 - Phase 2 - API gửi TEXT
 
 - **Đã làm:** Thêm `POST /api/messages` bằng Firebase Admin SDK. Xác thực ID token và quyền thành viên, tạo DIRECT cùng tin đầu trong transaction, cập nhật `lastMessage*` theo thời gian Firestore và giữ nguyên biên nhận khi retry cùng `clientId`.
