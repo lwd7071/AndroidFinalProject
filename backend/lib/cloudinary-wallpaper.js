@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 
-export function cloudinaryWallpaper(env = process.env, fetcher = fetch) {
+export function cloudinarySigning(env) {
   const { CLOUDINARY_CLOUD_NAME: cloud, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = env;
   if (!cloud || !/^[a-z0-9_-]+$/i.test(cloud) || !key || !secret) return null;
-  const base = `https://api.cloudinary.com/v1_1/${cloud}/image`;
 
   function signed(params) {
     const fields = { ...params, timestamp: Math.floor(Date.now() / 1000).toString() };
@@ -11,6 +10,14 @@ export function cloudinaryWallpaper(env = process.env, fetcher = fetch) {
     const signature = createHash('sha256').update(string + secret).digest('hex');
     return new URLSearchParams({ ...fields, signature, api_key: key });
   }
+  return { base: `https://api.cloudinary.com/v1_1/${cloud}`, signed };
+}
+
+export function cloudinaryWallpaper(env = process.env, fetcher = fetch) {
+  const signing = cloudinarySigning(env);
+  if (!signing) return null;
+  const { signed } = signing;
+  const base = `${signing.base}/image`;
 
   async function call(method, params) {
     return fetcher(`${base}/${method}`, {

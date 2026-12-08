@@ -12,7 +12,7 @@
 
 ## 2. API Vercel `POST /api/messages`
 
-Phase 2 nhận `TEXT`. Các loại tin và trường dữ liệu media/vị trí được bật ở Phase 3. Các trường tùy chọn dành cho Phase 3 có thể bỏ qua hoặc gửi `null` khi gửi `TEXT`.
+Phase 2 nhận `TEXT`. Luồng ảnh/tệp riêng tư của Phase 3 bổ sung `IMAGE` và `FILE`. Các trường tùy chọn dành cho media có thể bỏ qua hoặc gửi `null` khi gửi `TEXT`.
 
 `Content-Type: application/json`, `Authorization: Bearer <Firebase ID token>`. Base URL lấy từ `MESSAGE_API_BASE_URL`; không chứa private key trong Android. `conversationId` của DIRECT phải bằng `direct_{min(uid,peerUserId)}_{max(uid,peerUserId)}`; `peerUserId` chỉ bắt buộc cho DIRECT chưa có trên server. GROUP phải tồn tại và người gửi phải còn là thành viên.
 
@@ -33,7 +33,8 @@ Phase 2 nhận `TEXT`. Các loại tin và trường dữ liệu media/vị trí
 }
 ```
 
-- `type` thuộc `TEXT|IMAGE|VIDEO|AUDIO|FILE|LOCATION`. TEXT cần `text` từ 1–4000 ký tự sau trim; media cần HTTPS `mediaUrl` thuộc `res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/`, `fileName` nếu có tối đa 255 ký tự; LOCATION cần `latitude` trong [-90,90] và `longitude` trong [-180,180]. `fileSize`/`durationMs` nếu có phải không âm. Server chỉ lưu các field phù hợp với loại tin; `peerUserId` phải tồn tại và khác người gửi.
+- `TEXT` cần `text` từ 1–4000 ký tự sau trim. `IMAGE` và `FILE` dùng header `X-Convo-Media: 1`, `fileName` tối đa 255 ký tự và `content` Base64 của tệp tối đa 3 MiB. `IMAGE` nhận JPG, PNG hoặc WebP. Server ký upload Cloudinary kiểu `authenticated` và lưu metadata có thể hiển thị vào message. `peerUserId` phải tồn tại và khác người gửi. [Hướng dẫn media riêng tư](../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat)
+- `GET /api/chat-media?id=…&clientId=…` yêu cầu Firebase ID token và quyền thành viên ở thời điểm tải. Tin thu hồi, người ngoài và người vừa bị xóa nhận `403`. Phản hồi chứa dữ liệu tệp với `Cache-Control: private, no-store`. Chữ ký và URL Cloudinary chỉ dùng ở server.
 - Thành công trả HTTP `200` với `{ "clientId": "...", "conversationId": "...", "createdAtEpochMs": 0, "created": true }`. Lặp lại cùng `(conversationId, clientId)` và cùng nội dung trả `200`, `created: false`, cùng timestamp; không ghi thêm message, không cập nhật header hay gửi lại FCM.
 - Lỗi trả `{ "code": "...", "message": "..." }`: `400 INVALID_PAYLOAD`, `401 UNAUTHENTICATED`, `403 NOT_PARTICIPANT`, `409 CLIENT_ID_CONFLICT` (ID đã có nhưng nội dung khác), `503 TEMPORARY_UNAVAILABLE`. Worker retry khi lỗi mạng, timeout, `408`, `425`, `429` hoặc `5xx`. Gặp `401` thì lấy Firebase ID token mới và gửi lại **một lần**. Với lỗi `4xx` dừng gửi, UI hiển thị lý do và bỏ nút Thử lại. Nếu trước đó đã có lần gửi chưa rõ kết quả, Worker xác minh theo `clientId` trước khi kết luận thất bại.
 - Server xác thực token bằng Firebase Admin, đọc `users/{uid}` và membership bằng Admin SDK. Trong transaction, tạo message theo `clientId`, cập nhật `lastMessage*` và `lastMessageAt` bằng thời gian server; với DIRECT mới tạo document cha. Sau commit, đọc token của thành viên khác và gửi FCM data `{conversationId, clientId}`. Lỗi FCM được ghi log nhưng response vẫn `200`; push là *best effort*.

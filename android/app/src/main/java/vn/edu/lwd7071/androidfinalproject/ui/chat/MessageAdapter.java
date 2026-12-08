@@ -24,9 +24,11 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
     private final Consumer<ChatViewModel.Message> showReactions;
     private final Consumer<ChatViewModel.Message> toggleSelected;
     private java.util.Set<String> selected = java.util.Collections.emptySet();
+    private final Consumer<ChatViewModel.Message> openChatAttachment;
 
     MessageAdapter(Consumer<String> retry, Consumer<ChatViewModel.Message> textActions, Consumer<String> jump,
                    Consumer<ChatViewModel.Message> showReactions,
+                   Consumer<ChatViewModel.Message> openChatAttachment,
                    Consumer<ChatViewModel.Message> toggleSelected) {
         super(new DiffUtil.ItemCallback<>() {
             @Override public boolean areItemsTheSame(@NonNull ChatViewModel.Message a,
@@ -39,6 +41,7 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         this.jump = jump;
         this.showReactions = showReactions;
         this.toggleSelected = toggleSelected;
+        this.openChatAttachment = openChatAttachment;
     }
 
     void setGroup(boolean group) {
@@ -95,6 +98,8 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         if (system) b.chatBubble.setText(context.getString(R.string.chat_appearance_event, message.systemActor()));
         else if (message.unsentAt() != null) b.chatBubble.setText(R.string.chat_unsent);
         else if (message.editedAt() != null) b.chatBubble.setText(context.getString(R.string.chat_edited, message.text()));
+        else if (message.hasAttachment()) b.chatBubble.setText(context.getString(
+                "IMAGE".equals(message.type()) ? R.string.chat_image_bubble : R.string.chat_file_bubble, message.text()));
         else b.chatBubble.setText(message.text());
         b.chatQuote.setVisibility(message.replyToId() == null ? View.GONE : View.VISIBLE);
         if (message.replyToId() != null) {
@@ -125,7 +130,8 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         boolean active = selected.contains(message.id());
         b.getRoot().setAlpha(active ? 0.62f : 1f);
         b.getRoot().setSelected(active);
-        b.chatBubble.setOnClickListener(selected.isEmpty() ? null : v -> toggleSelected.accept(message));
+        b.chatBubble.setOnClickListener(!selected.isEmpty() ? v -> toggleSelected.accept(message)
+                : message.hasAttachment() && message.confirmed() ? v -> openChatAttachment.accept(message) : null);
         var counts = new java.util.TreeMap<String, Integer>();
         if (message.reactions() != null) {
             try {

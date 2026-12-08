@@ -1,31 +1,39 @@
 import { conversationPreference, mutedAt } from './conversation-preferences.js';
 import { originalPayload } from './message-payload.js';
 import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
+import { mediaAssetId, parseMedia, uuidV4 } from './chat-media.js';
 
-const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const optionalMedia = ['mediaUrl', 'fileName', 'fileSize', 'mimeType', 'durationMs', 'latitude', 'longitude'];
-const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', ...optionalMedia]);
+const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', 'content', ...optionalMedia]);
 const errors = {
-  invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid TEXT message payload.'],
+  invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid message payload.'],
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
   forbidden: [403, 'NOT_PARTICIPANT', 'You cannot send messages to this conversation.'],
   conflict: [409, 'CLIENT_ID_CONFLICT', 'This clientId already belongs to a different message.'],
+  mediaThrottle: [429, 'ATTACHMENT_RATE_LIMITED', 'Please wait before sending another attachment.'],
   unavailable: [503, 'TEMPORARY_UNAVAILABLE', 'Message service is temporarily unavailable.'],
   method: [405, 'METHOD_NOT_ALLOWED', 'Use POST to send messages.'],
 };
 
-function textPayload(body) {
+function messagePayload(body, allowMedia) {
   if (!body || typeof body !== 'object' || Array.isArray(body)
-      || Object.keys(body).some(key => !fields.has(key)) || body.type !== 'TEXT'
+      || Object.keys(body).some(key => !fields.has(key))
       || typeof body.clientId !== 'string' || !uuidV4.test(body.clientId)
-      || !isDocumentId(body.conversationId) || typeof body.text !== 'string'
+      || !isDocumentId(body.conversationId)
       || (body.peerUserId != null && (!isDocumentId(body.peerUserId) || body.peerUserId.length > 128))
-      || (body.replyToId != null && (!isDocumentId(body.replyToId) || body.replyToId === body.clientId))
-      || optionalMedia.some(field => body[field] != null)) return null;
+      || (body.replyToId != null && (!isDocumentId(body.replyToId) || body.replyToId === body.clientId))) return null;
 
-  const text = body.text.trim();
-  if (!text || text.length > 4000) return null;
-  return { clientId: body.clientId, conversationId: body.conversationId, peerUserId: body.peerUserId, text, replyToId: body.replyToId ?? null };
+  const common = { clientId: body.clientId, conversationId: body.conversationId, peerUserId: body.peerUserId,
+    type: body.type, replyToId: body.replyToId ?? null };
+  if (body.type === 'TEXT') {
+    if (body.content != null || typeof body.text !== 'string' || optionalMedia.some(field => body[field] != null)) return null;
+    const text = body.text.trim();
+    return text && text.length <= 4000 ? { ...common, text, fingerprint: originalPayload(text, common.replyToId) } : null;
+  }
+  if (!allowMedia || body.text != null || optionalMedia.some(field => field !== 'fileName' && body[field] != null)) return null;
+  const media = parseMedia(body);
+  return media ? { ...common, text: media.fileName, media,
+    fingerprint: originalPayload([body.type, media.fileName, media.digest], common.replyToId) } : null;
 }
 
 function profileName(snapshot) {
@@ -33,12 +41,13 @@ function profileName(snapshot) {
   return typeof name === 'string' && name.trim() ? name : null;
 }
 
-async function persist({ db, serverTimestamp }, senderId, payload) {
-  const { conversationId, clientId, peerUserId, text, replyToId } = payload;
+async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false) {
+  const { conversationId, clientId, peerUserId, type, text, replyToId, media, fingerprint } = payload;
   const conversations = db.collection('conversations');
   const users = db.collection('users');
   const room = conversations.doc(conversationId);
   const message = room.collection('messages').doc(clientId);
+  const request = room.collection('messageRequests').doc(clientId);
 
   const result = await db.runTransaction(async tx => {
     const currentRoom = await tx.get(room);
@@ -57,13 +66,13 @@ async function persist({ db, serverTimestamp }, senderId, payload) {
 
     const existing = await tx.get(message);
     if (existing.exists) {
-      if (!currentRoom.exists || existing.get('senderId') !== senderId || existing.get('type') !== 'TEXT') {
+      if (!currentRoom.exists || existing.get('senderId') !== senderId || existing.get('type') !== type) {
         return { error: errors.conflict };
       }
-      const original = await tx.get(room.collection('messageRequests').doc(clientId));
-      const fingerprint = original.exists ? original.get('fingerprint')
+      const original = await tx.get(request);
+      const originalFingerprint = original.exists ? original.get('fingerprint')
         : originalPayload(existing.get('text'), existing.get('replyToId'));
-      if (fingerprint !== originalPayload(text, replyToId)) return { error: errors.conflict };
+      if (originalFingerprint !== fingerprint) return { error: errors.conflict };
       return { created: false, timestamp: existing.get('createdAt') };
     }
 
@@ -76,9 +85,28 @@ async function persist({ db, serverTimestamp }, senderId, payload) {
     if (!senderName) return { error: errors.forbidden };
 
     const stamp = serverTimestamp();
-    const preview = { lastMessageText: text, lastMessageType: 'TEXT', lastMessageSenderId: senderId, lastMessageAt: stamp, lastMessageId: clientId };
+    const preview = { lastMessageText: text, lastMessageType: type, lastMessageSenderId: senderId, lastMessageAt: stamp, lastMessageId: clientId };
     const peerName = peerUserId == null ? null : profileName(await tx.get(users.doc(peerUserId)));
     if (peerUserId != null && !peerName) return { error: errors.forbidden };
+
+    const reservation = await tx.get(request);
+    if (media) {
+      if (reservation.exists && (reservation.get('uid') !== senderId || reservation.get('fingerprint') !== fingerprint)) {
+        return { error: errors.conflict };
+      }
+      if (reserveUpload) {
+        const assetId = mediaAssetId(conversationId, clientId, senderId, fingerprint, media.format);
+        if (!reservation.exists) {
+          const throttle = users.doc(senderId).collection('serverLimits').doc('attachment');
+          const now = Date.now();
+          if ((await tx.get(throttle)).get('nextUploadMs') > now) return { error: errors.mediaThrottle };
+          tx.set(throttle, { nextUploadMs: now + 3_000 });
+          tx.create(request, { uid: senderId, fingerprint, assetId, format: media.format });
+        }
+        return { assetId };
+      }
+      if (!reservation.exists) return { error: errors.conflict };
+    } else if (reservation.exists) return { error: errors.conflict };
 
     const now = Date.now();
     const recipients = [...new Set(participantIds.filter(id => id !== senderId && isDocumentId(id)))];
@@ -94,7 +122,8 @@ async function persist({ db, serverTimestamp }, senderId, payload) {
       tx.create(room, { id: conversationId, type: 'DIRECT', participantIds, adminIds: [],
         memberNames: { [senderId]: senderName, [peerUserId]: peerName }, createdAt: stamp, ...preview });
     }
-    tx.create(message, { clientId, conversationId, senderId, senderName, type: 'TEXT', text, createdAt: stamp, version: 0, recipientIds: recipients,
+    tx.create(message, { clientId, conversationId, senderId, senderName, type, text, createdAt: stamp, version: 0, recipientIds: recipients,
+      ...(media ? { fileName: media.fileName, fileSize: media.bytes.length } : {}),
       ...(replyToId == null ? {} : { replyToId }) });
     for (const { ref, row } of notify) {
       if (row.get('archived') === true) tx.update(ref, { archived: false });
@@ -154,7 +183,7 @@ async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
   if (failed) logger.warn('Message push partially or fully failed', { failed });
 }
 
-export function createMessageHandler(getFirebase, logger = console) {
+export function createMessageHandler(getFirebase, logger = console, getCloud = () => null) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
@@ -169,10 +198,20 @@ export function createMessageHandler(getFirebase, logger = console) {
       const senderId = await authenticatedUid(request, firebase.auth);
       if (!senderId) return fail(response, errors.unauthorized);
 
-      const payload = textPayload(await readJson(request));
+      const allowMedia = request.headers['x-convo-media'] === '1';
+      const payload = messagePayload(await readJson(request, allowMedia ? 4_220_000 : undefined), allowMedia);
       if (!payload || payload.peerUserId === senderId) return fail(response, errors.invalid);
 
-      const result = await persist(firebase, senderId, payload);
+      let result;
+      if (payload.media) {
+        const cloud = getCloud();
+        if (!cloud) return fail(response, errors.unavailable);
+        result = await persist(firebase, senderId, payload, true);
+        if (result.assetId) {
+          await cloud.put(result.assetId, payload.media);
+          result = await persist(firebase, senderId, payload);
+        }
+      } else result = await persist(firebase, senderId, payload);
       if (result.error) return fail(response, result.error);
       const data = { conversationId: payload.conversationId, clientId: payload.clientId };
       let timestamp = result.timestamp;

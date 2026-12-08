@@ -25,14 +25,16 @@ public final class ChatViewModel extends ViewModel {
                           Integer rejectionHttpStatus, long version,
                           Long editedAt, Long unsentAt, String replyToId, long createdAt,
                           String quoteText, boolean quoteUnsent, String systemActor,
-                          Long serverMicros, String recipientIds, int expectedReaders, List<String> readers, String reactions, Long pinnedAt, String senderName) {
+                          Long serverMicros, String recipientIds, int expectedReaders, List<String> readers, String reactions, Long pinnedAt, String senderName, String type) {
         Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
                 Integer rejectionHttpStatus) {
-            this(id, text, outgoing, status, confirmed, rejectionHttpStatus, 0, null, null, null, 0, null, false, null, null, null, 0, Collections.emptyList(), null, null, null);
+            this(id, text, outgoing, status, confirmed, rejectionHttpStatus, 0, null, null, null, 0, null, false, null, null, null, 0, Collections.emptyList(), null, null, null, "TEXT");
         }
         Message(String id, String text, boolean outgoing, Status status) {
             this(id, text, outgoing, status, false, null);
         }
+
+        boolean hasAttachment() { return unsentAt == null && ("IMAGE".equals(type) || "FILE".equals(type)); }
     }
     public record Screen(String title, boolean found, boolean demo, List<Message> messages) {}
 
@@ -106,7 +108,7 @@ public final class ChatViewModel extends ViewModel {
                         row.serverConfirmed(), row.rejectionHttpStatus(), row.version(),
                         row.editedAt(), row.unsentAt(), row.replyToId(), row.createdAt(), row.quoteText(), row.quoteUnsent(),
                         "SYSTEM".equals(row.type()) ? row.senderName() : null,
-                        row.serverMicros(), row.recipientIds(), 0, Collections.emptyList(), row.reactions(), row.pinnedAt(), row.senderName()));
+                        row.serverMicros(), row.recipientIds(), 0, Collections.emptyList(), row.reactions(), row.pinnedAt(), row.senderName(), row.type()));
             }
             render();
         });
@@ -310,7 +312,7 @@ public final class ChatViewModel extends ViewModel {
         return new Message(message.id(), message.text(), message.outgoing(), status, message.confirmed(),
                 message.rejectionHttpStatus(), message.version(), message.editedAt(),
                 message.unsentAt(), message.replyToId(), message.createdAt(), message.quoteText(), message.quoteUnsent(),
-                message.systemActor(), message.serverMicros(), message.recipientIds(), eligible, Collections.unmodifiableList(readers), message.reactions(), message.pinnedAt(), message.senderName());
+                message.systemActor(), message.serverMicros(), message.recipientIds(), eligible, Collections.unmodifiableList(readers), message.reactions(), message.pinnedAt(), message.senderName(), message.type());
     }
 
     static List<Message> demoMessages(String id, boolean demo) {

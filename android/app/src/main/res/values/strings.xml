@@ -148,5 +148,13 @@
     <string name="chat_new_count">%1$d new</string>
     <string name="chat_unread_separator">Unread messages</string>
     <string name="chat_info">Conversation info</string>
+    <string name="chat_attach">Attach image or file</string>
+    <string name="chat_send_image">Choose an image</string>
+    <string name="chat_send_file">Choose a file</string>
+    <string name="chat_image_bubble">Image · %1$s</string>
+    <string name="chat_file_bubble">File · %1$s</string>
+    <string name="chat_file_saved">File saved</string>
+    <string name="chat_media_pick_error">Could not attach this item. Choose an accessible file up to 3 MiB.</string>
+    <string name="chat_media_error">This attachment could not be opened or saved.</string>
     <string name="chat_demo_notice">Demo chat · Messages stay on this screen</string>
 </resources>

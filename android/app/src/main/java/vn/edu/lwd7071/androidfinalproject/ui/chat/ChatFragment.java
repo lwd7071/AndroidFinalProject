@@ -5,12 +5,16 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.widget.ImageView;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.SavedStateHandleSupport;
@@ -23,6 +27,7 @@ import com.google.android.material.snackbar.Snackbar;
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
+import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentChatBinding;
 
 public final class ChatFragment extends Fragment {
@@ -45,6 +50,22 @@ public final class ChatFragment extends Fragment {
             java.util.Collections.emptyList();
     private int wallpaperRequest;
     private String requestedAsset;
+    private String attachmentToSave;
+    private androidx.appcompat.app.AlertDialog attachmentPreview;
+    private final androidx.activity.result.ActivityResultLauncher<String[]> imagePicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> queueAttachment(uri, true));
+    private final androidx.activity.result.ActivityResultLauncher<String[]> attachmentPicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> queueAttachment(uri, false));
+    private final androidx.activity.result.ActivityResultLauncher<String> attachmentDestination =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/octet-stream"), uri -> {
+                String id = attachmentToSave;
+                attachmentToSave = null;
+                if (uri != null && id != null && model != null && model.repository() != null) {
+                    model.repository().downloadAttachment(conversationId(), id, false,
+                            requireContext().getApplicationContext(), uri, result -> attachmentFeedback(
+                                    result instanceof ApiResult.Success<?> ? R.string.chat_file_saved : R.string.chat_media_error));
+                }
+            });
     private java.util.function.Consumer<android.net.Uri> photoResult;
     private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> photoPicker =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(), uri -> {
@@ -63,6 +84,74 @@ public final class ChatFragment extends Fragment {
 
     public String conversationId() {
         return ChatFragmentArgs.fromBundle(requireArguments()).getConversationId();
+    }
+
+    private void queueAttachment(Uri uri, boolean image) {
+        if (uri == null || binding == null || model.repository() == null || !model.composerAvailable()) return;
+        String replyTo = model.replyToId();
+        model.repository().sendAttachment(requireContext().getApplicationContext(), conversationId(), uri, image,
+                replyTo, result -> {
+                    if (binding == null) return;
+                    if (result instanceof ApiResult.Success<?>) {
+                        if (java.util.Objects.equals(replyTo, model.replyToId())) model.setReplyTo(null);
+                    } else attachmentFeedback(R.string.chat_media_pick_error);
+                });
+    }
+
+    private void chooseChatAttachment() {
+        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.chat_attach)
+                .setItems(new CharSequence[]{getText(R.string.chat_send_image), getText(R.string.chat_send_file)},
+                        (dialog, selected) -> {
+                            if (selected == 0) imagePicker.launch(new String[]{"image/jpeg", "image/png", "image/webp"});
+                            else attachmentPicker.launch(new String[]{"*/*"});
+                        }).show();
+    }
+
+    private void openChatAttachment(ChatViewModel.Message message) {
+        if (model.repository() == null) return;
+        if ("FILE".equals(message.type())) {
+            attachmentToSave = message.id();
+            attachmentDestination.launch(message.text());
+            return;
+        }
+        var view = binding;
+        var app = (ChatApplication) requireActivity().getApplication();
+        var account = app.container().auth().getCurrentUser();
+        model.repository().downloadAttachment(conversationId(), message.id(), true, app, null, result -> {
+            if (binding == null || binding != view) return;
+            if (!(result instanceof ApiResult.Success<byte[]> loaded)) {
+                attachmentFeedback(R.string.chat_media_error);
+                return;
+            }
+            app.container().executors().diskIO().execute(() -> {
+                byte[] bytes = loaded.value();
+                var options = new BitmapFactory.Options();
+                options.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+                options.inJustDecodeBounds = false;
+                options.inSampleSize = 1;
+                while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2;
+                var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+                app.container().executors().mainThread().execute(() -> {
+                    if (binding == null || binding != view || app.container().auth().getCurrentUser() != account) return;
+                    if (bitmap == null) {
+                        attachmentFeedback(R.string.chat_media_error);
+                        return;
+                    }
+                    var preview = new ImageView(requireContext());
+                    preview.setAdjustViewBounds(true);
+                    preview.setContentDescription(message.text());
+                    preview.setImageBitmap(bitmap);
+                    if (attachmentPreview != null) attachmentPreview.dismiss();
+                    attachmentPreview = new MaterialAlertDialogBuilder(requireContext()).setTitle(message.text())
+                            .setView(preview).setPositiveButton(android.R.string.ok, null).show();
+                });
+            });
+        });
+    }
+
+    private void attachmentFeedback(int message) {
+        if (binding != null) Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_SHORT).show();
     }
 
     private void showMessageActions(ChatViewModel.Message message) {
@@ -87,7 +176,7 @@ public final class ChatFragment extends Fragment {
             labels.add(getText(R.string.chat_reply));
             actions.add(() -> model.setReplyTo(message.id()));
             if (message.outgoing()) {
-                if (System.currentTimeMillis() - message.createdAt() < 48L * 60 * 60 * 1000) {
+                if ("TEXT".equals(message.type()) && System.currentTimeMillis() - message.createdAt() < 48L * 60 * 60 * 1000) {
                     labels.add(getText(R.string.chat_edit));
                     actions.add(() -> editMessage(message));
                 }
@@ -202,6 +291,7 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
+        if (savedInstanceState != null) attachmentToSave = savedInstanceState.getString("attachmentToSave");
         binding = FragmentChatBinding.bind(view);
         String id = conversationId();
         boolean embedded = getParentFragment() instanceof vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment;
@@ -222,7 +312,7 @@ public final class ChatFragment extends Fragment {
         restoreAnchor = model.anchorId();
         restoreOffset = model.anchorOffset();
         var adapter = new MessageAdapter(model::retry, this::showMessageActions, model::jumpTo,
-                this::showReactions, this::toggleSelected);
+                this::showReactions, this::openChatAttachment, this::toggleSelected);
         var layout = new LinearLayoutManager(requireContext());
         layout.setStackFromEnd(true);
         binding.chatMessages.setLayoutManager(layout);
@@ -367,6 +457,7 @@ public final class ChatFragment extends Fragment {
                 binding.chatInput.setSelection(text.length());
             }
         });
+        binding.chatAttach.setOnClickListener(v -> chooseChatAttachment());
         binding.chatSend.setOnClickListener(v -> {
             model.send(binding.chatInput.getText() == null ? "" : binding.chatInput.getText().toString(), () -> {
                 if (binding != null && model.draft().isEmpty()) binding.chatInput.setText("");
@@ -387,6 +478,8 @@ public final class ChatFragment extends Fragment {
                     : screen.demo() && id.startsWith("demo-direct-") ? R.string.chat_demo_notice
                     : R.string.chat_unavailable);
             boolean enabled = model.composerAvailable();
+            binding.chatAttach.setVisibility(enabled && !screen.demo() && !BuildConfig.PHASE2_LOCAL_API
+                    ? View.VISIBLE : View.GONE);
             binding.chatNotice.setVisibility(enabled && !screen.demo() ? View.GONE : View.VISIBLE);
             binding.chatInput.setEnabled(enabled);
             updateSend(model);
@@ -580,6 +673,7 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putString("attachmentToSave", attachmentToSave);
         if (binding != null && restoreAnchor == null
                 && binding.chatMessages.getLayoutManager() instanceof LinearLayoutManager layout
                 && binding.chatMessages.getAdapter() instanceof MessageAdapter adapter) {
@@ -628,6 +722,8 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onDestroyView() {
+        if (attachmentPreview != null) attachmentPreview.dismiss();
+        attachmentPreview = null;
         photoResult = null;
         binding.chatMessages.setAdapter(null);
         binding = null;

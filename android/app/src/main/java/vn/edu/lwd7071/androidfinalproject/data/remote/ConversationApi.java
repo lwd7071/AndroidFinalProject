@@ -18,22 +18,33 @@ public final class ConversationApi {
     }
 
     public byte[] wallpaper(String id, String assetId, FirebaseUser account) throws Exception {
+        return download(id, "assetId", assetId, account, "image/jpeg", 1_000_000);
+    }
+
+    public byte[] attachment(String id, String clientId, FirebaseUser account, boolean image) throws Exception {
+        return download(id, "clientId", clientId, account, image ? "image/" : "application/octet-stream",
+                vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile.MAX_BYTES);
+    }
+
+    private byte[] download(String id, String parameter, String value, FirebaseUser account, String contentType,
+            int maxBytes) throws Exception {
         String token = token(account);
         var uri = android.net.Uri.parse(endpoint.toString()).buildUpon()
-                .appendQueryParameter("id", id).appendQueryParameter("assetId", assetId).build();
+                .appendQueryParameter("id", id).appendQueryParameter(parameter, value).build();
         var connection = (HttpURLConnection) new URL(uri.toString()).openConnection();
         try {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(10_000);
             connection.setReadTimeout(15_000);
             connection.setRequestProperty("Authorization", "Bearer " + token);
-            if (connection.getResponseCode() != 200 || !"image/jpeg".equals(connection.getContentType())) {
-                throw new IOException("Wallpaper unavailable");
+            if (connection.getResponseCode() != 200 || connection.getContentType() == null
+                    || !connection.getContentType().startsWith(contentType)) {
+                throw new IOException("Asset unavailable");
             }
             try (var stream = connection.getInputStream(); var bytes = new java.io.ByteArrayOutputStream()) {
                 byte[] buffer = new byte[8192];
                 for (int n; (n = stream.read(buffer)) != -1;) {
-                    if (bytes.size() + n > 1_000_000) throw new IOException("Wallpaper too large");
+                    if (bytes.size() + n > maxBytes) throw new IOException("Asset too large");
                     bytes.write(buffer, 0, n);
                 }
                 if (account != auth.getCurrentUser()) throw new IOException("Session changed");

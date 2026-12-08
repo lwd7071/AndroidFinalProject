@@ -384,6 +384,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
                 catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException unavailable) { }
             }
             db.clearAllTables();
+            if (owner != null) vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile.clear(context, owner);
             prefs.edit().remove("uid").commit();
             main.execute(() -> {
                 auth.signOut();

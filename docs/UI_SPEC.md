@@ -102,9 +102,10 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 4.4 Sheet đính kèm — Phase 3, trong `ChatFragment`
 
+- **Ảnh/tệp riêng tư.** Nút Đính kèm mở lựa chọn ảnh JPG/PNG/WebP hoặc tệp. Tệp tối đa 3 MiB, đi qua outbox và có trạng thái gửi. Nhấn tin đã gửi để xem ảnh trong Chat hoặc chọn nơi lưu tệp. Vercel kiểm tra quyền khi mở nội dung.
 - **Bố cục:** Material bottom sheet một tầng, các lựa chọn Ảnh, Camera, Ghi âm, Video, Tệp, Vị trí với icon và label; đóng bằng vuốt xuống hoặc Quay lại. Không che toàn bộ nội dung chat nếu không cần.
 - **Hành vi:** mỗi lựa chọn mở Android picker/permission/recording tương ứng. Chỉ xin quyền đúng lúc bấm; từ chối quyền có giải thích và đường vào Cài đặt khi bị từ chối vĩnh viễn.
-- **Trạng thái:** file quá 10/20 MB, voice <1 giây, vị trí null hoặc upload lỗi hiển thị lý do cụ thể, giữ draft text.
+- **Trạng thái.** Ảnh hoặc tệp quá 3 MiB, voice dưới 1 giây, dữ liệu vị trí rỗng hoặc upload lỗi đều hiển thị lý do và giữ bản nháp chữ.
 
 ## 5. Tạo và quản lý nhóm — Phase 2–3
 

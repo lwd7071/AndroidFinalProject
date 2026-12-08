@@ -10,6 +10,9 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.MessageEntity;
 
 /** Client of the TV4 message endpoint. Firebase Admin is only used by the server. */
@@ -58,11 +61,22 @@ public final class HttpMessageApi implements MessageApi {
             json.put("conversationId", message.conversationId());
             json.put("clientId", message.clientId());
             json.put("type", message.type());
-            json.put("text", message.text());
+            if ("IMAGE".equals(message.type()) || "FILE".equals(message.type())) {
+                if (message.localMediaPath() == null || !Files.isRegularFile(Paths.get(message.localMediaPath()))) {
+                    return new Reply(400, null);
+                }
+                var path = Paths.get(message.localMediaPath());
+                if (Files.size(path) > ChatAttachmentFile.MAX_BYTES) return new Reply(400, null);
+                connection.setRequestProperty("X-Convo-Media", "1");
+                json.put("fileName", message.fileName());
+                json.put("content", android.util.Base64.encodeToString(Files.readAllBytes(path), android.util.Base64.NO_WRAP));
+            } else json.put("text", message.text());
             if (message.replyToId() != null) json.put("replyToId", message.replyToId());
             if (peerUserId != null) json.put("peerUserId", peerUserId);
+            byte[] body = json.toString().getBytes(StandardCharsets.UTF_8);
+            connection.setFixedLengthStreamingMode(body.length);
             try (var stream = connection.getOutputStream()) {
-                stream.write(json.toString().getBytes(StandardCharsets.UTF_8));
+                stream.write(body);
             }
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) return new Reply(status, null);

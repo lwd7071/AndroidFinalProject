@@ -7,6 +7,7 @@ import { normalizeSearch, searchSnippet } from '../lib/message-search.js';
 import { createGroupsHandler } from '../lib/groups.js';
 import { createMessageActionsHandler } from '../lib/message-actions.js';
 import { createMessageHandler } from '../lib/messages.js';
+import { cloudinaryChatMedia, createChatMediaHandler, mediaLimit } from '../lib/chat-media.js';
 
 const route = 'direct_alice_bob';
 const clientId = 'd9428888-122b-4f1a-b6be-8a5f9a83c111';
@@ -121,15 +122,18 @@ function fixture(overrides = {}) {
   });
   const endpoint = createMessageHandler(getFirebase, { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) });
 
-  async function post({ body = draft, token = 'alice', contentType = 'application/json', method = 'POST', handler = endpoint } = {}) {
+  async function post({ body = draft, token = 'alice', contentType = 'application/json', method = 'POST', handler = endpoint,
+    media = false, query } = {}) {
     const raw = typeof body === 'string' ? body : JSON.stringify(body);
     const request = Readable.from([Buffer.from(raw)]);
     request.method = method;
+    request.query = query;
     request.headers = { 'content-type': contentType };
+    if (media) request.headers['x-convo-media'] = '1';
     if (token !== null) request.headers.authorization = `Bearer ${token}`;
     const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; },
       writeHead(status, headers) { this.status = status; Object.assign(this.headers, headers); },
-      end(body) { this.body = JSON.parse(body); } };
+      end(body) { this.body = Buffer.isBuffer(body) ? body : JSON.parse(body); } };
     await handler(request, response);
     return response;
   }
@@ -371,4 +375,106 @@ test('Vietnamese search maps normalized text back to the accented UTF-16 span', 
   const hit = searchSnippet(original, normalizeSearch('dang'));
   assert.equal(hit.text.slice(hit.start, hit.end), 'Đặng');
   assert.equal(searchSnippet(original, 'absent'), null);
+});
+
+test('attachment send verifies membership, rejects oversized files, and persists no Cloudinary URL', async () => {
+  const f = fixture();
+  const puts = [];
+  const cloud = { put: async (id, media) => puts.push([id, media.bytes]) };
+  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  const body = { conversationId: 'group', clientId, type: 'FILE', fileName: 'notes.txt',
+    content: Buffer.from('private file').toString('base64') };
+  const send = overrides => f.post({ body, handler, media: true, ...overrides });
+  assert.equal((await send({ token: 'outsider' })).status, 403);
+  assert.equal((await send({ body: { ...body, content: Buffer.alloc(mediaLimit + 1).toString('base64') } })).status, 400);
+  assert.equal(puts.length, 0);
+  assert.equal((await send()).status, 200);
+  assert.equal((await send()).body.created, false);
+  assert.equal((await send({ body: { ...body, content: 'YQ==' } })).status, 409);
+  assert.equal((await send({ body: { ...body, clientId: 'd9428888-122b-4f1a-b6be-8a5f9a83c199' } })).status, 429);
+  assert.equal(puts.length, 1);
+  assert.match(puts[0][0], /^convo_chat_[a-f0-9]{64}\.bin$/);
+  assert.equal(f.push.length, 1);
+  const row = f.documents.get(`conversations/group/messages/${clientId}`);
+  assert.equal(row.type, 'FILE');
+  assert.equal(row.fileName, 'notes.txt');
+  for (const privateField of ['assetId', 'mediaUrl', 'content']) assert.equal(row[privateField], undefined);
+});
+
+test('first DIRECT photo can recover an interrupted Cloudinary upload with the same asset ID', async () => {
+  const f = fixture();
+  const ids = [];
+  const cloud = { put: async (id, media) => {
+    ids.push(id);
+    assert.equal(media.format, 'png');
+    if (ids.length === 1) throw new Error('connection lost');
+  } };
+  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  const body = { conversationId: route, clientId, peerUserId: 'bob', type: 'IMAGE', fileName: 'photo.png',
+    content: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/5X8AAAAASUVORK5CYII=' };
+  const send = () => f.post({ body, handler, media: true });
+  assert.equal((await send()).status, 503);
+  assert.equal(f.documents.has(`conversations/${route}/messages/${clientId}`), false);
+  assert.equal((await send()).status, 200);
+  assert.equal(ids.length, 2);
+  assert.equal(ids[0], ids[1]);
+  assert.equal(f.documents.get(`conversations/${route}/messages/${clientId}`).type, 'IMAGE');
+  assert.equal(f.push.length, 1);
+});
+
+test('attachment download denies outsiders, removed members and tombstones', async () => {
+  const f = fixture();
+  const bytes = Buffer.from('file');
+  let gets = 0;
+  let revoke = false;
+  const cloud = {
+    put: async () => {},
+    get: async () => {
+      gets++;
+      if (revoke) f.documents.get('conversations/group').participantIds = ['alice', 'carol'];
+      return bytes;
+    },
+  };
+  const upload = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  assert.equal((await f.post({ handler: upload, media: true, body: { conversationId: 'group', clientId,
+    type: 'FILE', fileName: 'file.txt', content: bytes.toString('base64') } })).status, 200);
+  const handler = createChatMediaHandler(f.getFirebase, () => cloud);
+  const download = token => f.post({ handler, method: 'GET', token, query: { id: 'group', clientId } });
+  assert.equal((await download(null)).status, 401);
+  assert.equal((await download('outsider')).status, 403);
+  assert.equal(gets, 0);
+  const allowed = await download('bob');
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers['Cache-Control'], 'private, no-store');
+  assert.deepEqual(allowed.body, bytes);
+  revoke = true;
+  assert.equal((await download('bob')).status, 403);
+  assert.equal((await download('bob')).status, 403);
+  assert.equal(gets, 2);
+  const actions = createMessageActionsHandler(f.getFirebase, () => savedAt.toMillis());
+  assert.equal((await f.post({ handler: actions, body: { id: 'group', clientId, operationId: 'unsend-file',
+    action: 'unsend', expectedVersion: 0 } })).status, 200);
+  assert.equal((await download('carol')).status, 403);
+  assert.equal(gets, 2);
+});
+
+test('file storage uses authenticated Cloudinary raw upload and server-side signed download', async () => {
+  const id = `convo_chat_${'a'.repeat(64)}.bin`;
+  const bytes = Buffer.from('test attachment');
+  const calls = [];
+  const cloud = cloudinaryChatMedia({ CLOUDINARY_CLOUD_NAME: 'test', CLOUDINARY_API_KEY: 'fixture-key',
+    CLOUDINARY_API_SECRET: 'fixture-secret' }, async (url, options) => {
+    calls.push([new URL(url), options]);
+    return options.method === 'POST' ? Response.json({ public_id: id, type: 'authenticated', resource_type: 'raw' })
+      : new Response(bytes);
+  });
+  await cloud.put(id, { bytes, format: null });
+  assert.deepEqual(await cloud.get(id, null), bytes);
+  assert.equal(calls[0][0].pathname, '/v1_1/test/raw/upload');
+  assert.equal(calls[0][1].body.get('type'), 'authenticated');
+  assert.match(calls[0][1].body.get('signature'), /^[a-f0-9]{64}$/);
+  assert.equal(calls[0][1].body.has('upload_preset'), false);
+  assert.equal(calls[1][0].pathname, '/v1_1/test/raw/download');
+  assert.equal(calls[1][0].searchParams.get('type'), 'authenticated');
+  assert.match(calls[1][0].searchParams.get('signature'), /^[a-f0-9]{64}$/);
 });

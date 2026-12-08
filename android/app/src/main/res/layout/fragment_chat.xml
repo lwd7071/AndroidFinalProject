@@ -57,6 +57,10 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false"
         android:paddingTop="@dimen/spacing_4" android:paddingBottom="@dimen/spacing_8">
+        <com.google.android.material.button.MaterialButton android:id="@+id/chat_attach"
+            style="?attr/borderlessButtonStyle" android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min" android:insetTop="0dp" android:insetBottom="0dp"
+            android:text="+" android:contentDescription="@string/chat_attach" android:visibility="gone" />
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Widget.Chat.Input" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"

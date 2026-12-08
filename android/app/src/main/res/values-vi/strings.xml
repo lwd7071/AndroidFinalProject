@@ -146,5 +146,13 @@
     <string name="chat_new_count">%1$d tin mới</string>
     <string name="chat_unread_separator">Tin nhắn chưa đọc</string>
     <string name="chat_info">Thông tin hội thoại</string>
+    <string name="chat_attach">Đính kèm ảnh hoặc tệp</string>
+    <string name="chat_send_image">Chọn ảnh</string>
+    <string name="chat_send_file">Chọn tệp</string>
+    <string name="chat_image_bubble">Ảnh · %1$s</string>
+    <string name="chat_file_bubble">Tệp · %1$s</string>
+    <string name="chat_file_saved">Đã lưu tệp</string>
+    <string name="chat_media_pick_error">Không thể đính kèm. Hãy chọn tệp có thể đọc và tối đa 3 MiB.</string>
+    <string name="chat_media_error">Không thể mở hoặc lưu tệp đính kèm này.</string>
     <string name="chat_demo_notice">Chat demo · Tin nhắn chỉ ở màn này</string>
 </resources>

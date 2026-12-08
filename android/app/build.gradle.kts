@@ -34,8 +34,6 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "CLOUDINARY_CLOUD_NAME", configValue("CLOUDINARY_CLOUD_NAME"))
-        buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", configValue("CLOUDINARY_UPLOAD_PRESET"))
         buildConfigField("String", "MESSAGE_API_BASE_URL", configValue("MESSAGE_API_BASE_URL"))
         buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
         buildConfigField("boolean", "PHASE2_LOCAL_API", "false")
