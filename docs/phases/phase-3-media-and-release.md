@@ -7,12 +7,12 @@
 | TV1 | Mở rộng Room/outbox cho `localMediaPath` và `mediaUrl`, bảo đảm retry API không upload lại; kiểm tra migration/schema, build release và đóng gói. | Media outbox offline, app restart giữa upload/API, DAO + lint. |
 | TV2 | Photo Picker và sửa avatar hồ sơ bằng `MediaRepository`; hoàn thiện EN/VI, dark mode, báo cáo Word và khai báo AI cùng cả nhóm. | Avatar đổi trên hai máy; đăng xuất/đăng nhập vẫn hiển thị đúng. |
 | TV3 | Bubble ảnh/voice/video/file/location, preview/viewer, chia sẻ/sao chép tin, layout xoay màn hình/tablet, kịch bản demo 2 máy. | Espresso luồng chat, nội dung hiển thị EN/VI, deep link. |
-| TV4 | Cloudinary `auto/upload`, `MediaFileHelper` 10/20 MB, camera `FileProvider`, `AudioRecorder`/`AudioPlayer`, Media3, `LocationMapFragment`, `ACTION_DIAL`; bàn giao helper upload cho TV2/TV3. | Audio <1s, file quá dung lượng, URI bị thu hồi, quyền camera/location bị từ chối. |
+| TV4 | Vercel ký upload và kiểm tra tải ảnh/tệp riêng tư; camera `FileProvider`, `AudioRecorder`/`AudioPlayer`, Media3, `LocationMapFragment`, `ACTION_DIAL`; bàn giao cấu hình test cho TV2/TV3. | Quyền tải ảnh/tệp, file quá dung lượng, URI bị thu hồi, audio <1s, quyền camera/location bị từ chối. |
 
 ## Quy tắc tích hợp
 
-- File được copy vào `pending_media/` trước khi enqueue. Upload thành công thì lưu `secure_url` vào Room, sau đó gửi **cùng `clientId`** qua Vercel API. API lỗi không upload lại; message đã có trên Firestore thì đánh dấu `SENT` và dọn file tạm.
-- Unsigned Cloudinary preset dùng `allowed_formats` và không cho client chọn `public_id`. Mức 10 MB (ảnh/file) và 20 MB (audio/video) chỉ được kiểm tra trong Android; Cloudinary không có giới hạn dung lượng theo từng preset.
+- Ảnh/tệp được copy vào thư mục nội bộ trước khi enqueue. Worker giữ `clientId` khi retry; Vercel giữ cùng định danh Cloudinary để lần gửi lại không tạo thêm asset hoặc message. Khi gửi thành công, app dọn bản tạm.
+- Ảnh/tệp riêng tư trong Chat đi qua Vercel với Cloudinary `authenticated`. Luồng này giới hạn 3 MiB trên cả Android và server theo giới hạn request của Vercel. Media khác tiếp tục theo phân công Phase 3. [Hợp đồng và ca kiểm tra ảnh/tệp riêng tư](../../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat)
 - Avatar bắt đầu được nghiệm thu ở Phase 3; ảnh nhóm có thể dùng cùng helper. Không thêm private key Vercel/Firebase Admin vào APK hoặc ZIP.
 
 ## Nghiệm thu và nộp

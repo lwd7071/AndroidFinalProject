@@ -1,6 +1,7 @@
 package vn.edu.lwd7071.androidfinalproject.data.repository;
 
 import android.content.Context;
+import android.net.Uri;
 import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -25,6 +26,7 @@ import java.util.concurrent.FutureTask;
 import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.core.AppExecutors;
 import vn.edu.lwd7071.androidfinalproject.core.NetworkMonitor;
+import vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatSyncState;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity;
@@ -32,6 +34,7 @@ import vn.edu.lwd7071.androidfinalproject.data.local.entity.MessageEntity;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.UserEntity;
 import vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote;
 import vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote.Position;
+import vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi;
 import vn.edu.lwd7071.androidfinalproject.data.remote.MessageApi;
 import vn.edu.lwd7071.androidfinalproject.data.worker.OutboxDelivery;
 import vn.edu.lwd7071.androidfinalproject.data.worker.OutboxQueue;
@@ -447,6 +450,16 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             reply(callback, failure("INVALID_PAYLOAD"));
             return;
         }
+        enqueueMessage(conversationId, body, "TEXT", replyToId, null, null, callback);
+    }
+
+    public void sendAttachment(Context context, String conversationId, Uri uri, boolean image, String replyToId,
+            ResultCallback<String> callback) {
+        enqueueMessage(conversationId, null, image ? "IMAGE" : "FILE", replyToId, context, uri, callback);
+    }
+
+    private void enqueueMessage(String conversationId, String text, String type, String replyToId, Context context,
+            Uri source, ResultCallback<String> callback) {
         if (!api.configured()) {
             reply(callback, failure("API_UNCONFIGURED"));
             return;
@@ -457,6 +470,8 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 reply(callback, failure("SESSION_CHANGED"));
                 return;
             }
+            ChatAttachmentFile.Staged staged = null;
+            boolean saved = false;
             try {
                 var room = db.conversations().find(conversationId);
                 UserEntity sender = db.users().find(owner.uid());
@@ -465,17 +480,53 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     return;
                 }
                 String id = UUID.randomUUID().toString();
+                if (source != null) staged = ChatAttachmentFile.stage(context, owner.uid(), id, source);
+                if (!current(owner)) {
+                    reply(callback, failure("SESSION_CHANGED"));
+                    return;
+                }
+                String body = staged == null ? text : staged.name();
+                String path = staged == null ? null : staged.file().getPath();
+                Long size = staged == null ? null : staged.bytes();
                 long now = System.currentTimeMillis();
                 db.runInTransaction(() -> {
                     db.messages().insertIfAbsent(new MessageEntity(id, conversationId, owner.uid(),
-                            sender.displayName(), "TEXT", body, null, null, null, null, null, null, null, null,
+                            sender.displayName(), type, body, null, path, source == null ? null : body, size, null, null, null, null,
                             now, null, "SENDING", 0, null, null, 0, null, null, replyToId));
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });
+                saved = true;
                 schedule(owner, id);
                 replyFor(owner, callback, new ApiResult.Success<>(id));
+            } catch (IOException unreadable) {
+                reply(callback, failure("INVALID_ATTACHMENT"));
             } catch (RuntimeException storage) {
                 reply(callback, failure("STORAGE_ERROR"));
+            } finally {
+                if (!saved && staged != null) ChatAttachmentFile.discard(staged.file().getPath());
+            }
+        });
+    }
+
+    public void downloadAttachment(String conversationId, String clientId, boolean image, Context context,
+            Uri destination, ResultCallback<byte[]> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                if (!current(owner)) return;
+                var api = new ConversationApi(auth, vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "chat-media");
+                byte[] bytes = api.attachment(conversationId, clientId, owner.user(), image);
+                if (!current(owner)) return;
+                if (destination != null) {
+                    try (var output = context.getContentResolver().openOutputStream(destination, "wt")) {
+                        if (output == null) throw new IOException("Destination unavailable");
+                        output.write(bytes);
+                    }
+                }
+                replyFor(owner, callback, new ApiResult.Success<>(destination == null ? bytes : null));
+            } catch (Exception unavailable) {
+                replyFor(owner, callback, failure("ATTACHMENT_UNAVAILABLE"));
             }
         });
     }
@@ -631,6 +682,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 return null;
             });
             if (decision.status() == OutboxDelivery.Status.SENT) {
+                ChatAttachmentFile.discard(row.localMediaPath());
                 main.execute(() -> { if (current(owner)) syncAll(null); });
             }
             return retry;

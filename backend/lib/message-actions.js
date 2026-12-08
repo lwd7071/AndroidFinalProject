@@ -57,7 +57,9 @@ async function changeMessage({ db, serverTimestamp }, uid, input, now) {
       tx.create(operation, { uid, fingerprint, version: version + 1 });
       return { version: version + 1 };
     }
-    if (message.get('senderId') !== uid || message.get('type') !== 'TEXT') return denied;
+    const type = message.get('type');
+    if (message.get('senderId') !== uid || !['TEXT', 'IMAGE', 'FILE'].includes(type)
+        || (input.action === 'edit' && type !== 'TEXT')) return denied;
     if (version !== input.expectedVersion) return conflict;
     const createdAt = message.get('createdAt');
     const editing = input.action === 'edit';
@@ -69,7 +71,8 @@ async function changeMessage({ db, serverTimestamp }, uid, input, now) {
     const original = await tx.get(request);
     if (!original.exists) tx.create(request, { fingerprint: originalPayload(message.get('text'), message.get('replyToId')) });
     const changes = editing ? { text: input.text, editedAt: stamp }
-      : { text: null, unsentAt: stamp, replyToId: null, reactions: {}, pinnedAt: null };
+      : { text: null, unsentAt: stamp, replyToId: null, reactions: {}, pinnedAt: null,
+        ...(type === 'TEXT' ? {} : { fileName: null, fileSize: null, mediaUrl: null }) };
     tx.update(target, { ...changes, version: version + 1, updatedAt: stamp });
     const previewId = header.get('lastMessageId');
     const legacyPreview = previewId == null && header.get('lastMessageAt')?.isEqual(createdAt)

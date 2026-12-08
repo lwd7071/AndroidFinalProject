@@ -52,7 +52,8 @@ Triển khai Vercel từ `backend/` với Firebase Admin của đúng môi trư�
 
 | API | Hành vi |
 |---|---|
-| `POST /api/messages` | Gửi tin chữ, tùy chọn `replyToId`. Khóa chống trùng là `clientId`. |
+| `POST /api/messages` | Gửi tin chữ, ảnh hoặc tệp, tùy chọn `replyToId`. Khóa chống trùng là `clientId`. |
+| `GET /api/chat-media?id=…&clientId=…` | Trả ảnh hoặc tệp của một tin còn hiệu lực sau khi xác thực Firebase và kiểm tra quyền vào phòng. |
 | `POST /api/groups` | Thành viên, quyền quản trị, tạo/đổi tên nhóm và rời nhóm. |
 | `POST /api/message-actions` | Sửa, thu hồi, reaction và ghim tin. Dùng `operationId` để thử lại an toàn và `expectedVersion` cho sửa/thu hồi. |
 | `POST /api/conversation-preferences` | Ghim phòng, mute, archive, xóa phía mình và dọn lịch sử. |
@@ -60,6 +61,14 @@ Triển khai Vercel từ `backend/` với Firebase Admin của đúng môi trư�
 | `PATCH /api/appearance` | Áp dụng chủ đề và hình nền theo phiên bản. Android cũng có thể dùng POST. |
 | `POST /api/wallpaper` | Upload JPEG đã nén. Server trả ID asset dùng khi áp dụng giao diện. |
 | `GET /api/wallpaper?id=…&assetId=…` | Tải ảnh nền đang áp dụng qua xác thực Firebase của thành viên. |
+
+### Ảnh và tệp riêng tư trong Chat
+
+Android đặt `MESSAGE_API_BASE_URL` theo URL Vercel của môi trường test. Vercel dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` để upload kiểu `authenticated`. Hai thuộc tính Cloudinary cũ trong `android/local.properties` có thể bỏ. Luồng Chat dùng chữ ký do server tạo.
+
+Nút đính kèm chọn JPG, PNG, WebP hoặc tệp từ thiết bị. WorkManager gửi `IMAGE` hoặc `FILE` với header `X-Convo-Media: 1`, `fileName` và `content` Base64. Giới hạn 3 MiB mỗi tệp trên Android và backend để JSON nằm dưới giới hạn Vercel mặc định. Server giữ định danh asset nội bộ trong `messageRequests`. Firestore message và FCM không chứa URL Cloudinary. Khi bấm mở ảnh hoặc lưu tệp, Android gọi API qua Firebase ID token. Server kiểm tra quyền trước và sau khi lấy dữ liệu, chặn tin đã thu hồi và trả `Cache-Control: private, no-store`.
+
+Nghiệm thu trên môi trường test với hai thành viên và một tài khoản ngoài phòng. Xác nhận ảnh và tệp tải được với thành viên, nhận `403` với tài khoản ngoài phòng hoặc vừa bị xóa, và URL Cloudinary thông thường không truy cập được. Gửi lại cùng `clientId` phải giữ một tin. Việc thu hồi chặn truy cập trên API. Bản sao mà thành viên đã chủ động lưu trước đó vẫn nằm ngoài quyền gỡ của Convo. Chỉ vô hiệu hóa preset `unsigned` cũ sau khi xác nhận các bản cài đặt và tính năng đang dùng nó đã chuyển sang luồng mới.
 
 ### Ảnh nền Cloudinary
 

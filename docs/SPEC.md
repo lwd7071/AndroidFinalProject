@@ -41,7 +41,7 @@ Kiến trúc Android bám sát giáo trình Session 1 → Session 7; Firebase, C
 | **Background & Outbox** | **WorkManager** (`SendMessageWorker`) | Outbox retry tối đa **3 lần** (`BackoffPolicy.EXPONENTIAL`), `NetworkType.CONNECTED` |
 | **Auth & Realtime DB** | **Firebase Authentication** + **Cloud Firestore** (Spark) | Email/Password + SĐT lưu Firestore; Server `Timestamp`; Realtime qua `SnapshotListener`; Paging 50 tin |
 | **API gửi tin & Push** | **Vercel Function** (Node.js, Firebase Admin SDK) + **Firebase Cloud Messaging** | Android gọi HTTPS API bằng Firebase ID token. Vercel ghi tin TEXT vào Firestore và gửi FCM ở Phase 2. Media và vị trí được bật ở Phase 3. |
-| **Upload Media** | **Cloudinary REST API** gọi qua **Retrofit 2 + OkHttp 4 + Gson** | Unsigned upload preset qua endpoint `auto/upload` (Ảnh/File `<= 10MB`, Video/Audio `<= 20MB`), trả về `secure_url` |
+| **Upload ảnh và tệp Chat** | **Vercel API + Cloudinary REST API** | Vercel xác thực Firebase và ký upload loại `authenticated`. Giới hạn hiện tại 3 MiB mỗi tệp. |
 | **Ảnh, Audio, Video** | **Glide** (ảnh), `PickVisualMedia`, `TakePicture` (`FileProvider`), `MediaRecorder` (`.m4a`), `MediaPlayer` / **Media3 ExoPlayer** | Giải phóng recorder/player trong `onStop()` / `finally` |
 | **Bản đồ & Vị trí** | `play-services-location` (`FusedLocationProviderClient`) + `play-services-maps` (`SupportMapFragment`) | `MAPS_API_KEY` lưu trong `local.properties` |
 | **Testing & Quality** | **JUnit 4**, **Mockito**, `InstantTaskExecutorRule`, **FakeRepository**, `room-testing`, **Espresso** (`espresso-contrib`), **StrictMode**, **LeakCanary** (debug), **Android Lint** | Không dùng `Thread.sleep()` trong test |
@@ -370,18 +370,14 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
     - Trong phòng nhóm: tin nhắn đến hiển thị tên và avatar người gửi.
     - Màn thông tin nhóm: xem danh sách thành viên, thêm thành viên mới, đổi tên/ảnh nhóm, tự rời nhóm (xóa `myUid` khỏi `participantIds`), và xóa thành viên khác (chỉ khi `myUid` nằm trong `adminIds`).
 
-### 6.4 Tin nhắn Multimedia & File (HTTP Upload Cloudinary trước → Gửi URL)
-  - **Giới hạn dung lượng phía Android (`MediaFileHelper`):**
-  - **Ảnh (`IMAGE`):** Nén về tối đa cạnh `1600px`, chất lượng JPEG `80%`, tự sửa góc xoay EXIF bằng `ExifInterface`; kiểm tra file sau nén **tối đa 10 MB**.
-  - **File đính kèm (`FILE`):** Kiểm tra dung lượng **tối đa 10 MB** để giữ thời gian upload phù hợp lúc demo.
-  - **Video (`VIDEO`) & Tin nhắn thoại (`AUDIO` `.m4a`):** Kiểm tra dung lượng **tối đa 20 MB** để upload ổn định khi demo.
-  - Nếu vượt giới hạn dung lượng, báo `Snackbar` ngay trên UI và không đưa vào Outbox.
-  - Unsigned Cloudinary preset phải giới hạn định dạng bằng `allowed_formats` và tắt chọn `public_id` từ client. Cloudinary **không hỗ trợ giới hạn dung lượng theo từng preset**; mức 10/20 MB là kiểm tra phía Android, không phải rào chắn bảo mật server.
-- **Quy trình gửi thống nhất qua Endpoint `auto/upload` (Online & Offline cùng 1 luồng):**
-  1. Copy file từ `Uri` (`ContentResolver`) vào thư mục nội bộ `getFilesDir()/pending_media/` để không mất quyền đọc URI sau khi đóng app.
+### 6.4 Tin nhắn Multimedia & File
+  - **Ảnh (`IMAGE`) và tệp (`FILE`):** Android và backend giới hạn tối đa 3 MiB. Luồng ảnh nhận JPG, PNG và WebP. Tệp hoặc ảnh vượt giới hạn hiện Snackbar trước khi vào outbox.
+  - **Video (`VIDEO`) và tin thoại (`AUDIO` `.m4a`):** Hạng mục Phase 3 riêng, với mục tiêu tối đa 20 MB.
+- **Quy trình gửi ảnh và tệp khi online hoặc offline.**
+  1. Copy file từ `Uri` (`ContentResolver`) vào thư mục nội bộ để Worker không phụ thuộc quyền đọc URI sau khi đóng app.
   2. Tạo `MessageEntity` (`clientId` UUID, `status = SENDING`, `localMediaPath = ...`) và lưu ngay vào Room → Bong bóng hiển thị lập tức trên màn hình chat.
   3. Enqueue `SendMessageWorker(clientId)`.
-   4. `SendMessageWorker` chạy khi có mạng: upload file từ `localMediaPath` lên **Cloudinary** qua **`@Multipart @POST("v1_1/{cloudName}/auto/upload")`** với unsigned preset → lấy `secure_url` → gọi **`POST /api/messages`** trên Vercel bằng Firebase ID token và `clientId`. API kiểm tra quyền, ghi Firestore, gửi FCM đến thiết bị người nhận; chỉ sau khi API xác nhận message đã tồn tại trên server mới cập nhật Room `status = SENT`. Nếu upload thành công nhưng API lỗi, retry dùng lại `mediaUrl` đã lưu trong Room, không upload lại file.
+  4. `SendMessageWorker` gọi `POST /api/messages` với Firebase ID token và cùng `clientId`. Vercel kiểm tra quyền, ký upload Cloudinary `authenticated`, ghi Firestore rồi gửi FCM. App cập nhật `SENT` sau khi xác nhận và dọn file tạm. Retry dùng lại định danh asset phía server. Khi mở ảnh hoặc lưu tệp, app gọi `GET /api/chat-media`; Vercel kiểm tra quyền thành viên trước khi trả dữ liệu. [Hợp đồng API tin nhắn](CONTRACTS.md#2-api-vercel-post-apimessages)
 - **Chi tiết từng loại Media:**
   - **Ảnh từ thư viện:** `ActivityResultContracts.PickVisualMedia` (không xin quyền storage).
   - **Chụp ảnh Camera:** Xin `CAMERA` qua `PermissionRequester` → `ActivityResultContracts.TakePicture` ghi vào URI từ `FileProvider`.
@@ -472,7 +468,7 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
    - Toàn bộ request Firebase & Cloudinary bắt buộc chạy qua **HTTPS** (`cleartextTrafficPermitted="false"`).
    - Firebase Admin private key chỉ đặt trong biến môi trường Vercel; không đưa vào `android/`, Git, `.zip` hoặc response API. Vercel xác thực ID token cho mọi request và không tin `senderId` do client gửi. Vercel Function chạy theo HTTP request, không phải Firestore trigger; Firebase Spark không cần bật Cloud Functions.
    - **Quản lý `local.properties` không làm gãy Gradle khi nộp bài:**
-     - Commit sẵn file mẫu `android/local.properties.example` (ghi rõ `MAPS_API_KEY=`, `CLOUDINARY_CLOUD_NAME=`, `CLOUDINARY_UPLOAD_PRESET=`, `MESSAGE_API_BASE_URL=`).
+     - Commit sẵn file mẫu `android/local.properties.example` với `MAPS_API_KEY` và `MESSAGE_API_BASE_URL`. Cấu hình Cloudinary dành cho Chat đặt trên Vercel.
      - File thật `android/local.properties` nằm trong `.gitignore` (không nộp trong `.zip`).
      - Trong `android/app/build.gradle.kts`, mọi lệnh đọc `localProperties.getProperty(...)` **bắt buộc có fallback chuỗi rỗng `?: ""`** để khi giảng viên giải nén `.zip` và chạy `./gradlew testDebugUnitTest` hoặc `./gradlew lint` thì project vẫn Sync và Pass 100% mà không cần tạo `local.properties`.
      - Khi nhóm đăng ký Firebase thật, dùng `android/app/google-services.json` khớp `applicationId` và cấu hình API key theo hướng dẫn Firebase. Gradle chỉ áp dụng plugin Google Services khi có file này. Bản debug có thể bật Emulator Suite bằng `-PuseFirebaseEmulators=true` để kiểm thử trước khi có cấu hình Firebase thật.
