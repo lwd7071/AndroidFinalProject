@@ -42,7 +42,8 @@ public final class AppContainer {
         database = BuildConfig.DEMO_INBOX
                 ? Room.inMemoryDatabaseBuilder(this.context, ChatDatabase.class).build()
                 : Room.databaseBuilder(this.context, ChatDatabase.class, "chat.db")
-                        .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3).build();
+                        .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3,
+                                ChatDatabase.MIGRATION_3_4).build();
         if (BuildConfig.DEMO_INBOX) executors.diskIO().execute(() -> InboxDemoData.seed(database));
         userRepository = new CachedUserRepository(database);
         inboxRepository = new CachedInboxRepository(database.conversations());
@@ -66,8 +67,13 @@ public final class AppContainer {
                     context, auth(), firestore(), database, executors.diskIO(), executors.mainThread());
             var repository = chat();
             if (repository != null) {
-                accounts.observeSession().observeForever(state ->
-                        repository.setSession(state == SessionState.READY ? auth().getCurrentUser() : null));
+                accounts.observeSession().observeForever(state -> {
+                    repository.setSession(state == SessionState.READY ? auth().getCurrentUser() : null);
+                    if (state == SessionState.READY && !BuildConfig.USE_FIREBASE_EMULATORS) {
+                        com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
+                                .addOnSuccessListener(this::registerPushToken);
+                    }
+                });
             }
         }
         return accounts;
@@ -81,6 +87,19 @@ public final class AppContainer {
             inboxRepository.setChat(chat);
         }
         return chat;
+    }
+
+    public void registerPushToken(String token) {
+        if (BuildConfig.DEMO_INBOX || BuildConfig.USE_FIREBASE_EMULATORS || !isFirebaseConfigured()) return;
+        if (accounts().observeSession().getValue() != SessionState.READY) return;
+        var user = auth().getCurrentUser();
+        if (user != null) {
+            var fields = new java.util.HashMap<String, Object>();
+            fields.put("fcmToken", token);
+            fields.put("updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+            vn.edu.lwd7071.androidfinalproject.data.remote.PushDevice.reference(context, firestore(), user.getUid())
+                    .set(fields);
+        }
     }
 
     public void startConfiguredSession() {

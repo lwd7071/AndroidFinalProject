@@ -7,6 +7,10 @@ import com.google.firebase.messaging.RemoteMessage;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 
 public final class ChatMessagingService extends FirebaseMessagingService {
+    @Override public void onNewToken(@NonNull String token) {
+        ((ChatApplication) getApplication()).container().registerPushToken(token);
+    }
+
     @Override public void onMessageReceived(@NonNull RemoteMessage message) {
         var data = message.getData();
         try {

@@ -69,12 +69,16 @@ public final class ConversationListFragment extends Fragment {
                 results.set(OPEN_CONVERSATION_RESULT, null);
             });
         }
+        var chat = app.container().chat();
+        boolean managesInbox = chat != null && chat.canDeliver();
         var adapter = new InboxAdapter(id -> {
             if (nav.getCurrentDestination() != null && nav.getCurrentDestination().getId() == R.id.inboxFragment) {
                 if (pane != null) model.selectConversation(id);
                 else nav.navigate(ConversationListFragmentDirections.actionInboxToConversation(id));
             }
-        });
+        }, managesInbox ? row -> showConversationActions(chat, row) : null);
+        binding.inboxArchived.setVisibility(managesInbox ? View.VISIBLE : View.GONE);
+        binding.inboxArchived.setOnClickListener(v -> model.toggleArchived());
         adapter.setStateRestorationPolicy(androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
         binding.inboxList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.inboxList.setAdapter(adapter);
@@ -116,14 +120,47 @@ public final class ConversationListFragment extends Fragment {
         model.screen().observe(getViewLifecycleOwner(), next -> {
             screen = next;
             adapter.submitList(next.items());
+            binding.inboxArchived.setText(next.archived() ? R.string.inbox_return : R.string.inbox_archived);
             binding.inboxRefresh.setRefreshing(next.refreshing());
             binding.inboxRetry.setVisibility(next.failed() && model.canRefresh() ? View.VISIBLE : View.GONE);
             binding.inboxProgress.setVisibility(next.loading() ? View.VISIBLE : View.GONE);
             boolean empty = !next.loading() && next.items().isEmpty();
             binding.inboxStatus.setVisibility(empty ? View.VISIBLE : View.GONE);
             binding.inboxStatus.setText(next.failed() && !next.hasCache() ? R.string.inbox_error
-                    : next.filtered() ? R.string.inbox_no_matches : R.string.inbox_empty);
+                    : next.filtered() ? R.string.inbox_no_matches
+                    : next.archived() ? R.string.inbox_archived_empty : R.string.inbox_empty);
             updateBanner();
+        });
+    }
+
+    private void showConversationActions(vn.edu.lwd7071.androidfinalproject.data.repository.ChatRepository chat,
+            vn.edu.lwd7071.androidfinalproject.model.InboxItem room) {
+        boolean pinned = room.pinnedAtMs() > 0;
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle(room.title())
+                .setItems(new CharSequence[] {
+                    getText(pinned ? R.string.inbox_unpin : R.string.inbox_pin),
+                    getText(room.archived() ? R.string.inbox_unarchive : R.string.inbox_archive),
+                    getText(R.string.inbox_mute)
+                }, (dialog, index) -> {
+                    if (index == 0) updatePreference(chat, room, "pin", !pinned);
+                    else if (index == 1) updatePreference(chat, room, "archive", !room.archived());
+                    else new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(R.string.inbox_mute).setItems(new CharSequence[] {
+                                getText(R.string.inbox_unmute), getText(R.string.inbox_mute_hour),
+                                getText(R.string.inbox_mute_eight), getText(R.string.inbox_mute_day),
+                                getText(R.string.inbox_mute_forever)
+                            }, (which, duration) -> updatePreference(chat, room, "mute",
+                                    new int[]{0, 1, 8, 24, -1}[duration])).show();
+                }).show();
+    }
+
+    private void updatePreference(vn.edu.lwd7071.androidfinalproject.data.repository.ChatRepository chat,
+            vn.edu.lwd7071.androidfinalproject.model.InboxItem room, String action, Object value) {
+        chat.changePreference(room.conversationId(), action, value, result -> {
+            if (binding != null && result instanceof vn.edu.lwd7071.androidfinalproject.core.ApiResult.Failure<?>) {
+                com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), R.string.chat_action_error,
+                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+            }
         });
     }
 

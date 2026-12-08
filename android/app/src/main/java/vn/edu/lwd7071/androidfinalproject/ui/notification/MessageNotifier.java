@@ -80,7 +80,11 @@ public final class MessageNotifier {
         if (uid == null || !notificationsAllowed(app)) return;
         // Firestore permits this direct server read only for members of the parent conversation.
         DocumentSnapshot message = new ChatRemote(app.container().firestore()).cursor(conversationId, clientId);
-        if (message == null) return;
+        if (message == null || message.get("unsentAt") != null || "SYSTEM".equals(message.getString("type"))) return;
+        var preference = ChatRemote.waitFor(app.container().firestore().collection("users").document(uid)
+                .collection("conversationPrefs").document(conversationId).get(Source.SERVER));
+        Long muted = preference.getLong("muteUntilMs");
+        if (muted != null && (muted == -1 || muted > System.currentTimeMillis())) return;
         String sender = message.get("senderId") instanceof String value ? value : null;
         app.container().executors().mainThread().execute(() -> {
             Foreground open = foreground;

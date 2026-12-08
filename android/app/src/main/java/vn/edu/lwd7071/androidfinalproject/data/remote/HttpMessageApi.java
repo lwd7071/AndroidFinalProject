@@ -21,10 +21,10 @@ public final class HttpMessageApi implements MessageApi {
     }
 
     public HttpMessageApi(String baseUrl, boolean allowLocalFixture) {
-        endpoint = endpoint(baseUrl, allowLocalFixture);
+        endpoint = endpoint(baseUrl, allowLocalFixture, "messages");
     }
 
-    private static URL endpoint(String baseUrl, boolean allowLocalFixture) {
+    static URL endpoint(String baseUrl, boolean allowLocalFixture, String path) {
         try {
             URI base = URI.create(baseUrl.trim());
             boolean loopbackFixture = allowLocalFixture && "http".equalsIgnoreCase(base.getScheme())
@@ -33,7 +33,7 @@ public final class HttpMessageApi implements MessageApi {
                     || base.getUserInfo() != null || base.getQuery() != null || base.getFragment() != null) {
                 return null;
             }
-            return new URL(base.toString().replaceAll("/+$", "") + "/api/messages");
+            return new URL(base.toString().replaceAll("/+$", "") + "/api/" + path);
         } catch (IllegalArgumentException | MalformedURLException invalid) {
             return null;
         }
@@ -59,6 +59,7 @@ public final class HttpMessageApi implements MessageApi {
             json.put("clientId", message.clientId());
             json.put("type", message.type());
             json.put("text", message.text());
+            if (message.replyToId() != null) json.put("replyToId", message.replyToId());
             if (peerUserId != null) json.put("peerUserId", peerUserId);
             try (var stream = connection.getOutputStream()) {
                 stream.write(json.toString().getBytes(StandardCharsets.UTF_8));
@@ -82,12 +83,16 @@ public final class HttpMessageApi implements MessageApi {
         }
     }
 
-    private static String readReceipt(InputStream stream) throws IOException {
+    static String readReceipt(InputStream stream) throws IOException {
+        return readJson(stream, 16_384);
+    }
+
+    static String readJson(InputStream stream, int limit) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         byte[] chunk = new byte[1024];
         int count;
         while ((count = stream.read(chunk)) != -1) {
-            if (buffer.size() + count > 16_384) throw new IOException("Message receipt is too large");
+            if (buffer.size() + count > limit) throw new IOException("Message receipt is too large");
             buffer.write(chunk, 0, count);
         }
         return new String(buffer.toByteArray(), StandardCharsets.UTF_8);

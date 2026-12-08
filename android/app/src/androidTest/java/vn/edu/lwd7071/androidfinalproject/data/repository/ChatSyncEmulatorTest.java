@@ -5,13 +5,10 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.android.gms.tasks.Tasks;
-import com.google.firebase.firestore.FieldValue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.HashMap;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -56,16 +53,7 @@ public final class ChatSyncEmulatorTest {
                 "phase2-emulator-only")).getUser();
         try {
             String uid = owner.getUid();
-            String id = UUID.randomUUID().toString();
-            var group = new HashMap<String, Object>();
-            group.put("id", id);
-            group.put("type", "GROUP");
-            group.put("title", "New group");
-            group.put("participantIds", Arrays.asList(uid, PEER, "phase2-third-member"));
-            group.put("adminIds", Arrays.asList(uid));
-            group.put("createdAt", FieldValue.serverTimestamp());
-            ChatRemote.waitFor(firestore.collection("conversations").document(id).set(group));
-
+            String id = "phase2-fixture-empty";
             var header = new ChatRemote(firestore).rooms(uid).stream()
                     .filter(row -> id.equals(row.room().id())).findFirst().get();
             assertEquals(0L, header.room().lastMessageAt());

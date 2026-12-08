@@ -40,6 +40,7 @@ android {
         buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
         buildConfigField("boolean", "PHASE2_LOCAL_API", "false")
         buildConfigField("boolean", "DEMO_INBOX", "false")
+        buildConfigField("boolean", "PHOTO_WALLPAPERS", (localProperties.getProperty("PHOTO_WALLPAPERS") == "true").toString())
         manifestPlaceholders["mapsApiKey"] = localProperties.getProperty("MAPS_API_KEY") ?: ""
     }
 

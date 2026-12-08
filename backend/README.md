@@ -44,3 +44,25 @@ Lần đầu mong đợi `200` và `created: true`. Lần lặp mong đợi `200
 2. **TV2–TV3** đăng nhập tài khoản A và B trên hai máy. Cho phép thông báo và kiểm tra mỗi tài khoản đã đăng ký `fcmToken` trong `users/{uid}/devices/{deviceId}`.
 3. Đưa app máy B xuống nền, gửi tin DIRECT từ A. B phải thấy thông báo và chạm vào sẽ mở đúng cuộc trò chuyện. A không nhận thông báo cho tin của mình. Đổi vai A/B rồi thử thêm trong GROUP.
 4. Gửi lại request HTTPS với cùng `clientId` và payload khi B vẫn ở nền. Kiểm tra Firestore chỉ có một message và B không có thông báo mới cho lần lặp.
+
+
+## Tin nhắn và quản lý hội thoại
+
+Triển khai Vercel từ `backend/` với Firebase Admin của đúng môi trường. Các endpoint nâng cấp dùng chung `MESSAGE_API_BASE_URL` trong Android. Sau khi deploy Vercel lên dự án test, deploy Firestore Rules tương ứng để cho phép receipt và typing, đồng thời chuyển thao tác thành viên nhóm sang API. Trên thiết bị đang dùng bản cũ, gửi tin chữ hiện có vẫn dùng `POST /api/messages`.
+
+| API | Hành vi |
+|---|---|
+| `POST /api/messages` | Gửi tin chữ, tùy chọn `replyToId`. Khóa chống trùng là `clientId`. |
+| `POST /api/groups` | Thành viên, quyền quản trị, tạo/đổi tên nhóm và rời nhóm. |
+| `POST /api/message-actions` | Sửa, thu hồi, reaction và ghim tin. Dùng `operationId` để thử lại an toàn và `expectedVersion` cho sửa/thu hồi. |
+| `POST /api/conversation-preferences` | Ghim phòng, mute, archive, xóa phía mình và dọn lịch sử. |
+| `POST /api/message-search` | Tìm từng trang qua con trỏ `after` trong một phòng. |
+| `PATCH /api/appearance` | Áp dụng chủ đề và hình nền theo phiên bản. Android cũng có thể dùng POST. |
+| `POST /api/wallpaper` | Upload JPEG đã nén. Server trả ID asset dùng khi áp dụng giao diện. |
+| `GET /api/wallpaper?id=…&assetId=…` | Tải ảnh nền đang áp dụng qua xác thực Firebase của thành viên. |
+
+### Ảnh nền Cloudinary
+
+Thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` vào biến môi trường server Vercel. Tạo `CRON_SECRET` cho lịch dọn khi triển khai. Chạy thử với ảnh mẫu để xác nhận asset là `authenticated`, thành viên tải được qua API, người ngoài hoặc thành viên vừa bị xóa nhận 403, và áp dụng lại cùng operation ID không tạo thêm ảnh hoặc tin hệ thống. Sau khi xác minh, đặt `PHOTO_WALLPAPERS=true` trong `android/local.properties` cho bản cần bật Photo Picker. Các preset màu và họa tiết hoạt động trước bước này.
+
+Cron thử dọn tối đa 50 tài sản hết hạn mỗi ngày. Khi Cloudinary tạm lỗi, bản ghi vẫn tồn tại để tiếp tục dọn. Khi cần rollback, dừng mở rộng rollout ứng dụng và giữ endpoint đọc cùng schema dữ liệu tương thích.

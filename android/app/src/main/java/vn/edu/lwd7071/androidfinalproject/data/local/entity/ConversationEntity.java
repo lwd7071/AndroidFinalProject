@@ -10,4 +10,16 @@ public record ConversationEntity(@PrimaryKey @NonNull String id, @NonNull String
         @Nullable String title, @Nullable String avatarUrl, @Nullable String peerUserId,
         @Nullable String lastMessageText, @Nullable String lastMessageType,
         @Nullable String lastMessageSenderId, long lastMessageAt, @Nullable Long myLastReadAt,
-        int unreadCount, boolean isRemoteCreated) {}
+        int unreadCount, boolean isRemoteCreated, @Nullable String lastMessageId,
+        @NonNull @androidx.room.Embedded(prefix = "appearance_")
+        vn.edu.lwd7071.androidfinalproject.model.ConversationAppearance appearance) {
+    @androidx.room.Ignore
+    public ConversationEntity(@NonNull String id, @NonNull String type, @Nullable String title,
+            @Nullable String avatarUrl, @Nullable String peerUserId, @Nullable String lastMessageText,
+            @Nullable String lastMessageType, @Nullable String lastMessageSenderId, long lastMessageAt,
+            @Nullable Long myLastReadAt, int unreadCount, boolean isRemoteCreated) {
+        this(id, type, title, avatarUrl, peerUserId, lastMessageText, lastMessageType, lastMessageSenderId,
+                lastMessageAt, myLastReadAt, unreadCount, isRemoteCreated, null,
+                vn.edu.lwd7071.androidfinalproject.model.ConversationAppearance.DEFAULT);
+    }
+}

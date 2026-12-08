@@ -9,4 +9,11 @@ import androidx.room.ForeignKey;
         foreignKeys = @ForeignKey(entity = ConversationEntity.class, parentColumns = "id",
                 childColumns = "conversationId", onDelete = ForeignKey.CASCADE))
 public record ConversationMemberEntity(@NonNull String conversationId, @NonNull String userId,
-        @NonNull String role, @NonNull String displayName, @Nullable String avatarUrl) {}
+        @NonNull String role, @NonNull String displayName, @Nullable String avatarUrl,
+        @Nullable Long readMicros, @Nullable String readId, @Nullable Long deliveredMicros, @Nullable String deliveredId) {
+    @androidx.room.Ignore
+    public ConversationMemberEntity(@NonNull String conversationId, @NonNull String userId,
+            @NonNull String role, @NonNull String displayName, @Nullable String avatarUrl) {
+        this(conversationId, userId, role, displayName, avatarUrl, null, null, null, null);
+    }
+}

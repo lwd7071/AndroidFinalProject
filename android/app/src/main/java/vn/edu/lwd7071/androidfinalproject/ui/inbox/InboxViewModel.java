@@ -14,7 +14,7 @@ import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 
 public final class InboxViewModel extends ViewModel {
     record Screen(List<InboxItem> items, boolean loading, boolean hasCache, boolean failed,
-                  boolean filtered, boolean refreshing) {}
+                  boolean filtered, boolean refreshing, boolean archived) {}
 
     private final SavedStateHandle saved;
     private final InboxRepository repository;
@@ -64,6 +64,13 @@ public final class InboxViewModel extends ViewModel {
         return items.stream().anyMatch(room -> id.equals(room.conversationId()));
     }
 
+    boolean archived() { return Boolean.TRUE.equals(saved.get("archived")); }
+
+    void toggleArchived() {
+        saved.set("archived", !archived());
+        render();
+    }
+
     void setQuery(String query) {
         saved.set("query", query);
         render();
@@ -79,11 +86,12 @@ public final class InboxViewModel extends ViewModel {
         if (snapshot instanceof UiState.Content<List<InboxItem>> content) rows = content.data();
         if (snapshot instanceof UiState.Stale<List<InboxItem>> stale) rows = stale.data();
         if (snapshot instanceof UiState.Refreshing<List<InboxItem>> refreshing) rows = refreshing.data();
+        if (rows != null) rows = rows.stream().filter(row -> row.archived() == archived()).collect(Collectors.toList());
         String query = query();
         screen.setValue(new Screen(rows == null ? java.util.Collections.emptyList()
                 : filter(rows, query, unreadOnly()), snapshot instanceof UiState.Loading<?>,
                 rows != null, snapshot instanceof UiState.Error<?> || snapshot instanceof UiState.Stale<?>,
-                unreadOnly() || !query.trim().isEmpty(), snapshot instanceof UiState.Refreshing<?>));
+                unreadOnly() || !query.trim().isEmpty(), snapshot instanceof UiState.Refreshing<?>, archived()));
     }
 
     static List<InboxItem> filter(List<InboxItem> items, String query, boolean unreadOnly) {

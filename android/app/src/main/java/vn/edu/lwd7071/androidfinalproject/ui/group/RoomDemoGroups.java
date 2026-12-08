@@ -96,6 +96,20 @@ final class RoomDemoGroups implements GroupActions {
         });
     }
 
+    @Override public void promote(String id, String member) {
+        db.runInTransaction(() -> {
+            requireAdmin(id);
+            for (var row : db.conversations().members(id)) {
+                if (row.userId().equals(member)) {
+                    db.conversations().upsertMember(new ConversationMemberEntity(id, member, "ADMIN",
+                            row.displayName(), row.avatarUrl()));
+                    return;
+                }
+            }
+            throw new IllegalArgumentException();
+        });
+    }
+
     private void requireAdmin(String id) {
         if (!group(id).admin()) throw new IllegalStateException();
     }

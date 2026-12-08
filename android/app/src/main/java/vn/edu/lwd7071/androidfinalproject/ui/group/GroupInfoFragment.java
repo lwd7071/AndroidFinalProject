@@ -23,7 +23,6 @@ public final class GroupInfoFragment extends GroupScreen {
     public GroupInfoFragment() { super(R.layout.fragment_group_info); }
 
     @Override public void onViewCreated(@NonNull View view, Bundle saved) {
-        if (!BuildConfig.DEMO_INBOX) { nav().popBackStack(); return; }
         binding = FragmentGroupInfoBinding.bind(view);
         id = requireArguments().getString("conversationId");
     }
@@ -56,6 +55,13 @@ public final class GroupInfoFragment extends GroupScreen {
                 remove.setOnClickListener(v -> confirm(getString(R.string.group_remove_member, person.name()),
                         store -> store.remove(id, person.id()), this::reload));
                 row.addView(remove);
+                if (!person.admin() && !BuildConfig.DEMO_INBOX) {
+                    var promote = new MaterialButton(requireContext(), null, androidx.appcompat.R.attr.borderlessButtonStyle);
+                    promote.setText(R.string.group_promote);
+                    promote.setOnClickListener(v -> confirm(getString(R.string.group_promote_member, person.name()),
+                            store -> store.promote(id, person.id()), this::reload));
+                    row.addView(promote);
+                }
             }
             binding.groupMembers.addView(row);
         }

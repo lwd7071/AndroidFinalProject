@@ -53,12 +53,14 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
     private final OutboxQueue work;
     private final Executor disk;
     private final Executor main;
+    private final Executor network;
     // Serialize catch-up, pagination and read-marker requests without blocking Room writers.
     private final Executor sync = Executors.newSingleThreadExecutor();
     private final MutableLiveData<Refresh> refresh = new MutableLiveData<>(Refresh.IDLE);
     private final List<ResultCallback<Void>> queuedRefresh = new ArrayList<>();
     private volatile Session session;
     private ListenerRegistration roomsListener;
+    private ListenerRegistration preferencesListener;
     private Session syncing;
     private boolean syncAgain;
 
@@ -78,6 +80,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         this.api = api;
         disk = executors.diskIO();
         main = executors.mainThread();
+        network = executors.networkIO();
         this.work = work;
     }
 
@@ -87,6 +90,8 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         session = user == null ? null : new Session(user);
         if (roomsListener != null) roomsListener.remove();
         roomsListener = null;
+        if (preferencesListener != null) preferencesListener.remove();
+        preferencesListener = null;
         syncing = null;
         syncAgain = false;
         var abandoned = new ArrayList<>(queuedRefresh);
@@ -97,6 +102,14 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
 
         Session owner = session;
         if (owner == null) return;
+        preferencesListener = remote.watchPreferences(owner.uid(), rows -> disk.execute(() -> {
+            if (!current(owner)) return;
+            db.runInTransaction(() -> {
+                db.conversations().clearPreferences();
+                db.conversations().upsertPreferences(rows);
+                for (String id : db.conversations().remoteIds()) recount(owner, state(id));
+            });
+        }));
         roomsListener = remote.watchRooms(owner.uid(), () -> {
             if (current(owner)) syncAll(null);
         });
@@ -156,13 +169,230 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         return Transformations.map(db.messages().observeMessages(conversationId, limit), rows -> {
             var messages = new ArrayList<Message>();
             if (!current(owner)) return messages;
-            for (var row : rows) {
+            for (var entry : rows) {
+                var row = entry.message();
                 messages.add(new Message(row.clientId(), row.text(), row.type(),
-                        owner.uid().equals(row.senderId()), row.status(), row.serverOrderMicros() != null,
-                        row.rejectionHttpStatus()));
+                        owner.uid().equals(row.senderId()),
+                        "SENDING".equals(row.status()) && row.retryCount() == 0 ? "PENDING" : row.status(),
+                        row.serverOrderMicros() != null,
+                        row.rejectionHttpStatus(), row.version(), row.editedAt(), row.unsentAt(), row.replyToId(), row.createdAt(),
+                        entry.quoteText(), entry.quoteUnsentAt() != null, row.senderName(), row.serverOrderMicros(), row.recipientIds(), row.reactions(), row.pinnedAt()));
             }
             return messages;
         });
+    }
+
+    public LiveData<List<vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationMemberEntity>> observeMembers(String id) {
+        Session owner = session;
+        return Transformations.map(db.conversations().observeMembers(id), rows ->
+                current(owner) ? rows : java.util.Collections.emptyList());
+    }
+
+    public LiveData<vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationPreference> observePreference(String id) {
+        Session owner = session;
+        return Transformations.map(db.conversations().observePreference(id), row -> current(owner) ? row : null);
+    }
+
+    public LiveData<ChatSyncState> observeSyncState(String id) {
+        Session owner = session;
+        return Transformations.map(db.conversations().observeSyncState(id), row -> current(owner) ? row : null);
+    }
+
+    public LiveData<List<MessageEntity>> observePinned(String id) {
+        Session owner = session;
+        return Transformations.map(db.messages().pinned(id), rows ->
+                current(owner) ? rows : java.util.Collections.emptyList());
+    }
+
+    public LiveData<ConversationEntity> observeConversation(String id) {
+        Session owner = session;
+        return Transformations.map(db.conversations().observe(id), row -> current(owner) ? row : null);
+    }
+
+    public LiveData<Boolean> observeGroupAdmin(String id) {
+        Session owner = session;
+        if (!current(owner)) return new MutableLiveData<>(false);
+        return Transformations.map(db.conversations().observeRole(id, owner.uid()),
+                role -> current(owner) && "ADMIN".equals(role));
+    }
+
+    public record SearchHit(String id, String text, int start, int end) {}
+    public record SearchPage(List<SearchHit> matches, int scanned, String after) {}
+
+    public void searchMessages(String id, String query, String after, boolean cached,
+            ResultCallback<SearchPage> callback) {
+        Session owner = session;
+        (cached ? disk : network).execute(() -> {
+            try {
+                if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+                var matches = new ArrayList<SearchHit>();
+                int scanned;
+                String next;
+                if (cached) {
+                    int offset = after == null ? 0 : Integer.parseInt(after);
+                    var rows = db.messages().searchCache(id, offset);
+                    scanned = rows.size();
+                    next = scanned == 100 ? String.valueOf(offset + scanned) : null;
+                    String needle = normalizeSearch(query);
+                    for (var row : rows) {
+                        var match = cachedHit(row.clientId(), row.text(), needle);
+                        if (match != null) matches.add(match);
+                    }
+                } else {
+                    var body = new org.json.JSONObject().put("id", id).put("query", query).put("after", after);
+                    var result = new vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi(auth,
+                            vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                            vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "message-search")
+                            .post(body, owner.user());
+                    scanned = result.getInt("scanned");
+                    next = result.isNull("after") ? null : result.getString("after");
+                    var array = result.getJSONArray("matches");
+                    for (int i = 0; i < array.length(); i++) {
+                        var row = array.getJSONObject(i);
+                        matches.add(new SearchHit(row.getString("id"), row.getString("text"), row.getInt("start"), row.getInt("end")));
+                    }
+                }
+                replyFor(owner, callback, new ApiResult.Success<>(new SearchPage(matches, scanned, next)));
+            } catch (Exception unavailable) {
+                if (unavailable instanceof InterruptedException) Thread.currentThread().interrupt();
+                replyFor(owner, callback, failure("UNAVAILABLE"));
+            }
+        });
+    }
+
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
+
+    private static String normalizeSearch(String value) {
+        return MARKS.matcher(java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+                .toLowerCase(java.util.Locale.ROOT)).replaceAll("").replace('đ', 'd');
+    }
+
+    private static SearchHit cachedHit(String id, String text, String needle) {
+        if (needle.isEmpty()) return null;
+        var normalized = new StringBuilder();
+        var offsets = new ArrayList<Integer>();
+        for (int i = 0; i < text.length();) {
+            int next = i + Character.charCount(text.codePointAt(i));
+            String token = normalizeSearch(text.substring(i, next));
+            normalized.append(token);
+            for (int j = 0; j < token.length(); j++) offsets.add(i);
+            i = next;
+        }
+        int match = normalized.indexOf(needle);
+        if (match < 0) return null;
+        int start = offsets.get(match);
+        int end = match + needle.length() < offsets.size() ? offsets.get(match + needle.length()) : text.length();
+        int prefix = Math.max(0, start - 24);
+        return new SearchHit(id, text.substring(prefix, Math.min(text.length(), end + 32)), start - prefix, end - prefix);
+    }
+
+    public void changePreference(String id, String action, Object value, ResultCallback<Void> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+                var body = new org.json.JSONObject().put("id", id).put("action", action)
+                        .put("value", value).put("operationId", UUID.randomUUID().toString());
+                new vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi(auth,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "conversation-preferences")
+                        .post(body, owner.user());
+                replyFor(owner, callback, new ApiResult.Success<>(null));
+            } catch (Exception unavailable) {
+                if (unavailable instanceof InterruptedException) Thread.currentThread().interrupt();
+                replyFor(owner, callback, failure("UNAVAILABLE"));
+            }
+        });
+    }
+
+    public void changeAppearance(String id, String preset, String wallpaper, String policy, String assetId,
+            long version, String operationId, ResultCallback<Void> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+                var body = new org.json.JSONObject().put("id", id).put("themePresetId", preset)
+                        .put("wallpaper", wallpaper).put("policy", policy).put("assetId", assetId).put("expectedVersion", version)
+                        .put("operationId", operationId);
+                new vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi(auth,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "appearance").post(body, owner.user());
+                main.execute(() -> { if (current(owner)) syncAll(callback); });
+            } catch (Exception unavailable) {
+                if (unavailable instanceof InterruptedException) Thread.currentThread().interrupt();
+                replyFor(owner, callback, failure("UNAVAILABLE"));
+            }
+        });
+    }
+
+    public void uploadWallpaper(String id, String operationId, byte[] bytes, ResultCallback<String> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+                var body = new org.json.JSONObject().put("id", id).put("operationId", operationId)
+                        .put("image", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP));
+                String assetId = wallpaperApi().post(body, owner.user()).getString("assetId");
+                replyFor(owner, callback, new ApiResult.Success<>(assetId));
+            } catch (Exception unavailable) {
+                if (unavailable instanceof InterruptedException) Thread.currentThread().interrupt();
+                replyFor(owner, callback, failure("UNAVAILABLE"));
+            }
+        });
+    }
+
+    public void loadWallpaper(String id, String assetId, ResultCallback<android.graphics.Bitmap> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+                byte[] bytes = wallpaperApi().wallpaper(id, assetId, owner.user());
+                android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                replyFor(owner, callback, bitmap == null ? failure("UNAVAILABLE") : new ApiResult.Success<>(bitmap));
+            } catch (Exception unavailable) {
+                if (unavailable instanceof InterruptedException) Thread.currentThread().interrupt();
+                replyFor(owner, callback, failure("UNAVAILABLE"));
+            }
+        });
+    }
+
+    private vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi wallpaperApi() {
+        return new vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi(auth,
+                vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "wallpaper");
+    }
+
+    public void readDraft(String id,
+            ResultCallback<vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatDraft> callback) {
+        Session owner = session;
+        disk.execute(() -> {
+            if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+            replyFor(owner, callback, new ApiResult.Success<>(db.conversations().draft(id, owner.uid())));
+        });
+    }
+
+    public void saveDraft(String id, String text, String replyToId) {
+        Session owner = session;
+        disk.execute(() -> {
+            if (!current(owner) || db.conversations().find(id) == null) return;
+            if (text.isEmpty() && replyToId == null) db.conversations().removeDraft(id, owner.uid());
+            else db.conversations().saveDraft(new vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatDraft(
+                    id, owner.uid(), text, replyToId));
+        });
+    }
+
+    public Runnable watchTyping(String id, java.util.function.Consumer<java.util.Map<String, Long>> callback) {
+        Session owner = session;
+        if (!current(owner)) return () -> {};
+        var listener = remote.watchTyping(id, owner.uid(), times -> {
+            if (current(owner)) callback.accept(times);
+        });
+        return listener::remove;
+    }
+
+    public void signalTyping(String id) {
+        Session owner = session;
+        if (current(owner)) remote.typing(id, owner.uid());
     }
 
     public Runnable watchLatest(String id) {
@@ -171,9 +401,18 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         LiveData<Boolean> room = db.conversations().observeRemoteCreated(id);
         class Watch implements Observer<Boolean> {
             private ListenerRegistration listener;
+            private ListenerRegistration hidden;
 
             @Override public void onChanged(Boolean remoteCreated) {
                 if (Boolean.TRUE.equals(remoteCreated) && current(owner)) {
+                    if (hidden == null) hidden = remote.watchHidden(id, owner.uid(), rows -> disk.execute(() -> {
+                        if (!current(owner) || db.conversations().find(id) == null) return;
+                        db.runInTransaction(() -> {
+                            db.messages().clearHidden(id);
+                            db.messages().insertHidden(rows);
+                            recount(owner, state(id));
+                        });
+                    }));
                     if (listener == null) listener = remote.watchLatest(id, rows -> disk.execute(() -> {
                         if (!current(owner) || db.conversations().find(id) == null) return;
                         db.runInTransaction(() -> {
@@ -186,6 +425,8 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             void detach() {
                 if (listener != null) listener.remove();
                 listener = null;
+                if (hidden != null) hidden.remove();
+                hidden = null;
             }
         }
         var watch = new Watch();
@@ -197,6 +438,10 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
     }
 
     @Override public void sendText(String conversationId, String text, ResultCallback<String> callback) {
+        sendText(conversationId, text, null, callback);
+    }
+
+    public void sendText(String conversationId, String text, String replyToId, ResultCallback<String> callback) {
         String body = text == null ? "" : text.trim();
         if (body.isEmpty() || body.length() > 4000) {
             reply(callback, failure("INVALID_PAYLOAD"));
@@ -224,13 +469,59 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 db.runInTransaction(() -> {
                     db.messages().insertIfAbsent(new MessageEntity(id, conversationId, owner.uid(),
                             sender.displayName(), "TEXT", body, null, null, null, null, null, null, null, null,
-                            now, null, "SENDING", 0));
+                            now, null, "SENDING", 0, null, null, 0, null, null, replyToId));
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });
                 schedule(owner, id);
                 replyFor(owner, callback, new ApiResult.Success<>(id));
             } catch (RuntimeException storage) {
                 reply(callback, failure("STORAGE_ERROR"));
+            }
+        });
+    }
+
+    public void changeMessage(String conversationId, String clientId, String action, String text,
+            long version, String operationId, ResultCallback<Void> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+                var body = new org.json.JSONObject().put("id", conversationId).put("clientId", clientId)
+                        .put("action", action).put("text", text).put("expectedVersion", version)
+                        .put("operationId", operationId);
+                new vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi(auth,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "message-actions")
+                        .post(body, owner.user());
+                replyFor(owner, callback, new ApiResult.Success<>(null));
+                syncMissedMessages(conversationId, null);
+            } catch (Exception unavailable) {
+                if (unavailable instanceof InterruptedException) Thread.currentThread().interrupt();
+                replyFor(owner, callback, failure("UNAVAILABLE"));
+            }
+        });
+    }
+
+    public void positionOf(String id, String clientId, ResultCallback<Integer> callback) {
+        Session owner = session;
+        sync.execute(() -> {
+            try {
+                if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
+                if (onDisk(() -> db.messages().find(clientId)) == null) {
+                    catchUp(owner, id);
+                    catchUpUpdates(owner, id);
+                }
+                Integer position = onDisk(() -> {
+                    if (!current(owner)) return null;
+                    var row = db.messages().find(clientId);
+                    if (row == null || !row.conversationId().equals(id)
+                            || row.unsentAt() != null || row.serverOrderMicros() == null
+                            || !db.messages().visible(id, clientId)) return null;
+                    return db.messages().countNewer(id, row.serverOrderMicros(), clientId);
+                });
+                replyFor(owner, callback, position != null ? new ApiResult.Success<>(position) : failure("UNAVAILABLE"));
+            } catch (Exception unavailable) {
+                replyFor(owner, callback, failure("UNAVAILABLE"));
             }
         });
     }
@@ -395,6 +686,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 if (!current(owner)) return false;
                 try {
                     catchUp(owner, header.room().id());
+                    catchUpUpdates(owner, header.room().id());
                 } catch (Exception roomError) {
                     success = false;
                 }
@@ -413,13 +705,15 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             var previous = db.conversations().find(row.id());
             db.conversations().upsert(new ConversationEntity(row.id(), row.type(), row.title(), row.avatarUrl(),
                     row.peerUserId(), row.lastMessageText(), row.lastMessageType(), row.lastMessageSenderId(),
-                    row.lastMessageAt(), row.myLastReadAt(), previous == null ? 0 : previous.unreadCount(), true));
+                    row.lastMessageAt(), row.myLastReadAt(), previous == null ? 0 : previous.unreadCount(),
+                    true, row.lastMessageId(), row.appearance()));
             db.conversations().clearMembers(row.id());
             for (var member : header.members()) db.conversations().upsertMember(member);
             ChatSyncState old = state(row.id());
             Position marker = header.read();
             db.conversations().upsertSyncState(new ChatSyncState(row.id(), old.catchUpClientId(),
-                    marker == null ? null : marker.micros(), marker == null ? null : marker.clientId()));
+                    marker == null ? null : marker.micros(), marker == null ? null : marker.clientId(),
+                    old.updateMicros(), old.updateClientId()));
         }
         for (String id : db.conversations().remoteIds()) {
             if (!active.contains(id)) db.conversations().delete(id);
@@ -431,7 +725,10 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         sync.execute(() -> {
             try {
                 var row = onDisk(() -> current(owner) ? db.conversations().find(id) : null);
-                if (row != null && row.isRemoteCreated()) catchUp(owner, id);
+                if (row != null && row.isRemoteCreated()) {
+                    catchUp(owner, id);
+                    catchUpUpdates(owner, id);
+                }
                 replyFor(owner, callback, new ApiResult.Success<>(null));
             } catch (Exception unavailable) {
                 replyFor(owner, callback, failure("UNAVAILABLE"));
@@ -454,14 +751,59 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 db.runInTransaction(() -> {
                     for (var message : page.rows()) db.messages().upsertByClientId(message);
                     ChatSyncState old = state(id);
-                    var advanced = new ChatSyncState(id, last, old.lastReadMicros(), old.lastReadClientId());
+                    var advanced = new ChatSyncState(id, last, old.lastReadMicros(), old.lastReadClientId(),
+                            old.updateMicros(), old.updateClientId());
                     db.conversations().upsertSyncState(advanced);
                     if (!page.hasMore()) recount(owner, advanced);
                 });
                 return null;
             });
-            if (!page.hasMore()) return;
+            if (!page.hasMore()) {
+                confirmDelivery(owner, id);
+                return;
+            }
         } while (true);
+    }
+
+    private void confirmDelivery(Session owner, String id) throws Exception {
+        var delivery = onDisk(() -> {
+            if (!current(owner)) return null;
+            var state = state(id);
+            if (state.catchUpClientId() == null) return null;
+            var last = db.messages().find(state.catchUpClientId());
+            var self = db.conversations().member(id, owner.uid());
+            if (last == null || last.serverOrderMicros() == null || self == null) return null;
+            if (self.deliveredMicros() != null
+                    && position(last).compareTo(new Position(self.deliveredMicros(), self.deliveredId())) <= 0) return null;
+            return last;
+        });
+        if (delivery != null && current(owner)) remote.markDelivered(id, owner.uid(), delivery);
+    }
+
+    private void catchUpUpdates(Session owner, String id) throws Exception {
+        var previous = onDisk(() -> current(owner) ? state(id) : null);
+        if (previous == null) return;
+        Position cursor = previous.updateMicros() == null ? null
+                : new Position(previous.updateMicros(), previous.updateClientId());
+        while (current(owner)) {
+            var page = remote.updatedPage(id, cursor);
+            if (page.cursor() == null) return;
+            Position last = ChatRemote.updatePosition(page.cursor());
+            onDisk(() -> {
+                if (!current(owner) || db.conversations().find(id) == null) return null;
+                db.runInTransaction(() -> {
+                    var old = state(id);
+                    for (var row : page.rows()) db.messages().upsertByClientId(row);
+                    var advanced = new ChatSyncState(id, old.catchUpClientId(), old.lastReadMicros(),
+                            old.lastReadClientId(), last.micros(), last.clientId());
+                    db.conversations().upsertSyncState(advanced);
+                    recount(owner, advanced);
+                });
+                return null;
+            });
+            if (!page.hasMore()) return;
+            cursor = last;
+        }
     }
 
     @Override public void loadOlder(String id, int visibleLimit, ResultCallback<Boolean> callback) {
@@ -519,7 +861,9 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     onDisk(() -> {
                         if (!current(owner) || db.conversations().find(id) == null) return null;
                         db.runInTransaction(() -> {
-                            var next = new ChatSyncState(id, state(id).catchUpClientId(), mark.micros(), mark.clientId());
+                            var previous = state(id);
+                            var next = new ChatSyncState(id, previous.catchUpClientId(), mark.micros(),
+                                    mark.clientId(), previous.updateMicros(), previous.updateClientId());
                             db.conversations().upsertSyncState(next);
                             recount(owner, next);
                         });

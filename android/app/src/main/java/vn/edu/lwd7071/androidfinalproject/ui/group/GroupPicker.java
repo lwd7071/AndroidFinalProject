@@ -31,10 +31,9 @@ abstract class GroupPicker extends GroupScreen {
     abstract boolean createsGroup();
 
     @Override public void onViewCreated(@NonNull View view, Bundle saved) {
-        if (!BuildConfig.DEMO_INBOX) { nav().popBackStack(); return; }
         binding = FragmentGroupPickerBinding.bind(view);
         if (!createsGroup()) groupId = requireArguments().getString("conversationId");
-        if (requestId == null) requestId = saved == null ? "demo-group-" + UUID.randomUUID() : saved.getString("requestId");
+        if (requestId == null) requestId = saved == null ? (BuildConfig.DEMO_INBOX ? "demo-group-" : "group_") + UUID.randomUUID() : saved.getString("requestId");
         if (saved != null && saved.getStringArrayList("members") != null) selected.addAll(saved.getStringArrayList("members"));
         binding.groupNameField.setVisibility(createsGroup() ? View.VISIBLE : View.GONE);
         binding.groupSubmit.setText(createsGroup() ? R.string.group_create : R.string.group_add);

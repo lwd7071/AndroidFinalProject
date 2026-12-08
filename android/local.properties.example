@@ -3,3 +3,6 @@ MAPS_API_KEY=
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_UPLOAD_PRESET=
 MESSAGE_API_BASE_URL=
+
+# Enable only after the private Cloudinary wallpaper flow passes in the test environment.
+PHOTO_WALLPAPERS=false

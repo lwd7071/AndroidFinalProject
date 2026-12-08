@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { createAppearanceHandler } from '../lib/appearance.js';
+import { createPreferencesHandler } from '../lib/conversation-preferences.js';
+import { normalizeSearch, searchSnippet } from '../lib/message-search.js';
+import { createGroupsHandler } from '../lib/groups.js';
+import { createMessageActionsHandler } from '../lib/message-actions.js';
 import { createMessageHandler } from '../lib/messages.js';
 
 const route = 'direct_alice_bob';
 const clientId = 'd9428888-122b-4f1a-b6be-8a5f9a83c111';
 const draft = { conversationId: route, clientId, peerUserId: 'bob', type: 'TEXT', text: '  Xin chào  ' };
-const savedAt = { toMillis: () => 1760000000123.456 };
+const savedAt = { toMillis: () => 1760000000123.456, isEqual: value => value === savedAt };
 const serverTimestamp = Symbol('server timestamp');
 
 function fixture(overrides = {}) {
@@ -28,7 +33,7 @@ function fixture(overrides = {}) {
   }));
 
   function snapshot(path) {
-    return { ref: { path }, exists: documents.has(path), get: field => documents.get(path)?.[field] };
+    return { id: path.split('/').at(-1), data: () => documents.get(path), ref: { path }, exists: documents.has(path), get: field => field.split('.').reduce((item, key) => item?.[key], documents.get(path)) };
   }
 
   function collection(path) {
@@ -64,6 +69,10 @@ function fixture(overrides = {}) {
         assert.ok(documents.has(ref.path));
         staged.push({ path: ref.path, value: { ...documents.get(ref.path), ...value } });
       },
+      set(ref, value, options) {
+        const previous = options?.merge ? documents.get(ref.path) : {};
+        staged.push({ path: ref.path, value: { ...previous, ...value } });
+      },
       delete(ref) {
         staged.push({ path: ref.path, deleted: true });
       },
@@ -78,7 +87,7 @@ function fixture(overrides = {}) {
     return result;
   }
 
-  const endpoint = createMessageHandler(() => ({
+  const getFirebase = () => ({
     auth: {
       async verifyIdToken(token, checkRevoked) {
         assert.equal(checkRevoked, true);
@@ -109,9 +118,10 @@ function fixture(overrides = {}) {
         return { responses, failureCount: overrides.failedTokens ?? responses.filter(r => !r.success).length };
       },
     }),
-  }), { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) });
+  });
+  const endpoint = createMessageHandler(getFirebase, { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) });
 
-  async function post({ body = draft, token = 'alice', contentType = 'application/json', method = 'POST' } = {}) {
+  async function post({ body = draft, token = 'alice', contentType = 'application/json', method = 'POST', handler = endpoint } = {}) {
     const raw = typeof body === 'string' ? body : JSON.stringify(body);
     const request = Readable.from([Buffer.from(raw)]);
     request.method = method;
@@ -120,11 +130,11 @@ function fixture(overrides = {}) {
     const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; },
       writeHead(status, headers) { this.status = status; Object.assign(this.headers, headers); },
       end(body) { this.body = JSON.parse(body); } };
-    await endpoint(request, response);
+    await handler(request, response);
     return response;
   }
 
-  return { documents, writes, push, deviceReads, logs, post };
+  return { documents, writes, push, deviceReads, logs, post, getFirebase };
 }
 
 function expectError(response, status, code) {
@@ -172,9 +182,9 @@ test('200: creates a DIRECT and its first message together with the committed ti
   assert.deepEqual(f.writes, [roomPath, messagePath]);
   assert.deepEqual(f.documents.get(roomPath), { id: route, type: 'DIRECT', participantIds: ['alice', 'bob'],
     adminIds: [], memberNames: { alice: 'Alice', bob: 'Bob' }, createdAt: savedAt,
-    lastMessageAt: savedAt, lastMessageText: 'Xin chào', lastMessageType: 'TEXT', lastMessageSenderId: 'alice' });
+    lastMessageAt: savedAt, lastMessageText: 'Xin chào', lastMessageType: 'TEXT', lastMessageSenderId: 'alice', lastMessageId: clientId });
   assert.deepEqual(f.documents.get(messagePath), { clientId, conversationId: route, type: 'TEXT',
-    text: 'Xin chào', senderId: 'alice', senderName: 'Alice', createdAt: savedAt });
+    text: 'Xin chào', senderId: 'alice', senderName: 'Alice', createdAt: savedAt, version: 0, recipientIds: ['bob'] });
   assert.deepEqual(f.deviceReads, ['users/bob/devices']);
   assert.deepEqual(f.push[0].tokens, ['bob-phone', 'bob-tablet']);
 });
@@ -258,4 +268,107 @@ test('removes obsolete FCM registrations but preserves refreshed and temporarily
   assert.equal(f.documents.get('users/bob/devices/tablet').fcmToken, 'new-tablet-token');
   assert.equal(f.documents.get('users/carol/devices/phone').fcmToken, 'carol-phone');
   assert.equal(f.documents.get('users/alice/devices/phone').fcmToken, 'alice-phone');
+});
+
+test('group membership is transactional and only an admin can remove or promote a participant', async () => {
+  const f = fixture();
+  const handler = createGroupsHandler(f.getFirebase);
+  const id = 'group_example';
+  const post = (action, fields = {}, token = 'alice') => f.post({ handler, token, body: { id, action, ...fields } });
+  const body = { title: 'Study group', members: ['bob', 'carol'] };
+  assert.equal((await post('create', body)).status, 403);
+  f.documents.set('users/alice/contacts/bob', {});
+  f.documents.set('users/alice/contacts/carol', {});
+  assert.equal((await post('create', body)).status, 200);
+  assert.equal((await post('create', body)).status, 200);
+  assert.equal((await post('remove', { member: 'carol' }, 'bob')).status, 403);
+  assert.equal((await post('leave')).body.code, 'GROUP_NEEDS_ADMIN');
+  assert.equal((await post('promote', { member: 'bob' })).status, 200);
+  assert.equal((await post('leave')).status, 200);
+  assert.equal((await post('get')).status, 403);
+  const result = await post('get', {}, 'bob');
+  assert.equal(result.body.admin, true);
+  assert.deepEqual(result.body.members.map(member => member.id), ['bob', 'carol']);
+});
+
+test('edit and unsend enforce authorship, version and elapsed time without breaking send retries', async () => {
+  const f = fixture();
+  await f.post();
+  const handler = createMessageActionsHandler(f.getFirebase, () => savedAt.toMillis() + 60_000);
+  const edit = { id: route, clientId, operationId: 'edit-1', action: 'edit', expectedVersion: 0, text: 'New body' };
+  assert.equal((await f.post({ handler, body: edit, token: 'bob' })).status, 403);
+  assert.deepEqual((await f.post({ handler, body: edit })).body, { version: 1 });
+  assert.deepEqual((await f.post({ handler, body: edit })).body, { version: 1 });
+  assert.equal((await f.post({ handler, body: { ...edit, text: 'other' } })).status, 409);
+  assert.equal(f.documents.get(`conversations/${route}`).lastMessageText, 'New body');
+  const expired = createMessageActionsHandler(f.getFirebase, () => savedAt.toMillis() + 48 * 3600_000);
+  const next = { ...edit, operationId: 'edit-2', expectedVersion: 1 };
+  assert.equal((await f.post({ handler: expired, body: next })).body.code, 'EDIT_EXPIRED');
+  assert.equal((await f.post({ handler: expired, body: { ...next, action: 'unsend' } })).status, 200);
+  const message = f.documents.get(`conversations/${route}/messages/${clientId}`);
+  assert.equal(message.text, null);
+  assert.equal(message.unsentAt, savedAt);
+  assert.equal(f.documents.get(`conversations/${route}`).lastMessageText, null);
+  assert.equal((await f.post()).body.created, false);
+  const reply = { ...draft, clientId: '0bf36ede-47cb-4f7c-8b69-4f4316a8ed04', replyToId: clientId };
+  assert.equal((await f.post({ body: reply })).status, 400);
+});
+
+test('shared appearance uses compare-and-set and creates exactly one system event without push', async () => {
+  const f = fixture();
+  await f.post();
+  const handler = createAppearanceHandler(f.getFirebase);
+  const body = { id: route, operationId: 'appearance-1', themePresetId: 'OCEAN',
+    wallpaper: 'PATTERN', expectedVersion: 0 };
+  assert.equal((await f.post({ body, handler, token: 'carol' })).status, 403);
+  assert.deepEqual((await f.post({ body, handler, token: 'bob' })).body, { version: 1 });
+  assert.deepEqual((await f.post({ body, handler, token: 'bob' })).body, { version: 1 });
+  assert.equal((await f.post({ body: { ...body, operationId: 'appearance-2' }, handler })).status, 409);
+  const room = f.documents.get(`conversations/${route}`);
+  assert.equal(room.appearance.themePresetId, 'OCEAN');
+  assert.equal(room.lastMessageText, draft.text.trim());
+  assert.equal(f.documents.get(`conversations/${route}/messages/appearance-appearance-1`).type, 'SYSTEM');
+  assert.equal(f.push.length, 1);
+});
+
+test('mute is enforced by the sender transaction and archive resumes only for unmuted incoming messages', async () => {
+  const f = fixture();
+  await f.post();
+  const handler = createPreferencesHandler(f.getFirebase);
+  const pref = (action, value) => f.post({ handler, token: 'bob',
+    body: { id: route, action, value, operationId: `${action}-${value}` } });
+  assert.equal((await pref('archive', true)).status, 200);
+  assert.equal((await pref('mute', -1)).status, 200);
+  await f.post({ body: { ...draft, clientId: 'd9428888-122b-4f1a-b6be-8a5f9a83c112' } });
+  assert.equal(f.push.length, 1);
+  const path = `users/bob/conversationPrefs/${route}`;
+  assert.equal(f.documents.get(path).archived, true);
+  assert.equal((await pref('mute', 0)).status, 200);
+  await f.post({ body: { ...draft, clientId: 'd9428888-122b-4f1a-b6be-8a5f9a83c113' } });
+  assert.equal(f.push.length, 2);
+  assert.equal(f.documents.get(path).archived, false);
+});
+
+test('reaction change replaces the same actor and unsend removes reaction and pin', async () => {
+  const f = fixture();
+  await f.post();
+  const handler = createMessageActionsHandler(f.getFirebase, () => savedAt.toMillis());
+  const change = (action, version, text, token = 'bob') => f.post({ handler, token,
+    body: { id: route, clientId, operationId: `${action}-${version}`, expectedVersion: version, action, text } });
+  assert.equal((await change('reaction', 0, '👍')).status, 200);
+  assert.equal((await change('reaction', 1, '😂')).status, 200);
+  assert.equal((await change('pin', 2)).status, 200);
+  const path = `conversations/${route}/messages/${clientId}`;
+  assert.deepEqual(f.documents.get(path).reactions, { bob: '😂' });
+  assert.ok(f.documents.get(path).pinnedAt);
+  assert.equal((await change('unsend', 3, null, 'alice')).status, 200);
+  assert.deepEqual(f.documents.get(path).reactions, {});
+  assert.deepEqual(f.documents.get(`conversations/${route}`).pinnedIds, []);
+});
+
+test('Vietnamese search maps normalized text back to the accented UTF-16 span', () => {
+  const original = '📌 Gặp Đặng ngày mai';
+  const hit = searchSnippet(original, normalizeSearch('dang'));
+  assert.equal(hit.text.slice(hit.start, hit.end), 'Đặng');
+  assert.equal(searchSnippet(original, 'absent'), null);
 });

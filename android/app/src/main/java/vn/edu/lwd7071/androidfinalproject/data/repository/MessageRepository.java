@@ -5,7 +5,9 @@ import java.util.List;
 
 public interface MessageRepository {
     record Message(String clientId, String text, String type, boolean outgoing,
-                   String status, boolean serverConfirmed, Integer rejectionHttpStatus) {}
+                   String status, boolean serverConfirmed, Integer rejectionHttpStatus,
+                   long version, Long editedAt, Long unsentAt, String replyToId, long createdAt,
+                   String quoteText, boolean quoteUnsent, String senderName, Long serverMicros, String recipientIds, String reactions, Long pinnedAt) {}
     LiveData<List<Message>> observeMessages(String conversationId, int limit);
     void sendText(String conversationId, String text, ResultCallback<String> callback);
     void retry(String clientId, ResultCallback<Void> callback);
