@@ -50,6 +50,8 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 - **Bố cục:** toolbar “Convo”, ô tìm kiếm có nền hiển thị 44dp trong vùng chạm 48dp và bộ lọc “Tất cả”/“Chưa đọc” cao 32dp trong vùng chạm 48dp. Danh sách phẳng chiếm phần còn lại và cuộn qua thanh tab. Dòng tối thiểu 60dp, gồm avatar 42dp, tên và preview một dòng co giãn, thời gian và badge căn về mép cuối. FAB soạn tin 48dp nằm trên thanh tab. Padding cuối danh sách giữ hàng cuối có thể đọc và chạm.
 - **Hành vi:** tìm tên phòng/người chat hoặc preview từ Room; tab Chưa đọc chỉ lọc `unreadCount > 0`; kéo làm mới đồng bộ; chạm dòng mở chat. “Tin nhắn mới” mở Danh bạ để chọn người. Badge cập nhật sau sync mọi phòng.
+- **Quản lý hội thoại.** Nhấn giữ một hàng để ghim hoặc bỏ ghim, lưu trữ hoặc bỏ lưu trữ, và tắt hoặc bật lại thông báo. Phòng ghim gần nhất đứng trước. Có thể tắt thông báo 1 giờ, 8 giờ, 24 giờ hoặc vô thời hạn. Hàng hội thoại có nhãn trạng thái tương ứng.
+- **Hội thoại lưu trữ.** Nút “Hội thoại lưu trữ” nằm trên danh sách để hàng hội thoại không che vùng chạm. Trong danh sách lưu trữ, nút đổi thành “Về hộp thư”. Phòng vẫn giữ lịch sử và số chưa đọc. Tin mới từ người khác đưa phòng về hộp thư nếu phòng đang bật thông báo tại thời điểm server lưu tin.
 - **Trạng thái:** offline giữ list và banner nhỏ; không có hội thoại hiện lời mời mở Danh bạ; không khớp tìm kiếm hiện “Không tìm thấy cuộc trò chuyện”; lỗi không cache có Thử lại. Không dùng nút giả lập online/offline trong sản phẩm.
 - **Tablet:** list chiếm khoảng 320–360dp bên trái, chat ở pane phải; chọn phòng đổi pane phải và giữ list/filter.
 
@@ -86,18 +88,19 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 **Chat chữ Phase 2.** Khi Firebase và API gửi tin đã được cấu hình, composer dùng outbox cho DIRECT và GROUP. Phòng chưa có trong Room hoặc bản build thiếu cấu hình gửi sẽ khóa composer.
 
-- **Bố cục:** toolbar Quay lại, avatar/tên người kia, nút Gọi điện; danh sách tin có ngày ngăn nhóm; composer gồm Đính kèm, ô nhập bo 24dp nền `colorSurfaceVariant` và nút Gửi cách ô nhập 12dp. Tin mình bên phải, tin nhận bên trái, max 80% chiều rộng. Trạng thái gửi thông thường gọn, nhưng Thử lại giữ vùng chạm 48dp. Không hiện “Đang hoạt động” vì chưa có presence trong schema.
-- **Hành vi.** Khi mở Chat hiển thị tối đa 50 tin gần nhất. Vuốt lên đầu danh sách để tải thêm tối đa 50 tin và giữ vị trí đang đọc. Activity tạo lại giữ số trang đã mở, vị trí cuộn và draft. Cập nhật mốc đọc tới tin đã xác nhận và hiển thị trọn vẹn khi Chat đang hoạt động. Chạm ảnh/video/file/vị trí mở màn tương ứng. Giữ tin mở menu “Sao chép” / “Chia sẻ”. Đính kèm mở sheet 4.4. Gửi text sau trim, khóa nút Gửi khi nội dung rỗng.
-- **Trạng thái:** `SENDING` = icon + “Đang gửi”, `SENT` = icon + “Đã gửi”, `FAILED` = icon lỗi + “Gửi thất bại · Thử lại”; retry giữ bubble và `clientId`. Offline vẫn cho nhập/gửi vào outbox; lỗi không có cache có Thử lại. Tin media chờ upload hiện preview local và tiến trình đơn giản.
-- **Retry:** chỉ chuyển sang “Đã gửi” sau khi Worker/API xác nhận thành công.
+- **Bố cục.** Toolbar có nút Quay lại và tên hội thoại. Timeline có phân cách ngày và mốc chưa đọc, có thể hiện tin ghim và chỉ báo đang nhập. Khi đọc lịch sử, nút về tin mới hiện số tin đến. Ô nhập và nút Gửi ở cuối màn. Tin mình bên phải, tin nhận bên trái, rộng tối đa 80% hàng. Hành động Thử lại có vùng chạm 48dp.
+- **Lịch sử và tìm kiếm.** Mở tối đa 50 tin gần nhất, tải thêm theo trang và giữ vị trí đang đọc. Khi Activity tạo lại, khôi phục vị trí và bản nháp. Chat cập nhật mốc đọc theo tin đã xác nhận khi người dùng đọc tới tin đó. Tìm trong hội thoại hỗ trợ tiếng Việt có hoặc không dấu, tải kết quả theo trang và mở đúng tin được chọn. Chạm trích dẫn hoặc tin ghim để mở tin gốc còn khả dụng.
+- **Thao tác với tin.** Nhấn giữ để mở menu phù hợp với quyền và trạng thái tin. Có sao chép, chia sẻ, trả lời, reaction, chọn nhiều và xóa phía mình. Tác giả có thể sửa tin chữ trong 48 giờ hoặc thu hồi tin của mình. Tin thu hồi hiển thị thông báo thay nội dung. Ghim tin dùng chung, chat 1-1 cho cả hai thành viên và nhóm dành cho admin.
+- **Trạng thái gửi.** `PENDING` là “Đang chờ gửi”, `SENDING` là “Đang gửi”, `SENT` là “Đã gửi” sau khi API xác nhận, `DELIVERED` là “Đã chuyển đến” và `READ` là “Đã đọc”. Tin đã gửi hiển thị thời gian và dấu xác nhận, kèm nhãn đọc được bằng TalkBack. `FAILED` có lý do từ chối hoặc hành động Thử lại tùy lỗi. Gửi chữ khi offline vẫn vào outbox, thử lại giữ bubble và `clientId`. Nút Gửi khóa khi nội dung sau khi bỏ khoảng trắng là rỗng.
+- **Giao diện hội thoại.** Thành viên có quyền có thể xem trước và áp dụng chủ đề, màu hoặc họa tiết nền dùng chung. Tùy chọn ảnh nền chỉ bật sau khi nghiệm thu luồng Cloudinary riêng tư. Gửi và xem media đính kèm thuộc Phase 3, theo mục 4.4 và 6.
 
 ### 4.3 Trò chuyện nhóm — `ChatFragment` với `GROUP`
 
 - **Bố cục:** cùng component chat 1-1; toolbar tên nhóm, avatar nhóm, số thành viên và nút Thông tin nhóm. Tin nhận có tên/avatar ở đầu cụm tin cùng người, không lặp trên từng bubble.
 - **Hành vi:** Thông tin nhóm mở 5.2; nhắn tin, media, phân trang, long-press giống 1-1. Người rời/ bị xóa khỏi nhóm không còn composer và được đưa về Inbox sau thông báo quyền.
-- **Trạng thái:** giữ đúng `SENDING/SENT/FAILED`, offline và empty như chat 1-1. Không giả lập “thành viên đang hoạt động”.
+- **Trạng thái.** Dùng các trạng thái gửi, offline và empty như chat 1-1. Chạm trạng thái của tin gửi có dữ liệu receipt để xem số người và danh sách đã đọc. Mốc giao/đọc chung dựa trên những người nhận lúc gửi vẫn còn quyền trong nhóm.
 
-### 4.4 Sheet đính kèm — trong `ChatFragment`
+### 4.4 Sheet đính kèm — Phase 3, trong `ChatFragment`
 
 - **Bố cục:** Material bottom sheet một tầng, các lựa chọn Ảnh, Camera, Ghi âm, Video, Tệp, Vị trí với icon và label; đóng bằng vuốt xuống hoặc Quay lại. Không che toàn bộ nội dung chat nếu không cần.
 - **Hành vi:** mỗi lựa chọn mở Android picker/permission/recording tương ứng. Chỉ xin quyền đúng lúc bấm; từ chối quyền có giải thích và đường vào Cài đặt khi bị từ chối vĩnh viễn.
@@ -105,7 +108,7 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ## 5. Tạo và quản lý nhóm — Phase 2–3
 
-TV3 có thể chạy luồng tạo và quản lý nhóm bằng `-PdemoInbox=true`. Các thay đổi nhóm được lưu trong Room in-memory của bản demo. Nhóm mẫu “Đội Android” cho thấy vai trò thành viên. Nhóm mới cho thấy vai trò admin. Việc nối Group repository thật thuộc đợt tích hợp với TV2.
+Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. Bản `-PdemoInbox=true` dùng Room in-memory để thử vai trò thành viên trong nhóm mẫu “Đội Android” và vai trò admin trong nhóm mới. Các ca kiểm tra quyền nhóm và thông báo trên môi trường test được theo dõi trong [checklist Phase 2](phases/phase-2-core-chat.md#trạng-thái-sau-pr-17--2026-12-08).
 
 ### 5.1 Tạo nhóm — `CreateGroupFragment`
 

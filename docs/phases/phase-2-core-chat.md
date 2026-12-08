@@ -49,10 +49,17 @@ Review mã còn ghi nhận ba trường hợp cần kiểm thử riêng: phân t
 - Fixture DIRECT ghi tên cả hai thành viên. Bài gửi sau chế độ máy bay đợi Firestore đọc được từ server rồi kiểm tra số bản ghi, `clientId` và tên thành viên.
 - Kiểm tra bản sửa qua 18/18 unit test và 10 bài trên một Android Emulator, gồm migration v1/v2, chat sync, nhóm trống, phân trang, tin dài và gửi sau chế độ máy bay với API fixture.
 
-### Việc còn chờ trước nghiệm thu
-
-- TV4 bàn giao endpoint Vercel HTTPS, chốt payload DIRECT và kiểm thử xác thực, idempotency và FCM. TV1 chạy lại outbox với endpoint này.
-- Màn nhóm demo, thông báo Android với payload thử và bố cục tablet hai pane đã vào `dev` qua [PR #9](https://github.com/lwd7071/AndroidFinalProject/pull/9). TV3 nối thao tác nhóm thật sau khi TV2 bàn giao Group repository. Vòng đời token FCM thuộc phần tích hợp của TV2.
-- Chạy demo hai máy qua HTTPS, gồm nhắn DIRECT/nhóm sau khi mất mạng và chạm thông báo mở đúng phòng khi app nhận đã đóng.
-
 Lượt chạy lại TV3 trên mốc `48adf8f` đã xác minh điều hướng thông báo, điện thoại, tablet, phân trang, mốc đọc và outbox trên một AVD. Trong kịch bản hai AVD với API giả, ca phía gửi đã qua một lượt. Runner API 26 phía nhận thoát trước khi trả kết quả, nên vẫn chờ xác nhận đủ cả hai phía. Xem [kết quả và ảnh nghiệm thu TV3](../progress/TV3.md#2026-12-07--kết-quả-chạy-lại-phase-1-và-phase-2).
+
+## Trạng thái sau PR #17 — 2026-12-08
+
+**Đã merge vào `dev` tại `4ae65ad`.** API gửi tin và FCM đã vào qua PR #15. PR #17 bổ sung Room v4, receipt, API quản lý nhóm và các tùy chọn hội thoại. Android đã nối tạo và quản lý nhóm thật, đăng ký/cập nhật/gỡ token FCM theo phiên, ghim phòng, tắt thông báo và lưu trữ. Màn tablet hai pane và điều hướng từ thông báo đã có từ PR #9. [PR #9](https://github.com/lwd7071/AndroidFinalProject/pull/9) · [PR #15](https://github.com/lwd7071/AndroidFinalProject/pull/15) · [PR #17](https://github.com/lwd7071/AndroidFinalProject/pull/17)
+
+**Đã kiểm tra trên bản merge.** Build APK debug và APK kiểm thử Android thành công. Qua 20 unit test Android và 19 test backend. Ca điều hướng thông báo bằng payload giả và ca phân trang trên emulator có bằng chứng ở lượt trước. [Nhật ký TV3](../progress/TV3.md)
+
+### Còn chờ nghiệm thu trên môi trường test
+
+- [ ] **TV4** bàn giao URL Vercel HTTPS và Firestore Rules tương ứng với PR #17. Xác nhận trên dự án test rằng gửi lại cùng `clientId` chỉ tạo một tin, người ngoài nhóm bị từ chối và FCM gửi tới thiết bị nhận. [Hướng dẫn bàn giao](../../backend/README.md#tin-nhắn-và-quản-lý-hội-thoại)
+- [ ] **TV1** chạy DIRECT và GROUP trên hai máy. Kiểm tra gửi sau mất mạng, đồng bộ hơn 50 tin ở phòng khác, số chưa đọc, receipt và phân trang sau khi khởi động lại.
+- [ ] **TV2** kiểm tra token sau đăng nhập, đổi token, đăng xuất và đổi tài khoản, kể cả khi đăng xuất lúc offline. Dùng tài khoản thứ ba xác nhận quyền admin và quyền truy cập sau khi bị xóa khỏi nhóm.
+- [ ] **TV3** kiểm tra trên điện thoại thật và máy ảo rằng FCM đến khi app nhận đã đóng, chạm thông báo mở đúng phòng và ứng dụng xử lý đúng khi người dùng từ chối quyền thông báo, đổi phiên hoặc mất quyền vào phòng. Chạy hồi quy Inbox/Chat, nút Hội thoại lưu trữ và nhóm thật trên điện thoại và tablet.

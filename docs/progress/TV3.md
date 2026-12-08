@@ -1,5 +1,11 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-08 — Phase 2 — UI và tích hợp sau PR #17
+
+- **Đã merge.** `dev` tại `4ae65ad` có màn tạo và quản lý nhóm dùng API ở bản thường. Inbox có ghim, tắt thông báo, lưu trữ và bản sửa đưa nút Hội thoại lưu trữ lên trên danh sách. Chat có tìm lịch sử, trả lời, sửa, thu hồi, reaction, ghim tin và trạng thái giao/đọc. Luồng đăng ký, cập nhật và gỡ token FCM theo phiên cũng đã có trong bản merge. [PR #17](https://github.com/lwd7071/AndroidFinalProject/pull/17)
+- **Đã kiểm tra trên bản merge.** Build APK debug và APK kiểm thử Android thành công. Qua 20 unit test Android và 19 test backend. Kết quả kiểm thử UI với Firebase Emulator và payload thông báo giả được ghi ở các mục ngày 07/12 bên dưới.
+- **Còn chờ nghiệm thu.** Khi TV4 bàn giao Vercel HTTPS test và Firestore Rules, TV3 chạy cùng TV1 và TV2 trên điện thoại thật và máy ảo. Kiểm tra gửi DIRECT/GROUP, mở đúng phòng từ FCM khi app nhận đã đóng, từ chối quyền thông báo và mở thông báo cũ sau khi đổi tài khoản hoặc mất quyền nhóm. Dùng tài khoản thứ ba để kiểm tra giao diện admin, thành viên và người vừa bị xóa. Ghi kết quả vào [checklist Phase 2](../phases/phase-2-core-chat.md#trạng-thái-sau-pr-17--2026-12-08).
+
 ## 2026-12-07 — Làm mới Chat, Danh bạ, Hồ sơ và chỉnh thanh tab
 
 - **Triển khai:** Đồng bộ Chat và Danh bạ với Inbox: ô nhập/tìm kiếm nền dịu bo tròn, dòng liên hệ 80dp, nút chính/phụ tách nhau ít nhất 8dp. Composer Chat giữ khoảng cách 12dp giữa ô nhập và Gửi; vùng chạm Thử lại của tin lỗi giữ 48dp. Danh bạ ngang dùng cùng style. Hồ sơ tài khoản Firebase có màn riêng, chia Tài khoản và Giao diện/ngôn ngữ; bản demo tiếp tục hiện thông báo chưa có tài khoản.
@@ -22,7 +28,7 @@
 - **Demo và API giả.** Pixel API 36 qua 4/4 ca điện thoại, 2/2 ca tablet và 3/3 ca phân trang, mốc đọc tin dài và gửi lại sau mất mạng trên một AVD. Tablet giữ phòng và draft khi xoay, đồng thời xác nhận ô nhập và nút gửi hiện trọn khi bàn phím mở. [Tạo nhóm trên điện thoại](../../screenshots/tv3-acceptance-2026-12-07/phone-create-group.png) · [Inbox và Chat trên tablet](../../screenshots/tv3-acceptance-2026-12-07/tablet-inbox-chat.png)
 - **Hai AVD với API giả.** Pixel API 36 phía gửi đã qua một lượt, xác nhận phòng DIRECT có đúng một tin với `clientId` ban đầu và nhận phản hồi nhóm cùng badge 102. Runner phía nhận API 26 thoát với `Process crashed` trước khi trả kết quả, kể cả khi tăng RAM. Chưa đánh dấu đạt đủ cả hai runner.
 - **Build.** `assembleDebug`, `assembleDebugAndroidTest` và `lintDebug` thành công. Bản demo đã sửa qua 20/20 unit test, lint có 0 lỗi và 29 cảnh báo.
-- **Tích hợp còn chờ.** Nhóm thật cần Group repository của TV2. Gửi qua HTTPS và push FCM thật cần vòng đời token của TV2 và endpoint của TV4.
+- **Tích hợp tại thời điểm kiểm thử.** Nhóm thật và vòng đời token FCM được tích hợp sau lượt này. Xem mục Phase 2 ngày 08/12 ở trên để biết các ca còn chờ nghiệm thu qua HTTPS và FCM thật.
 
 ## 2026-12-07 — Tình trạng nghiệm thu TV3 trên mốc dev 48adf8f
 
@@ -30,7 +36,7 @@
 - **Đã xác nhận.** APK debug và APK test build thành công. Qua 20/20 unit test. Android Lint báo 0 lỗi và 42 cảnh báo.
 - **Phase 1 trên Firebase thật.** Pixel API 36 đã cài bản debug. Lượt đầu bị Android dừng khi tiến trình instrumentation khởi động quá lâu (ANR). Lượt chạy lại đã bắt đầu suite nhưng log chưa có kết quả cuối. Còn chờ xác nhận đầy đủ luồng hai tài khoản, cache offline, đổi phiên và ảnh EN/sáng, VI/tối ở font 1.3 khi xoay ngang.
 - **Phase 2 trên Emulator.** Còn chờ kết quả chạy ba ca thông báo mới cùng ca mở đúng phòng và chống trùng. Cần chạy lại bộ ca điện thoại, tablet và đồng bộ hai AVD với API giả trên mốc nghiệm thu. Ảnh trong các mục bên dưới là bằng chứng của lượt trước.
-- **Tích hợp.** Việc nối thao tác nhóm thật cần Group repository của TV2. Nghiệm thu gửi tin HTTPS và FCM trên hai máy cần vòng đời token của TV2 và endpoint của TV4.
+- **Tích hợp tại mốc `48adf8f`.** Nhóm thật và vòng đời token FCM được tích hợp sau mốc này. Xem mục Phase 2 ngày 08/12 ở trên.
 
 
 ## 2026-12-04 — Phase 2 — Tablet, nhóm demo và thông báo
