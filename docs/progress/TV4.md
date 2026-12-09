@@ -1,11 +1,22 @@
 # Tiến độ TV4 — Media, Maps, Vercel API
 
+## 2026-12-09 - Phase 2 - Nghiệm thu backend sau PR #17
+
+- **Mã đối chiếu** [PR #17 đã merge](https://github.com/lwd7071/AndroidFinalProject/pull/17) tại `4ae65ad`. `dev` tại `44cebff` có cùng Firestore Rules. [Rules theo commit](https://github.com/lwd7071/AndroidFinalProject/blob/4ae65ad7be18c194fa2683303ccdc2a2c722c0c2/backend/firestore.rules) có SHA-256 `0a6fd708e29c4d828df33df92e0f9e6061f7a8599e06aa3880c615fcfa5ae988`.
+- **Đã kiểm tra** Chạy `node --test backend/test/messages-api.test.js backend/test/wallpaper-api.test.js` trên commit merge. 19/19 test mô phỏng đạt, gồm gửi lại cùng `clientId`, chặn người ngoài nhóm, cấm thành viên đã rời gửi lại và chỉ chọn token người nhận.
+- **URL bàn giao cho TV1** [`https://convo-api-delta.vercel.app`](https://convo-api-delta.vercel.app). `POST /api/messages` đã chạy lại sau khi xử lý lỗi runtime `ERR_REQUIRE_ESM`. Request thiếu hoặc dùng ID token không hợp lệ trả `401`.
+- **HTTPS với Firebase test `android-final-project-211ad`** Dùng tài khoản Firebase Auth và nhóm thử riêng. Thành viên gửi tin thành công. Gửi lại cùng `clientId` trả `created: false` và Firestore chỉ có một bản ghi cho tin đó (`94d1c28c-7601-454d-8838-9741224b0919`). Người nhận đọc được tin. Tài khoản ngoài nhóm bị API và Firestore từ chối với `403`.
+- **Firestore Rules** Đã publish [Rules của PR #17](https://github.com/lwd7071/AndroidFinalProject/blob/4ae65ad7be18c194fa2683303ccdc2a2c722c0c2/backend/firestore.rules) lên Firebase test `android-final-project-211ad`, database `(default)`, ngày 09/12/2026. Tài khoản nhận đọc tin được (`200`). Đọc tùy chọn cuộc trò chuyện chưa được tạo trả `404 NOT_FOUND` sau khi publish.
+- **Android** Gradle Sync trong Android Studio hoàn tất và `assembleDebug` báo `BUILD SUCCESSFUL`. Đã cài APK bằng ADB và mở Convo trên máy ảo Google Play API 37. ADB xác nhận Android đã khởi động xong và `MainActivity` đang chạy.
+- **FCM trên máy ảo API 37** Đạt ca DIRECT với bản APK debug gốc. Đưa Convo xuống nền, gửi tin mới qua API Vercel bằng tài khoản thử. Android đăng thông báo Convo có tag trùng `clientId` `3158a1c3-598b-4dfa-9dc8-d34e77e97e5c`. Chạm thông báo mở đúng cuộc trò chuyện và thấy tin vừa gửi. Lần này sử dụng một máy ảo làm thiết bị nhận và API làm thiết bị gửi.
+- **Chạy lại smoke test** Dùng GROUP thử có A và B là thành viên, C ở ngoài. Để B chạy nền và cho phép thông báo. Đặt `TV4_API_BASE_URL` thành origin đã xác nhận, `TV4_GROUP_ID` thành ID của nhóm, đặt các Firebase ID token ngắn hạn của A/B/C lần lượt vào `TV4_SENDER_ID_TOKEN`, `TV4_RECIPIENT_ID_TOKEN`, `TV4_OUTSIDER_ID_TOKEN` trên phiên chạy cục bộ. Chạy `node backend/smoke/phase2-https.mjs` từ gốc repo. Script kiểm tra 401 thiếu token, 403 với C, một tin sau hai lần gửi, B đọc được tin và C bị Rules từ chối. Ghi bằng chứng thiết bị B nhận đúng một thông báo và A/C không nhận. Không đưa token vào PR hoặc log.
+
 ## 2026-12-07 - Phase 2 - API gửi TEXT
 
 - **Đã làm:** Thêm `POST /api/messages` bằng Firebase Admin SDK. Xác thực ID token và quyền thành viên, tạo DIRECT cùng tin đầu trong transaction, cập nhật `lastMessage*` theo thời gian Firestore và giữ nguyên biên nhận khi retry cùng `clientId`.
 - **FCM:** Sau commit, gửi `{conversationId, clientId}` đến token thiết bị của các thành viên còn lại. Lỗi đọc thiết bị hoặc gửi FCM được ghi log, tin đã lưu vẫn thành công.
 - **Kiểm thử:** `node --test backend/test/messages-api.test.js` chạy qua 11/11 test với Firebase mô phỏng, gồm `400/401/403/409/503`, tạo DIRECT, retry đồng thời, quyền GROUP, danh sách thiết bị, lỗi FCM và xóa token hết hạn mà vẫn giữ token mới đăng ký.
-- **Bàn giao:** [Hướng dẫn deploy, kiểm tra HTTPS và test hai máy](../../backend/README.md). Lockfile npm đã đồng bộ trong PR #15. Còn chờ nghiệm thu URL HTTPS với tài khoản thử và FCM trên hai máy Android.
+- **Bàn giao:** [Hướng dẫn deploy, kiểm tra HTTPS và test hai máy](../../backend/README.md). Lockfile npm đã đồng bộ trong PR #15. Kết quả kiểm tra tiếp theo được ghi ở mục ngày 09/12.
 
 ## 2026-12-04 — Phase 2 — Bàn giao Vercel và FCM
 
