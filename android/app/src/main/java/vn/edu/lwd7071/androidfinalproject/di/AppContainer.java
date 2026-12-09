@@ -110,8 +110,10 @@ public final class AppContainer {
             }
             @Override public void publish(String uid, String token, java.util.function.Consumer<Boolean> done) {
                 var reference = vn.edu.lwd7071.androidfinalproject.data.remote.PushDevice.reference(context, firestore(), uid);
-                var write = reference.set(java.util.Map.of("fcmToken", token,
-                        "updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp()));
+                var fields = new java.util.HashMap<String, Object>();
+                fields.put("fcmToken", token);
+                fields.put("updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+                var write = reference.set(fields);
                 com.google.android.gms.tasks.Tasks.withTimeout(write, 10, java.util.concurrent.TimeUnit.SECONDS)
                         .addOnCompleteListener(task -> done.accept(task.isSuccessful()));
             }

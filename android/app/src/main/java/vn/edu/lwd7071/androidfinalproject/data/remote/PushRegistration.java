@@ -57,7 +57,7 @@ public final class PushRegistration {
             return;
         }
         gateway.getToken(token -> {
-            if (request != generation || token == null || token.isBlank()) {
+            if (request != generation || token == null || token.trim().isEmpty()) {
                 finish(request, false);
                 return;
             }
