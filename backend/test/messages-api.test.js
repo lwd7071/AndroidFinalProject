@@ -295,6 +295,26 @@ test('group membership is transactional and only an admin can remove or promote 
   assert.deepEqual(result.body.members.map(member => member.id), ['bob', 'carol']);
 });
 
+test('group rename, add and remove are admin-only; the removed user cannot send or reopen', async () => {
+  const f = fixture();
+  const handler = createGroupsHandler(f.getFirebase);
+  const id = 'group_tv2';
+  const post = (action, fields = {}, token = 'alice') => f.post({ handler, token, body: { id, action, ...fields } });
+  for (const uid of ['bob', 'carol']) f.documents.set(`users/alice/contacts/${uid}`, {});
+  assert.equal((await post('create', { title: 'Original', members: ['bob', 'carol'] })).status, 200);
+  assert.equal((await post('rename', { title: 'Rejected' }, 'bob')).status, 403);
+  assert.equal((await post('rename', { title: 'Updated' })).status, 200);
+  assert.equal((await post('remove', { member: 'carol' })).status, 200);
+  assert.equal((await post('get', {}, 'carol')).status, 403);
+  assert.equal((await f.post({ token: 'carol', body: { ...draft, conversationId: id, peerUserId: null } })).status, 403);
+  assert.equal((await post('add', { members: ['carol'] }, 'bob')).status, 403);
+  assert.equal((await post('add', { members: ['carol'] })).status, 200);
+  assert.equal((await post('get', {}, 'carol')).status, 200);
+  assert.equal((await post('leave', {}, 'carol')).status, 200);
+  assert.equal((await post('get', {}, 'carol')).status, 403);
+  assert.equal(f.documents.get(`conversations/${id}`).title, 'Updated');
+});
+
 test('edit and unsend enforce authorship, version and elapsed time without breaking send retries', async () => {
   const f = fixture();
   await f.post();

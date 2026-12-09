@@ -69,9 +69,11 @@ public final class AppContainer {
             if (repository != null) {
                 accounts.observeSession().observeForever(state -> {
                     repository.setSession(state == SessionState.READY ? auth().getCurrentUser() : null);
-                    if (state == SessionState.READY && !BuildConfig.USE_FIREBASE_EMULATORS) {
-                        com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
-                                .addOnSuccessListener(this::registerPushToken);
+                    if (!BuildConfig.USE_FIREBASE_EMULATORS) {
+                        var user = state == SessionState.READY ? auth().getCurrentUser() : null;
+                        if (user == null) context.getSystemService(android.app.NotificationManager.class).cancelAll();
+                        if (state == SessionState.SIGNED_OUT) pushRegistration().signedOut();
+                        else pushRegistration().setOwner(user == null ? null : user.getUid());
                     }
                 });
             }
@@ -89,17 +91,41 @@ public final class AppContainer {
         return chat;
     }
 
-    public void registerPushToken(String token) {
+    private vn.edu.lwd7071.androidfinalproject.data.remote.PushRegistration push;
+
+    private vn.edu.lwd7071.androidfinalproject.data.remote.PushRegistration pushRegistration() {
+        if (push != null) return push;
+        var preferences = context.getSharedPreferences("notifications", Context.MODE_PRIVATE);
+        var messaging = com.google.firebase.messaging.FirebaseMessaging.getInstance();
+        var handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        push = new vn.edu.lwd7071.androidfinalproject.data.remote.PushRegistration(
+                new vn.edu.lwd7071.androidfinalproject.data.remote.PushRegistration.Gateway() {
+            @Override public String previousOwner() { return preferences.getString("tokenOwner", null); }
+            @Override public void rememberOwner(String uid) { preferences.edit().putString("tokenOwner", uid).apply(); }
+            @Override public void revokeToken(java.util.function.Consumer<Boolean> done) {
+                messaging.deleteToken().addOnCompleteListener(task -> done.accept(task.isSuccessful()));
+            }
+            @Override public void getToken(java.util.function.Consumer<String> done) {
+                messaging.getToken().addOnCompleteListener(task -> done.accept(task.isSuccessful() ? task.getResult() : null));
+            }
+            @Override public void publish(String uid, String token, java.util.function.Consumer<Boolean> done) {
+                var reference = vn.edu.lwd7071.androidfinalproject.data.remote.PushDevice.reference(context, firestore(), uid);
+                var write = reference.set(java.util.Map.of("fcmToken", token,
+                        "updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp()));
+                com.google.android.gms.tasks.Tasks.withTimeout(write, 10, java.util.concurrent.TimeUnit.SECONDS)
+                        .addOnCompleteListener(task -> done.accept(task.isSuccessful()));
+            }
+            @Override public void retry(Runnable action) { handler.postDelayed(action, 30_000); }
+        });
+        return push;
+    }
+
+    public void refreshPushToken() {
         if (BuildConfig.DEMO_INBOX || BuildConfig.USE_FIREBASE_EMULATORS || !isFirebaseConfigured()) return;
-        if (accounts().observeSession().getValue() != SessionState.READY) return;
-        var user = auth().getCurrentUser();
-        if (user != null) {
-            var fields = new java.util.HashMap<String, Object>();
-            fields.put("fcmToken", token);
-            fields.put("updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
-            vn.edu.lwd7071.androidfinalproject.data.remote.PushDevice.reference(context, firestore(), user.getUid())
-                    .set(fields);
-        }
+        executors.mainThread().execute(() -> {
+            accounts();
+            pushRegistration().refresh();
+        });
     }
 
     public void startConfiguredSession() {

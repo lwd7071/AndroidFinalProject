@@ -127,6 +127,13 @@ test('contacts and device tokens are private to their owner', async () => {
   await assertFails(deleteDoc(contact(bao)));
   await assertSucceeds(setDoc(device(an), { fcmToken: 'test-token', updatedAt: serverTimestamp() }));
   await assertFails(getDoc(device(bao)));
+  const tablet = doc(an, 'users/an/devices/tablet');
+  await assertSucceeds(setDoc(tablet, { fcmToken: 'tablet-token', updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(device(an), { fcmToken: 'new-token', updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(device(bao)));
+  await assertSucceeds(deleteDoc(device(an)));
+  assert.equal((await getDoc(device(an))).exists(), false);
+  assert.equal((await getDoc(tablet)).data().fcmToken, 'tablet-token');
 });
 
 test('room membership controls message reads and clients cannot change messages or headers', async () => {
@@ -181,6 +188,26 @@ test('a read marker is tied to a real message, only updates the current UID and 
   await assertFails(updateDoc(room, { 'lastReadAt.an': Timestamp.fromMillis(2000), 'lastReadIds.an': 'b' }));
   await assertSucceeds(updateDoc(room, { 'lastReadAt.an': stamp, 'lastReadIds.an': 'b' }));
   await assertFails(updateDoc(room, { 'lastReadAt.an': stamp, 'lastReadIds.an': 'a' }));
+});
+
+test('two members advance independent read positions and a removed member cannot advance theirs', async () => {
+  const first = Timestamp.fromMillis(1000), second = Timestamp.fromMillis(2000);
+  const path = 'conversations/group';
+  await environment.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, path), { type: 'GROUP', participantIds: ['an', 'bao', 'chi'] });
+    await setDoc(doc(db, `${path}/messages/a`), { createdAt: first });
+    await setDoc(doc(db, `${path}/messages/b`), { createdAt: second });
+  });
+  const bao = doc(client('bao'), path), chi = doc(client('chi'), path);
+  await assertSucceeds(updateDoc(bao, { 'lastReadAt.bao': first, 'lastReadIds.bao': 'a' }));
+  assert.deepEqual((await getDoc(chi)).data().lastReadIds, { bao: 'a' });
+  await assertSucceeds(updateDoc(chi, { 'lastReadAt.chi': second, 'lastReadIds.chi': 'b' }));
+  assert.deepEqual((await getDoc(bao)).data().lastReadIds, { bao: 'a', chi: 'b' });
+  await environment.withSecurityRulesDisabled(context =>
+    updateDoc(doc(context.firestore(), path), { participantIds: ['an', 'chi'] }));
+  await assertFails(updateDoc(bao, { 'lastReadAt.bao': second, 'lastReadIds.bao': 'b' }));
+  await assertFails(getDoc(doc(client('bao'), `${path}/messages/b`)));
 });
 
 test('delivery and typing markers are scoped to the authenticated member', async () => {

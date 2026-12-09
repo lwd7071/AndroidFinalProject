@@ -27,6 +27,7 @@ public final class DemoGroupTest {
             TabletChatTest.eventually(() -> onView(withId(R.id.group_leave)).check(matches(isDisplayed())));
             onView(withId(R.id.group_add_members)).check(matches(not(isDisplayed())));
             onView(withId(R.id.group_rename)).check(matches(not(isDisplayed())));
+            TabletChatTest.capture(ApplicationProvider.getApplicationContext(), "phone-group-member-no-admin-actions");
             androidx.test.espresso.Espresso.pressBack();
             if (ApplicationProvider.getApplicationContext().getResources().getConfiguration().smallestScreenWidthDp < 600) {
                 androidx.test.espresso.Espresso.pressBack();
