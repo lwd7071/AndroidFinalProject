@@ -1,5 +1,15 @@
 # Tiến độ TV1 — Core, Room, Sync
 
+## 2026-12-09 — Phase 2 — Kiểm thử DAO và nghiệm thu hai thiết bị Android
+
+- **Trạng thái** Chờ review trên nhánh `feat/tv1-dao-acceptance` từ `dev` tại `30b9ef9`.
+- **Đã làm** Bổ sung kiểm thử Room in-memory cho thứ tự tin có cùng timestamp, cặp ID và thời gian của tin đã xác nhận dùng làm mốc phân trang, upsert không trùng và bộ lọc chưa đọc kết hợp tìm theo tên hội thoại. [ChatDatabaseTest](../../android/app/src/androidTest/java/vn/edu/lwd7071/androidfinalproject/data/local/ChatDatabaseTest.java)
+- **Kiểm thử cục bộ** Build APK debug và APK kiểm thử thành công. Qua 20/20 unit test, 7/7 bài Room và migration trên AVD API 37. `lintDebug` có 0 lỗi và 62 cảnh báo.
+- **DIRECT qua Vercel và Firebase test** Hai AVD API 37 dùng dự án `android-final-project-211ad`. Máy A gửi tin đầu của phòng mới trong chế độ máy bay. Room giữ cùng `clientId` từ `SENDING` đến `SENT` khi nối lại. API trả `created: false` khi gửi lại và Firestore vẫn có một bản ghi. Máy B đồng bộ badge `1`, đọc và trả lời. Máy A nhận FCM, chạm thông báo và mở đúng tin trả lời.
+- **GROUP qua Vercel và Firebase test** Máy B gửi từ Android. Máy A đồng bộ tin và API trả `created: false` khi gửi lại cùng ID. Khi B offline và phòng GROUP đóng, tài khoản thử thứ ba gửi 51 tin qua Vercel. Sau khi B kết nối lại, Room có đủ 51 tin, Inbox hiện badge `51` và vẫn giữ số này sau khi khởi động lại app. Cuộn lên trong Chat tải và hiển thị được tin đầu của nhóm.
+- **FCM GROUP** Lượt đầu trên máy A gặp lỗi DNS khi Android đọc Firestore để xác minh tin. Lượt cuối chạy chiều A → B sau khi máy B đăng ký FCM. Tiến trình app trên B đã dừng trước lúc gửi. Thông báo khớp `clientId`, chạm mở đúng phòng và Firestore ghi mốc đã nhận và đã đọc cùng ID.
+- **Còn lại / bàn giao** Hai máy là AVD. Ca cùng timestamp được kiểm tra trong Room. Đã xóa ba tài khoản Firebase Auth thử cùng các đăng ký FCM và danh bạ. Hồ sơ, chỉ mục số và hội thoại thử còn trong Firestore vì phiên Firebase CLI chưa xác thực được quyền quản trị.
+
 ## 2026-12-07 — Phase 2 — Bàn giao Firebase dùng chung của Convo
 
 - **Trạng thái** Chờ review.
