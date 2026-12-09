@@ -95,13 +95,16 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
         return { error: errors.conflict };
       }
       if (reserveUpload) {
-        const assetId = mediaAssetId(conversationId, clientId, senderId, fingerprint, media.format);
+        const assetId = mediaAssetId(conversationId, clientId, senderId, fingerprint, media);
         if (!reservation.exists) {
           const throttle = users.doc(senderId).collection('serverLimits').doc('attachment');
           const now = Date.now();
           if ((await tx.get(throttle)).get('nextUploadMs') > now) return { error: errors.mediaThrottle };
           tx.set(throttle, { nextUploadMs: now + 3_000 });
           tx.create(request, { uid: senderId, fingerprint, assetId, format: media.format });
+        } else if (reservation.get('assetId') !== assetId) {
+          // Upgrade a pending reservation from the original raw .bin naming.
+          tx.update(request, { assetId });
         }
         return { assetId };
       }
