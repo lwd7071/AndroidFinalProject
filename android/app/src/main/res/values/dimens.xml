@@ -36,6 +36,7 @@
     <dimen name="floating_nav_compact_width">208dp</dimen>
     <dimen name="floating_nav_clearance">76dp</dimen>
     <dimen name="tablet_nav_width">440dp</dimen>
+    <dimen name="inbox_pane_width">280dp</dimen>
     <dimen name="inbox_action_bottom_margin">76dp</dimen>
     <dimen name="inbox_list_bottom_padding">132dp</dimen>
     <dimen name="spacing_20">20dp</dimen>

@@ -8,8 +8,6 @@
             android:accessibilityHeading="true" android:textAppearance="?attr/textAppearanceHeadlineSmall" />
         <TextView android:id="@+id/group_info_count" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textAppearance="?attr/textAppearanceBodyMedium" />
-        <LinearLayout android:id="@+id/group_members" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical" />
         <com.google.android.material.button.MaterialButton android:id="@+id/group_add_members"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:minHeight="48dp" android:text="@string/group_add"
@@ -24,5 +22,7 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:minHeight="48dp" android:text="@string/group_leave"
             android:visibility="gone" />
+        <LinearLayout android:id="@+id/group_members" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" />
     </LinearLayout>
 </ScrollView>
