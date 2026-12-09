@@ -15,8 +15,9 @@ export function parseMedia(body) {
   const bytes = Buffer.from(body.content, 'base64');
   if (!bytes.length || bytes.length > mediaLimit || bytes.toString('base64') !== body.content) return null;
   const format = body.type === 'FILE' ? null : imageFormat(bytes);
-  if (body.type === 'IMAGE' && !format) return null;
-  return { fileName, bytes, format, digest: sha256(bytes) };
+  const extension = format ?? /\.([a-z0-9]{1,12})$/i.exec(fileName)?.[1].toLowerCase();
+  if ((body.type === 'IMAGE' && !format) || !extension) return null;
+  return { fileName, bytes, format, extension, digest: sha256(bytes) };
 }
 
 function imageFormat(bytes) {
@@ -26,9 +27,9 @@ function imageFormat(bytes) {
   return null;
 }
 
-export function mediaAssetId(roomId, clientId, uid, fingerprint, format) {
+export function mediaAssetId(roomId, clientId, uid, fingerprint, { format, extension }) {
   const id = `convo_chat_${sha256(JSON.stringify([roomId, clientId, uid, fingerprint]))}`;
-  return format ? id : `${id}.bin`;
+  return format ? id : `${id}.${extension}`;
 }
 
 export function cloudinaryChatMedia(env = process.env, fetcher = fetch) {
@@ -37,13 +38,13 @@ export function cloudinaryChatMedia(env = process.env, fetcher = fetch) {
   const { base, signed } = signing;
   return {
     async put(id, media) {
-      const { format, bytes } = media;
+      const { format, bytes, extension } = media;
       const resource = format ? 'image' : 'raw';
       const fields = signed({ public_id: id, type: 'authenticated', overwrite: 'false',
         ...(format ? { allowed_formats: format } : {}) });
       const data = new FormData();
       for (const [key, value] of fields) data.append(key, value);
-      data.append('file', new Blob([bytes]), `attachment.${format ?? 'bin'}`);
+      data.append('file', new Blob([bytes]), `attachment.${extension}`);
       const response = await fetcher(`${base}/${resource}/upload`, {
         method: 'POST', body: data, redirect: 'error', signal: AbortSignal.timeout(15_000),
       });
@@ -101,7 +102,7 @@ export function createChatMediaHandler(getFirebase, getCloud) {
         const key = asset.get('assetId');
         if (typeof key !== 'string' || asset.get('uid') !== row.get('senderId')) return null;
         if (row.get('type') === 'IMAGE' && formats.has(format) && /^convo_chat_[a-f0-9]{64}$/.test(key)) return { key, format };
-        if (row.get('type') === 'FILE' && format === null && /^convo_chat_[a-f0-9]{64}\.bin$/.test(key)) return { key, format };
+        if (row.get('type') === 'FILE' && format === null && /^convo_chat_[a-f0-9]{64}\.[a-z0-9]{1,12}$/.test(key)) return { key, format };
         return null;
       });
       const asset = await authorized();

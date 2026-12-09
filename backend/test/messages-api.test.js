@@ -393,12 +393,31 @@ test('attachment send verifies membership, rejects oversized files, and persists
   assert.equal((await send({ body: { ...body, content: 'YQ==' } })).status, 409);
   assert.equal((await send({ body: { ...body, clientId: 'd9428888-122b-4f1a-b6be-8a5f9a83c199' } })).status, 429);
   assert.equal(puts.length, 1);
-  assert.match(puts[0][0], /^convo_chat_[a-f0-9]{64}\.bin$/);
+  assert.match(puts[0][0], /^convo_chat_[a-f0-9]{64}\.txt$/);
   assert.equal(f.push.length, 1);
   const row = f.documents.get(`conversations/group/messages/${clientId}`);
   assert.equal(row.type, 'FILE');
   assert.equal(row.fileName, 'notes.txt');
   for (const privateField of ['assetId', 'mediaUrl', 'content']) assert.equal(row[privateField], undefined);
+});
+
+test('pending raw .bin reservation retries with the original normalized extension', async () => {
+  const f = fixture();
+  const uploads = [];
+  const cloud = { put: async (id, media) => {
+    uploads.push([id, media.extension]);
+    if (uploads.length === 1) throw new Error('interrupted upload');
+  } };
+  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  const body = { conversationId: 'group', clientId, type: 'FILE', fileName: 'notes.TXT', content: 'YQ==' };
+  const send = () => f.post({ body, handler, media: true });
+  assert.equal((await send()).status, 503);
+  const request = f.documents.get(`conversations/group/messageRequests/${clientId}`);
+  request.assetId = request.assetId.replace(/\.txt$/, '.bin');
+  assert.equal((await send()).status, 200);
+  assert.deepEqual(uploads[0], uploads[1]);
+  assert.equal(uploads[1][1], 'txt');
+  assert.equal(f.documents.get(`conversations/group/messageRequests/${clientId}`).assetId, uploads[1][0]);
 });
 
 test('first DIRECT photo can recover an interrupted Cloudinary upload with the same asset ID', async () => {
@@ -459,7 +478,7 @@ test('attachment download denies outsiders, removed members and tombstones', asy
 });
 
 test('file storage uses authenticated Cloudinary raw upload and server-side signed download', async () => {
-  const id = `convo_chat_${'a'.repeat(64)}.bin`;
+  const id = `convo_chat_${'a'.repeat(64)}.txt`;
   const bytes = Buffer.from('test attachment');
   const calls = [];
   const cloud = cloudinaryChatMedia({ CLOUDINARY_CLOUD_NAME: 'test', CLOUDINARY_API_KEY: 'fixture-key',
@@ -468,10 +487,11 @@ test('file storage uses authenticated Cloudinary raw upload and server-side sign
     return options.method === 'POST' ? Response.json({ public_id: id, type: 'authenticated', resource_type: 'raw' })
       : new Response(bytes);
   });
-  await cloud.put(id, { bytes, format: null });
+  await cloud.put(id, { bytes, format: null, extension: 'txt' });
   assert.deepEqual(await cloud.get(id, null), bytes);
   assert.equal(calls[0][0].pathname, '/v1_1/test/raw/upload');
   assert.equal(calls[0][1].body.get('type'), 'authenticated');
+  assert.equal(calls[0][1].body.get('file').name, 'attachment.txt');
   assert.match(calls[0][1].body.get('signature'), /^[a-f0-9]{64}$/);
   assert.equal(calls[0][1].body.has('upload_preset'), false);
   assert.equal(calls[1][0].pathname, '/v1_1/test/raw/download');
