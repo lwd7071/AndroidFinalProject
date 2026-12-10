@@ -17,3 +17,9 @@ Nguồn chuẩn: `docs/SPEC.md`, chữ ký chung: `docs/CONTRACTS.md`, từng m�
 4. Chạy `testDebugUnitTest`, DAO test trên emulator và `lint`. Phase 1 **không nghiệm thu sửa avatar**; chỉ hiển thị avatar mặc định hoặc URL đã có.
 
 Không đưa Firebase Admin private key vào Android/repo. Firebase Spark dùng cho Auth và Firestore; Vercel API triển khai ở Phase 2.
+
+## Nghiệm thu lại trên dev ngày 10/12/2026
+
+- **Đạt các ca Phase 1 đã chạy** trên mã ứng dụng `8afbee9`. Pixel API 36 với Firebase Auth và Firestore Emulator qua 12/12 bài, gồm 7 ca tài khoản, 4 ca Room và 1 ca kết nối Firebase. Smoke Auth/Firestore qua 1/1. Build APK debug và APK kiểm thử, 25 unit test Android và lint đều qua, lint còn 46 cảnh báo.
+- Hai ca Hồ sơ ban đầu vấp assertion của layout cũ. Đã cập nhật bài test để đo hàng thao tác tối thiểu 52 dp theo UI_SPEC và xác nhận tên, SĐT trực tiếp trên Hồ sơ sau khi lưu. Chạy lại cả nhóm Phase 1 qua 12/12.
+- TV3 đã ghi nhận luồng hai tài khoản trên Firebase dùng chung trước lượt này. Đợt 10/12 dùng tài khoản mẫu cục bộ và không chạy lại đăng nhập Google trên Firebase thật. [Nhật ký TV3](../progress/TV3.md#2026-12-07--kết-quả-chạy-lại-phase-1-và-phase-2)

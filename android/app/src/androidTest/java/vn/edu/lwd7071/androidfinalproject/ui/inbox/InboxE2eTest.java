@@ -8,6 +8,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assume.assumeTrue;
 
 import android.os.SystemClock;
 import androidx.navigation.fragment.NavHostFragment;
@@ -21,6 +22,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
@@ -41,6 +43,7 @@ public final class InboxE2eTest {
     private ChatDatabase database;
 
     @Before public void seedRoom() {
+        assumeTrue("Enable demoInbox to exercise Inbox with the local Room fixture", BuildConfig.DEMO_INBOX);
         ChatApplication app = ApplicationProvider.getApplicationContext();
         database = app.container().database();
         long now = System.currentTimeMillis();

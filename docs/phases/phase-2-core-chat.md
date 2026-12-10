@@ -57,9 +57,19 @@ Lượt chạy lại TV3 trên mốc `48adf8f` đã xác minh điều hướng t
 
 **Đã kiểm tra trên bản merge.** Build APK debug và APK kiểm thử Android thành công. Qua 20 unit test Android và 19 test backend. Ca điều hướng thông báo bằng payload giả và ca phân trang trên emulator có bằng chứng ở lượt trước. [Nhật ký TV3](../progress/TV3.md)
 
-### Còn chờ nghiệm thu trên môi trường test
+## Nghiệm thu lại trên dev ngày 10/12/2026
 
-- [ ] **TV4** bàn giao URL Vercel HTTPS và Firestore Rules tương ứng với PR #17. Xác nhận trên dự án test rằng gửi lại cùng `clientId` chỉ tạo một tin, người ngoài nhóm bị từ chối và FCM gửi tới thiết bị nhận. [Hướng dẫn bàn giao](../../backend/README.md#tin-nhắn-và-quản-lý-hội-thoại)
-- [ ] **TV1** chạy DIRECT và GROUP trên hai máy. Kiểm tra gửi sau mất mạng, đồng bộ hơn 50 tin ở phòng khác, số chưa đọc, receipt và phân trang sau khi khởi động lại.
-- [ ] **TV2** kiểm tra token sau đăng nhập, đổi token, đăng xuất và đổi tài khoản, kể cả khi đăng xuất lúc offline. Dùng tài khoản thứ ba xác nhận quyền admin và quyền truy cập sau khi bị xóa khỏi nhóm.
-- [ ] **TV3** kiểm tra trên điện thoại thật và máy ảo rằng FCM đến khi app nhận đã đóng, chạm thông báo mở đúng phòng và ứng dụng xử lý đúng khi người dùng từ chối quyền thông báo, đổi phiên hoặc mất quyền vào phòng. Chạy hồi quy Inbox/Chat, nút Hội thoại lưu trữ và nhóm thật trên điện thoại và tablet.
+- **Hồi quy cục bộ đạt** trên mã ứng dụng `8afbee9`. Qua 25/25 unit test Android và 38/38 bài backend, gồm 13 Firestore Rules và 25 API. Pixel API 36 qua 18/18 ca Phase 2, gồm 10 ca Room migration, đồng bộ và thông báo theo payload mẫu, 3 ca Chat với API fixture, 3 ca Inbox/nhóm demo trên điện thoại và 2 ca tablet hai pane. Các ca Chat bao phủ gửi tin đầu khi nối mạng lại, giữ vị trí phân trang sau khi tạo lại Activity và mốc đọc của tin dài.
+- **TV1 đã có bằng chứng trên hai AVD với Firebase test và Vercel.** DIRECT và GROUP qua, retry giữ một bản ghi, đồng bộ 51 tin ở phòng khác và giữ badge sau khi mở lại. Lượt đó còn ghi nhận FCM ở thiết bị nhận khi tiến trình app đã dừng. [Nhật ký TV1](../progress/TV1.md)
+- **TV2** đã kiểm tra quyền nhóm, xóa thành viên và mốc đọc độc lập với ba tài khoản qua HTTPS. Năm unit test vòng đời token tiếp tục qua trong lượt hiện tại. [Nhật ký TV2](../progress/TV2.md)
+- **TV4** đã bàn giao Vercel HTTPS và triển khai Rules của PR #17 lên Firebase test. Ngày 10/12, kiểm tra lại đường dẫn thật và nhận HTTP 401 đúng dự kiến khi thiếu token. [Nhật ký TV4](../progress/TV4.md)
+- **Còn chờ nghiệm thu UI.** Chạy lại nhóm thật, nút Hội thoại lưu trữ và đối chiếu ảnh EN/VI, sáng/tối, ngang và tablet.
+
+### Các ca FCM thật còn chờ chạy lại
+
+Chạy bản `dev` hiện tại trên một điện thoại thật và một máy ảo với Firebase test và Vercel. Ca FCM trong lượt 10/12 dùng payload mẫu trên một máy ảo. Bằng chứng FCM thật phía trên thuộc các lượt bàn giao trước.
+
+- [ ] Gửi DIRECT và GROUP khi ứng dụng trên máy nhận đã đóng. Xác nhận thông báo đến và chạm mở đúng hội thoại.
+- [ ] Đổi tài khoản hoặc đăng xuất khi offline rồi nối mạng lại. Xác nhận token theo phiên hiện tại và thông báo cũ không mở hội thoại của tài khoản trước.
+- [ ] Từ chối quyền thông báo. Xác nhận Android không hiện thông báo và tin vẫn đồng bộ khi mở app.
+- [ ] Xóa người nhận khỏi nhóm. Xác nhận tin mới không hiện thông báo cho người đó và chạm thông báo cũ không mở nhóm.
