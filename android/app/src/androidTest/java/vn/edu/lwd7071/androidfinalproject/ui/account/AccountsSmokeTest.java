@@ -212,9 +212,11 @@ public final class AccountsSmokeTest {
                     android.view.View password = activity.findViewById(R.id.account_secondary);
                     android.view.View language = activity.findViewById(R.id.account_language);
                     android.view.View theme = activity.findViewById(R.id.account_theme);
-                    int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
-                    assertTrue(password.getTop() - edit.getBottom() >= gap);
-                    assertTrue(theme.getTop() - language.getBottom() >= gap);
+                    int minimumRowHeight = Math.round(52 * activity.getResources().getDisplayMetrics().density);
+                    assertTrue(edit.getHeight() >= minimumRowHeight);
+                    assertTrue(password.getHeight() >= minimumRowHeight);
+                    assertTrue(language.getHeight() >= minimumRowHeight);
+                    assertTrue(theme.getHeight() >= minimumRowHeight);
                 });
             });
             capture(app, "edit-profile-light-en", () -> {
@@ -436,8 +438,8 @@ public final class AccountsSmokeTest {
             input(R.id.input_name, "TV2 Renamed");
             input(R.id.input_phone, newPhone);
             onView(withId(R.id.account_primary)).perform(scrollTo(), click());
-            awaitView(scenario, R.id.account_info, v -> ((android.widget.TextView) v).getText().toString().contains(newPhone)
-                    && ((android.widget.TextView) v).getText().toString().contains("TV2 Renamed"));
+            awaitView(scenario, R.id.profile_phone, v -> newPhone.contentEquals(((android.widget.TextView) v).getText()));
+            awaitView(scenario, R.id.profile_name, v -> "TV2 Renamed".contentEquals(((android.widget.TextView) v).getText()));
             capture(app, "16-profile-saved", () -> onView(withId(R.id.account_sign_out)).check(matches(isDisplayed())));
             onView(withId(R.id.account_sign_out)).perform(click());
             capture(app, "17-sign-out-confirmation", () -> onView(withText(R.string.account_confirm_sign_out)).check(matches(isDisplayed())));

@@ -14,6 +14,8 @@ Set-Location android
 
 Lệnh cuối cần emulator Android hoặc thiết bị được ADB nhận diện. APK debug được tạo trong `android/app/build/outputs/apk/debug/`. Room xuất schema vào `android/app/schemas/`. Android Studio tạo `android/local.properties` theo máy. Xem các thuộc tính có thể cấu hình ở [local.properties.example](android/local.properties.example).
 
+Chạy các ca demo và các ca Firebase Emulator theo từng cấu hình ở các mục bên dưới. Lượt `connectedDebugAndroidTest` mặc định sẽ bỏ qua các ca có điều kiện cấu hình riêng.
+
 Nếu Windows báo `ClassNotFoundException` khi chạy JVM test hoặc Firestore Emulator đổi ký tự có dấu thành `?`, dùng đường dẫn chỉ có ký tự ASCII. Có thể tạo ổ tạm nếu `Q:` còn trống. Chạy từ thư mục gốc repo:
 
 ```powershell
