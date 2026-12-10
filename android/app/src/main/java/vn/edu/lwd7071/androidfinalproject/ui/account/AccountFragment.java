@@ -1,9 +1,15 @@
 package vn.edu.lwd7071.androidfinalproject.ui.account;
 
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.content.ContextCompat;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
@@ -47,6 +53,9 @@ public final class AccountFragment extends Fragment {
         NavController nav = NavHostFragment.findNavController(this);
         screen = nav.getCurrentDestination().getId();
         vm = new ViewModelProvider(this).get(AccountViewModel.class);
+        if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
+            applyAuthAppearance(screen == R.id.registerFragment);
+        }
         var container = ((ChatApplication) requireActivity().getApplication()).container();
         FirebaseAccounts accounts;
         try { accounts = BuildConfig.DEMO_INBOX ? null : container.accounts(); }
@@ -80,15 +89,23 @@ public final class AccountFragment extends Fragment {
                     vm.<User>perform(cb -> repo.register(email, password, text(binding.fieldName), text(binding.fieldPhone), cb), false, false);
                 } else vm.<User>perform(cb -> repo.signIn(email, password, cb), false, false);
             });
-            if (register) show(binding.accountSecondary, false);
-            else action(binding.accountSecondary, R.string.register_title, () -> nav.navigate(R.id.registerFragment));
-            if (!register && !BuildConfig.USE_FIREBASE_EMULATORS) {
-                show(binding.accountGoogle, true);
+            if (register) {
+                action(binding.accountSecondary, R.string.auth_switch_to_login, () -> {
+                    if (!nav.popBackStack()) nav.navigate(R.id.loginFragment);
+                });
+            } else {
+                action(binding.accountSecondary, R.string.auth_switch_to_register,
+                        () -> nav.navigate(R.id.registerFragment));
+            }
+            boolean showGoogle = !register && !BuildConfig.USE_FIREBASE_EMULATORS;
+            show(binding.authDivider, showGoogle);
+            show(binding.accountGoogle, showGoogle);
+            if (showGoogle) {
                 binding.accountGoogle.setOnClickListener(v ->
                         vm.<User>perform(cb -> requestGoogleSignIn(repo, cb), false, false));
             }
             binding.inputPassword.setOnEditorActionListener((v, id, event) -> {
-                if (id != android.view.inputmethod.EditorInfo.IME_ACTION_DONE) return false;
+                if (id != EditorInfo.IME_ACTION_DONE) return false;
                 binding.accountPrimary.performClick();
                 return true;
             });
@@ -145,6 +162,94 @@ public final class AccountFragment extends Fragment {
         if (screen != R.id.sessionFragment) vm.state().observe(getViewLifecycleOwner(), state -> render(repo, nav, state));
     }
 
+    private void applyAuthAppearance(boolean register) {
+        var context = requireContext();
+        var resources = getResources();
+        // Dùng chung nền @color/convo_canvas để liền mạch với Toolbar.
+        binding.getRoot().setBackgroundColor(ContextCompat.getColor(context, R.color.convo_canvas));
+        show(binding.loginBrand, true);
+        show(binding.authSubtitle, true);
+        binding.authSubtitle.setText(register ? R.string.auth_register_subtitle : R.string.auth_login_subtitle);
+
+        var outline = AppCompatResources.getColorStateList(context, R.color.convo_login_outline);
+        var hint = AppCompatResources.getColorStateList(context, R.color.convo_login_hint);
+        var secondary = ContextCompat.getColorStateList(context, R.color.convo_secondary);
+        int radius = resources.getDimensionPixelSize(R.dimen.login_input_radius);
+        int textColor = ContextCompat.getColor(context, R.color.convo_text);
+        int mutedColor = ContextCompat.getColor(context, R.color.convo_muted);
+
+        for (TextInputLayout field : new TextInputLayout[]{
+                binding.fieldName, binding.fieldEmail, binding.fieldPhone, binding.fieldPassword}) {
+            field.setBoxBackgroundColor(mutedColor);
+            field.setBoxStrokeColorStateList(outline);
+            field.setBoxStrokeWidthResource(R.dimen.login_input_outline);
+            field.setBoxStrokeWidthFocusedResource(R.dimen.login_input_outline_focused);
+            field.setBoxCornerRadii(radius, radius, radius, radius);
+            field.setDefaultHintTextColor(hint);
+            field.setHintTextColor(hint);
+            field.setHelperTextColor(secondary);
+            if (field.getEditText() != null) field.getEditText().setTextColor(textColor);
+        }
+        binding.fieldPassword.setEndIconTintList(secondary);
+
+        // Nối luồng Next/Done và gắn autofill chuẩn WCAG 2.2 AA.
+        binding.inputName.setAutofillHints(View.AUTOFILL_HINT_NAME);
+        binding.inputName.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        binding.inputName.setNextFocusForwardId(R.id.input_email);
+
+        binding.inputEmail.setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS);
+        binding.inputEmail.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        binding.inputEmail.setNextFocusForwardId(register ? R.id.input_phone : R.id.input_password);
+
+        binding.inputPhone.setAutofillHints(View.AUTOFILL_HINT_PHONE);
+        binding.inputPhone.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        binding.inputPhone.setNextFocusForwardId(R.id.input_password);
+
+        binding.inputPassword.setAutofillHints(register ? "newPassword" : View.AUTOFILL_HINT_PASSWORD);
+        binding.inputPassword.setImeOptions(EditorInfo.IME_ACTION_DONE);
+
+        int primaryHeight = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 52, resources.getDisplayMetrics()));
+        binding.accountPrimary.setCornerRadius(radius);
+        binding.accountPrimary.setMinHeight(primaryHeight);
+        binding.accountPrimary.setBackgroundTintList(
+                AppCompatResources.getColorStateList(context, R.color.convo_login_button_background));
+        binding.accountPrimary.setTextColor(
+                AppCompatResources.getColorStateList(context, R.color.convo_login_button_text));
+
+        int googleHeight = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 50, resources.getDisplayMetrics()));
+        binding.accountGoogle.setCornerRadius(radius);
+        binding.accountGoogle.setMinHeight(googleHeight);
+        binding.accountGoogle.setBackgroundTintList(
+                ColorStateList.valueOf(ContextCompat.getColor(context, R.color.convo_card)));
+        binding.accountGoogle.setStrokeColor(
+                ColorStateList.valueOf(ContextCompat.getColor(context, R.color.floating_nav_outline)));
+        binding.accountGoogle.setStrokeWidth(resources.getDimensionPixelSize(R.dimen.login_input_outline));
+        binding.accountGoogle.setTextColor(textColor);
+
+        binding.accountSecondary.setStrokeWidth(0);
+        binding.accountSecondary.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+        binding.accountSecondary.setTextColor(ContextCompat.getColor(context, R.color.convo_accent));
+
+        int gap4 = resources.getDimensionPixelSize(R.dimen.spacing_4);
+        int gap12 = resources.getDimensionPixelSize(R.dimen.spacing_12);
+        int gap20 = resources.getDimensionPixelSize(R.dimen.spacing_20);
+        setTopMargin(binding.fieldName, 0);
+        setTopMargin(binding.fieldEmail, register ? gap12 : 0);
+        setTopMargin(binding.fieldPhone, gap12);
+        setTopMargin(binding.fieldPassword, gap12);
+        setTopMargin(binding.accountStatus, gap4);
+        setTopMargin(binding.accountPrimary, gap20);
+        setTopMargin(binding.accountSecondary, gap12);
+    }
+
+    private static void setTopMargin(View view, int topMargin) {
+        var params = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+        params.topMargin = topMargin;
+        view.setLayoutParams(params);
+    }
+
     private void render(FirebaseAccounts repo, NavController nav, AccountViewModel.State state) {
         show(binding.accountProgress, state.busy());
         updatePrimary(state.busy());
@@ -188,6 +293,7 @@ public final class AccountFragment extends Fragment {
     @Override public void onViewStateRestored(Bundle state) {
         super.onViewStateRestored(state);
         if (screen == R.id.sessionFragment) return;
+        if (screen == R.id.loginFragment) binding.inputPassword.setText(vm.takeLoginPassword());
         if (screen == R.id.editProfileFragment && (present(binding.fieldName) || present(binding.fieldPhone))) seeded = true;
         if (screen == R.id.addContactFragment) {
             updateSearchMode(binding.searchByName.isChecked());
@@ -347,6 +453,9 @@ public final class AccountFragment extends Fragment {
         if (text != 0) binding.accountStatus.setText(text);
     }
     @Override public void onDestroyView() {
+        if (screen == R.id.loginFragment && binding != null && requireActivity().isChangingConfigurations()) {
+            vm.retainLoginPassword(text(binding.fieldPassword));
+        }
         if (cancelGooglePicker != null) {
             Runnable cancel = cancelGooglePicker;
             cancelGooglePicker = null;

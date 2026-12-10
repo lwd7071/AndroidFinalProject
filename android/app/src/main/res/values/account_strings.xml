@@ -59,4 +59,9 @@
     <string name="account_google_configuration">Google sign-in is not configured for this build.</string>
     <string name="account_google_failed">Could not sign in with Google. Try again or use email.</string>
     <string name="account_google_conflict">This email already has an account. Sign in with the method you used before.</string>
+    <string name="auth_login_subtitle">Sign in to continue messaging</string>
+    <string name="auth_register_subtitle">Create a new Convo account</string>
+    <string name="auth_divider_or">or</string>
+    <string name="auth_switch_to_register">Don\'t have an account? Register</string>
+    <string name="auth_switch_to_login">Already have an account? Sign in</string>
 </resources>

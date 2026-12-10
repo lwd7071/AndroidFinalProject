@@ -7,6 +7,17 @@
             android:orientation="vertical" android:padding="16dp"
             app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" app:layout_constraintWidth_max="480dp">
+            <TextView android:id="@+id/login_brand"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_12" android:layout_marginBottom="@dimen/spacing_4"
+                android:fontFamily="sans-serif-medium" android:letterSpacing="-0.02"
+                android:text="@string/app_name" android:textColor="@color/convo_text"
+                android:textSize="28sp" android:visibility="gone" />
+            <TextView android:id="@+id/auth_subtitle"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/spacing_24"
+                android:textColor="@color/convo_secondary" android:textSize="@dimen/compact_body"
+                android:visibility="gone" />
             <ImageView android:id="@+id/account_avatar" android:layout_width="64dp" android:layout_height="64dp"
                 android:src="@drawable/avatar_default" android:importantForAccessibility="no" android:visibility="gone" />
             <TextView android:id="@+id/account_info" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -45,17 +56,31 @@
             <TextView android:id="@+id/account_status" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite" android:textColor="?attr/colorError" android:visibility="gone" />
             <ProgressBar android:id="@+id/account_progress" style="?android:attr/progressBarStyleSmall"
-                android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" />
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal" android:layout_marginVertical="@dimen/spacing_8"
+                android:visibility="gone" />
             <com.google.android.material.button.MaterialButton android:id="@+id/account_primary"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/account_secondary" style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
+            <LinearLayout android:id="@+id/auth_divider"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_16" android:layout_marginBottom="@dimen/spacing_12"
+                android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
+                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"
+                    android:background="@color/floating_nav_outline" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:paddingHorizontal="@dimen/spacing_12" android:text="@string/auth_divider_or"
+                    android:textColor="@color/convo_secondary" android:textSize="@dimen/compact_meta" />
+                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"
+                    android:background="@color/floating_nav_outline" />
+            </LinearLayout>
             <com.google.android.material.button.MaterialButton android:id="@+id/account_google" style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
                 android:text="@string/account_google" android:textColor="#1F1F1F" android:visibility="gone"
                 android:paddingHorizontal="12dp" app:backgroundTint="#FFFFFF" app:strokeColor="#747775"
                 app:icon="@drawable/ic_google_sign_in" app:iconGravity="textStart" app:iconPadding="10dp"
                 app:iconSize="20dp" app:iconTint="@null" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/account_secondary" style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
             <com.google.android.material.button.MaterialButton android:id="@+id/account_results" style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
                 android:text="@string/account_choose_result" android:visibility="gone" />

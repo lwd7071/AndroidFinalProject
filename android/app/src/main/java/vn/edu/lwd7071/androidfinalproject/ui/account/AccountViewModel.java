@@ -15,6 +15,14 @@ import vn.edu.lwd7071.androidfinalproject.model.User;
 public final class AccountViewModel extends ViewModel {
     record State(boolean busy, String error, boolean close, User match, List<User> results) {}
     private final MutableLiveData<State> state = new MutableLiveData<>(empty());
+    private String loginPassword = "";
+
+    void retainLoginPassword(String password) { loginPassword = password; }
+    String takeLoginPassword() {
+        String password = loginPassword;
+        loginPassword = "";
+        return password;
+    }
     private static State empty() { return new State(false, null, false, null, Collections.emptyList()); }
     LiveData<State> state() { return state; }
     void clear() {

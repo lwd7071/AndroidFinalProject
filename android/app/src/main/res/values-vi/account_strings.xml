@@ -59,4 +59,9 @@
     <string name="account_google_configuration">Bản cài đặt này chưa có cấu hình đăng nhập Google.</string>
     <string name="account_google_failed">Không thể đăng nhập bằng Google. Hãy thử lại hoặc dùng email.</string>
     <string name="account_google_conflict">Email này đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.</string>
+    <string name="auth_login_subtitle">Đăng nhập để tiếp tục trò chuyện</string>
+    <string name="auth_register_subtitle">Tạo tài khoản Convo mới</string>
+    <string name="auth_divider_or">hoặc</string>
+    <string name="auth_switch_to_register">Chưa có tài khoản? Đăng ký</string>
+    <string name="auth_switch_to_login">Đã có tài khoản? Đăng nhập</string>
 </resources>
