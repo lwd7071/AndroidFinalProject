@@ -6,6 +6,7 @@ import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -50,6 +51,29 @@ public final class AccountsSmokeTest {
     private static final String NEW_PASSWORD = "new-demo-password";
     private AppContainer container;
     private FirebaseAccounts accounts;
+
+    @Test public void loginRetainsInputAfterRecreation() throws Exception {
+        assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && !BuildConfig.DEMO_INBOX);
+        ChatApplication app = ApplicationProvider.getApplicationContext();
+        onMain(() -> accounts = app.container().accounts());
+        success(call(accounts::signOut));
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitView(scenario, R.id.input_email, android.view.View::isShown);
+            onView(withId(R.id.account_primary)).check(matches(not(isEnabled())));
+            String email = "login-draft@example.test";
+            onView(withId(R.id.input_email)).perform(replaceText(email));
+            onView(withId(R.id.input_password)).perform(replaceText(PASSWORD));
+            scenario.recreate();
+            awaitView(scenario, R.id.input_email, android.view.View::isShown);
+            onView(withId(R.id.input_email)).check(matches(withText(email)));
+            scenario.onActivity(activity -> {
+                var password = (android.widget.EditText) activity.findViewById(R.id.input_password);
+                assertTrue(PASSWORD.contentEquals(password.getText()));
+                assertTrue(password.getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod);
+            });
+            onView(withId(R.id.account_primary)).check(matches(isEnabled()));
+        }
+    }
 
     @Test public void registerRecoverEditFindAddAndIsolateSessions() throws Exception {
         assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && !BuildConfig.DEMO_INBOX);
@@ -370,7 +394,8 @@ public final class AccountsSmokeTest {
                 return snackbarGone.get();
             });
             onView(withId(R.id.contactsFragment)).perform(click());
-            onView(withId(R.id.button_add_contact)).perform(click());
+            onView(withId(R.id.action_contacts_more)).perform(click());
+            onView(withText(R.string.add_contact_title)).inRoot(isPlatformPopup()).perform(click());
             onView(withId(R.id.search_by_name)).perform(click());
             onView(withId(R.id.input_name)).perform(replaceText(peerName.substring(0, peerName.length() - 2)), closeSoftKeyboard());
             onView(withId(R.id.account_primary)).perform(click());
@@ -466,7 +491,8 @@ public final class AccountsSmokeTest {
         success(this.<User>call(cb -> accounts.register(email(), PASSWORD, "TV2 Lookup", ownPhone, cb)));
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             onView(withId(R.id.contactsFragment)).perform(click());
-            onView(withId(R.id.button_add_contact)).perform(click());
+            onView(withId(R.id.action_contacts_more)).perform(click());
+            onView(withText(R.string.add_contact_title)).inRoot(isPlatformPopup()).perform(click());
             lookup("1234");
             captureFieldError(app, scenario, "19-search-invalid-phone", R.id.field_phone, R.string.account_invalid_phone);
             lookup(missingPhone);
@@ -490,7 +516,8 @@ public final class AccountsSmokeTest {
             capture(app, "tv3-peer-profile", () -> onView(withId(R.id.text_profile_name)).check(matches(withText(peerName))));
             androidx.test.espresso.Espresso.pressBack();
             awaitContacts(scenario);
-            onView(withId(R.id.button_add_contact)).perform(click());
+            onView(withId(R.id.action_contacts_more)).perform(click());
+            onView(withText(R.string.add_contact_title)).inRoot(isPlatformPopup()).perform(click());
             lookup(peerPhone);
             awaitView(scenario, R.id.account_secondary, android.view.View::isShown);
             onView(withId(R.id.account_secondary)).perform(click());

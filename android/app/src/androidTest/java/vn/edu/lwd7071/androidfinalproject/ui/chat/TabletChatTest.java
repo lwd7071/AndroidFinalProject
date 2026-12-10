@@ -26,6 +26,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
@@ -42,7 +43,8 @@ public final class TabletChatTest {
             onView(withId(R.id.inbox_unread)).perform(click());
             onView(withId(R.id.inbox_unread)).check(matches(isChecked()));
             onView(withId(R.id.inbox_new_message)).perform(click());
-            onView(withId(R.id.button_create_group)).perform(click());
+            onView(withId(R.id.action_contacts_more)).perform(click());
+            onView(withText(R.string.group_create)).inRoot(isPlatformPopup()).perform(click());
             onView(withId(R.id.group_name_input)).perform(replaceText(title), closeSoftKeyboard());
             eventually(() -> onView(withText("Mai")).perform(click()));
             onView(withId(R.id.group_submit)).check(matches(not(isEnabled())));
