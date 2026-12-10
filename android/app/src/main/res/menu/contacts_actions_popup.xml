@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_add_contact"
+        android:icon="@drawable/ic_convo_add_contact"
+        android:title="@string/add_contact_title" />
+    <item
+        android:id="@+id/action_create_group"
+        android:icon="@drawable/ic_convo_create_group"
+        android:title="@string/group_create" />
+</menu>

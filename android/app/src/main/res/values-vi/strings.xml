@@ -63,6 +63,8 @@
     <string name="profile_pending">Nhóm tài khoản đang xây dựng màn cá nhân.</string>
     <string name="screen_pending">Màn hình này đang được xây dựng.</string>
     <string name="search_contacts">Tìm theo tên hoặc số điện thoại</string>
+    <string name="contacts_search_hint">Tên hoặc SĐT</string>
+    <string name="contacts_actions">Thêm liên hệ hoặc nhóm</string>
     <string name="contacts_empty">Chưa có liên hệ. Hãy thêm người để bắt đầu.</string>
     <string name="contacts_no_matches">Không tìm thấy liên hệ phù hợp.</string>
     <string name="contacts_offline">Không có mạng. Đang hiển thị danh bạ đã lưu.</string>
