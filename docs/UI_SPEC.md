@@ -28,13 +28,13 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 2.1 Đăng nhập — `LoginFragment`
 
-- **Bố cục:** logo chữ “Chat” nhỏ, tiêu đề “Đăng nhập”, mô tả ngắn; hai `TextInputLayout` Email và Mật khẩu (nút hiện/ẩn); nút “Đăng nhập”; liên kết “Đăng ký tài khoản”. Form nằm trong vùng cuộn, rộng tối đa khoảng 480dp trên tablet.
-- **Hành vi:** validate email/rỗng trước khi gửi; Enter ở mật khẩu có thể submit. Đăng nhập thành công mở Tin nhắn, xóa back stack auth. Nếu hồ sơ Firestore chưa hoàn tất, mở màn 2.3.
+- **Bố cục.** Thanh công cụ có tiêu đề “Đăng nhập”. Nền dùng `@color/convo_canvas` liền mạch với thanh công cụ; form cuộn rộng tối đa 480dp, gồm wordmark `Convo` 28sp + phụ đề ngắn, Email, Mật khẩu với nút hiện/ẩn, nút Đăng nhập bo 14dp màu nhấn `@color/convo_accent`, dải phân cách “hoặc” và nút Tiếp tục với Google theo theme (nếu khả dụng), cùng liên kết chuyển sang Đăng ký ở cuối. Ô nhập dùng nhãn nổi, bo 14dp, nền `@color/convo_muted`, viền 1dp khi thường và 2dp khi có tiêu điểm; lỗi có thông báo dưới trường nhập.
+- **Hành vi:** validate email/rỗng trước khi gửi; hỗ trợ autofill/password manager; Enter ở mật khẩu có thể submit. Đăng nhập thành công mở Tin nhắn, xóa back stack auth. Nếu hồ sơ Firestore chưa hoàn tất, mở màn 2.3.
 - **Trạng thái:** sai thông tin báo lỗi tại form; mất mạng giữ input và hiện Thử lại; nút có loading khi đang xác thực. Không hiển thị mật khẩu mẫu trong bản chạy thật.
 
 ### 2.2 Đăng ký — `RegisterFragment`
 
-- **Bố cục:** toolbar Quay lại; các field Tên hiển thị, Email, Số điện thoại Việt Nam, Mật khẩu; helper cho định dạng SĐT; nút “Tạo tài khoản”.
+- **Bố cục:** toolbar Quay lại trên nền `@color/convo_canvas` liền mạch; wordmark `Convo` + phụ đề tạo tài khoản mới; các field Tên hiển thị, Email, Số điện thoại Việt Nam, Mật khẩu dùng chung hệ thống ô nhập bo 14dp và luồng Next/Done; helper cho định dạng SĐT; nút “Tạo tài khoản” bo 14dp và liên kết quay về Đăng nhập.
 - **Hành vi:** trim tên/email, chuẩn hóa SĐT theo `Validators`, mật khẩu tối thiểu 6 ký tự. Thành công vào Tin nhắn; email/SĐT đã tồn tại báo ngay cạnh field tương ứng.
 - **Trạng thái:** đang tạo tài khoản khóa submit; transaction lỗi/mất mạng giữ nguyên dữ liệu để thử lại. Nếu rollback Auth không hoàn tất, chỉ dẫn đăng nhập để hoàn tất hồ sơ; không nói “đăng ký thành công” khi chưa có user profile.
 
@@ -57,8 +57,8 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 3.2 Danh bạ — `ContactsFragment`
 
-- **Bố cục:** toolbar “Danh bạ”, ô tìm kiếm nền `colorSurfaceVariant` bo 24dp; nút chính “Thêm liên hệ” và nút phụ “Tạo nhóm” cách nhau ít nhất 8dp; danh sách avatar 48dp, tên, SĐT với dòng cao tối thiểu 80dp; bottom navigation. Không dùng card bao quanh từng liên hệ.
-- **Hành vi:** tìm trong danh bạ local theo tên/SĐT; Thêm mở màn 3.3; chạm người mở Hồ sơ người khác; Tạo nhóm mở 5.1.
+- **Bố cục.** Ô tìm full-width cùng kiểu Tin nhắn, có kính lúp và nút xóa nội dung. Nút `+` trên thanh công cụ góc phải mở menu *Thêm liên hệ* và *Tạo nhóm*. Danh sách dùng avatar 42dp, tên tối đa hai dòng và hàng cao tối thiểu 60dp đồng bộ với Tin nhắn. Nội dung rộng tối đa 720dp và có khoảng chừa cho thanh tab nổi.
+- **Hành vi:** tìm trong danh bạ local theo tên/SĐT; chọn *Thêm liên hệ* mở màn 3.3; chạm người mở Hồ sơ người khác; chọn *Tạo nhóm* mở 5.1.
 - **Trạng thái:** danh bạ rỗng có CTA “Thêm liên hệ”; tìm không thấy có mô tả riêng; offline giữ cache, việc tra cứu SĐT mới báo cần mạng.
 
 ### 3.3 Thêm liên hệ — `AddContactDialog` hoặc `AddContactFragment`
