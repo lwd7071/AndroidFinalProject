@@ -1,5 +1,11 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-10 — Phase 3 — Xem trước ảnh và tệp mẫu trong Chat
+
+- Bản chạy với `-PdemoInbox=true` có ba tin mẫu trong nhóm “Đội Android” để xem ảnh, đọc tệp văn bản và kiểm tra trạng thái ảnh không khả dụng. Hộp thoại xem ảnh được khôi phục khi Activity tạo lại.
+- Trên Pixel API 36, Espresso qua 3/3 ca ở 360 dp và 1/1 ca xem trước ở 768 dp hai pane. Ca điện thoại kiểm tra thêm gửi, thử lại, menu chia sẻ và sao chép tin chữ. Build debug bật và tắt demo đều qua. Build APK kiểm thử, 25 unit test và Android lint của bản demo đều qua. [Ảnh điện thoại và tablet](../../screenshots/tv3-phase3-preview/README.md)
+- Đợt này xác nhận dữ liệu mẫu cục bộ. Luồng ảnh/tệp riêng tư qua Vercel vẫn dùng các thay đổi đã tích hợp trên `dev`. [PR ảnh/tệp riêng tư](https://github.com/lwd7071/AndroidFinalProject/pull/20)
+
 ## 2026-12-08 — Phase 2 — UI và tích hợp sau PR #17
 
 - **Đã merge.** `dev` tại `4ae65ad` có màn tạo và quản lý nhóm dùng API ở bản thường. Inbox có ghim, tắt thông báo, lưu trữ và bản sửa đưa nút Hội thoại lưu trữ lên trên danh sách. Chat có tìm lịch sử, trả lời, sửa, thu hồi, reaction, ghim tin và trạng thái giao/đọc. Luồng đăng ký, cập nhật và gỡ token FCM theo phiên cũng đã có trong bản merge. [PR #17](https://github.com/lwd7071/AndroidFinalProject/pull/17)

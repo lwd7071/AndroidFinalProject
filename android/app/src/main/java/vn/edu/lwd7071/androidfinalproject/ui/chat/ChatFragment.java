@@ -86,6 +86,13 @@ public final class ChatFragment extends Fragment {
         return ChatFragmentArgs.fromBundle(requireArguments()).getConversationId();
     }
 
+    private void showAttachment(DemoAttachment attachment) {
+        var manager = getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag("demo-attachment") == null) {
+            DemoAttachmentDialog.newInstance(attachment).showNow(manager, "demo-attachment");
+        }
+    }
+
     private void queueAttachment(Uri uri, boolean image) {
         if (uri == null || binding == null || model.repository() == null || !model.composerAvailable()) return;
         String replyTo = model.replyToId();
@@ -312,7 +319,7 @@ public final class ChatFragment extends Fragment {
         restoreAnchor = model.anchorId();
         restoreOffset = model.anchorOffset();
         var adapter = new MessageAdapter(model::retry, this::showMessageActions, model::jumpTo,
-                this::showReactions, this::openChatAttachment, this::toggleSelected);
+                this::showReactions, this::showAttachment, this::openChatAttachment, this::toggleSelected);
         var layout = new LinearLayoutManager(requireContext());
         layout.setStackFromEnd(true);
         binding.chatMessages.setLayoutManager(layout);

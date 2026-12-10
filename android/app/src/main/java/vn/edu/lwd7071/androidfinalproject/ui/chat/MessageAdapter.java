@@ -24,10 +24,11 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
     private final Consumer<ChatViewModel.Message> showReactions;
     private final Consumer<ChatViewModel.Message> toggleSelected;
     private java.util.Set<String> selected = java.util.Collections.emptySet();
+    private final Consumer<DemoAttachment> openAttachment;
     private final Consumer<ChatViewModel.Message> openChatAttachment;
 
     MessageAdapter(Consumer<String> retry, Consumer<ChatViewModel.Message> textActions, Consumer<String> jump,
-                   Consumer<ChatViewModel.Message> showReactions,
+                   Consumer<ChatViewModel.Message> showReactions, Consumer<DemoAttachment> openAttachment,
                    Consumer<ChatViewModel.Message> openChatAttachment,
                    Consumer<ChatViewModel.Message> toggleSelected) {
         super(new DiffUtil.ItemCallback<>() {
@@ -41,6 +42,7 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         this.jump = jump;
         this.showReactions = showReactions;
         this.toggleSelected = toggleSelected;
+        this.openAttachment = openAttachment;
         this.openChatAttachment = openChatAttachment;
     }
 
@@ -120,7 +122,9 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.chatSender.setVisibility(showName ? View.VISIBLE : View.GONE);
         if (showName) b.chatSender.setText(message.senderName());
         b.getRoot().setPadding(0, startsGroup ? vertical / 2 : 0, 0, vertical / 3);
-        boolean hasText = message.text() != null && !message.text().trim().isEmpty();
+        var attachment = message.attachment();
+        b.chatBubble.setVisibility(attachment == null ? View.VISIBLE : View.GONE);
+        boolean hasText = attachment == null && message.text() != null && !message.text().trim().isEmpty();
         b.chatBubble.setOnLongClickListener(hasText ? v -> {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             textActions.accept(message);
@@ -132,6 +136,16 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.getRoot().setSelected(active);
         b.chatBubble.setOnClickListener(!selected.isEmpty() ? v -> toggleSelected.accept(message)
                 : message.hasAttachment() && message.confirmed() ? v -> openChatAttachment.accept(message) : null);
+        b.chatAttachment.setVisibility(attachment == null ? View.GONE : View.VISIBLE);
+        b.chatAttachment.setOnClickListener(attachment == null ? null : v -> openAttachment.accept(attachment));
+        b.chatAttachment.setClickable(attachment != null);
+        if (attachment != null) {
+            b.chatAttachment.setBackgroundResource(R.drawable.bg_message_incoming);
+            b.chatAttachmentTitle.setText(attachment.title);
+            b.chatAttachmentDetail.setText(attachment.detail);
+            b.chatAttachmentImage.setImageResource(attachment.image);
+            b.chatAttachmentImage.setVisibility(attachment.image == 0 ? View.GONE : View.VISIBLE);
+        }
         var counts = new java.util.TreeMap<String, Integer>();
         if (message.reactions() != null) {
             try {
@@ -216,6 +230,13 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
             int max = width * 4 / 5;
             if (max <= 0) return;
             if (binding.chatBubble.getMaxWidth() != max) binding.chatBubble.setMaxWidth(max);
+            int cardWidth = Math.min(max, binding.getRoot().getResources()
+                    .getDimensionPixelSize(R.dimen.chat_attachment_max_width));
+            var params = binding.chatAttachment.getLayoutParams();
+            if (params.width != cardWidth) {
+                params.width = cardWidth;
+                binding.chatAttachment.setLayoutParams(params);
+            }
         }
     }
 }

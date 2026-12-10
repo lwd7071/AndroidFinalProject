@@ -1,6 +1,7 @@
 package vn.edu.lwd7071.androidfinalproject.ui.chat;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.replaceText;
@@ -36,6 +37,29 @@ public final class InboxToChatEspressoTest {
         }
     }
 
+    @Test public void demoGroupShowsImageFileAndUnavailablePreview() throws Exception {
+        Assume.assumeTrue(BuildConfig.DEMO_INBOX);
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> onView(withText("Đội Android")).perform(click()));
+            eventually(() -> onView(withText(R.string.chat_demo_photo)).check(matches(isDisplayed())));
+            TabletChatTest.capture(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                    "phase3-demo-chat-attachments");
+            openAttachment(R.string.chat_demo_photo);
+            onView(withId(R.id.demo_attachment_image)).check(matches(isDisplayed()));
+            scenario.recreate();
+            onView(withId(R.id.demo_attachment_image)).check(matches(isDisplayed()));
+            pressBack();
+            openAttachment(R.string.chat_demo_file);
+            onView(withText(R.string.chat_demo_file_body)).check(matches(isDisplayed()));
+            TabletChatTest.capture(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                    "phase3-demo-file-preview");
+            pressBack();
+            openAttachment(R.string.chat_demo_missing_photo);
+            onView(allOf(withId(android.R.id.message), withText(R.string.chat_attachment_unavailable)))
+                    .check(matches(isDisplayed()));
+        }
+    }
+
     @Test public void longPressOffersShareAndCopiesTheSelectedMessage() {
         Assume.assumeTrue(BuildConfig.DEMO_INBOX);
         String text = "Tin nhắn này cần gửi lại.";
@@ -50,6 +74,11 @@ public final class InboxToChatEspressoTest {
                 if (android.os.Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip();
             });
         }
+    }
+
+    private static void openAttachment(int title) {
+        eventually(() -> onView(allOf(withId(R.id.chat_attachment), hasDescendant(withText(title))))
+                .perform(click()));
     }
 
     private static void eventually(Runnable check) {

@@ -22,16 +22,16 @@ public final class ChatViewModel extends ViewModel {
     private static final int PAGE_SIZE = 50;
     public enum Status { PENDING, SENDING, SENT, DELIVERED, READ, FAILED }
     public record Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
-                          Integer rejectionHttpStatus, long version,
+                          Integer rejectionHttpStatus, DemoAttachment attachment, long version,
                           Long editedAt, Long unsentAt, String replyToId, long createdAt,
                           String quoteText, boolean quoteUnsent, String systemActor,
                           Long serverMicros, String recipientIds, int expectedReaders, List<String> readers, String reactions, Long pinnedAt, String senderName, String type) {
         Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
-                Integer rejectionHttpStatus) {
-            this(id, text, outgoing, status, confirmed, rejectionHttpStatus, 0, null, null, null, 0, null, false, null, null, null, 0, Collections.emptyList(), null, null, null, "TEXT");
+                Integer rejectionHttpStatus, DemoAttachment attachment) {
+            this(id, text, outgoing, status, confirmed, rejectionHttpStatus, attachment, 0, null, null, null, 0, null, false, null, null, null, 0, Collections.emptyList(), null, null, null, "TEXT");
         }
         Message(String id, String text, boolean outgoing, Status status) {
-            this(id, text, outgoing, status, false, null);
+            this(id, text, outgoing, status, false, null, null);
         }
 
         boolean hasAttachment() { return unsentAt == null && ("IMAGE".equals(type) || "FILE".equals(type)); }
@@ -105,7 +105,7 @@ public final class ChatViewModel extends ViewModel {
             messages.clear();
             for (var row : rows) {
                 messages.add(new Message(row.clientId(), row.text(), row.outgoing(), Status.valueOf(row.status()),
-                        row.serverConfirmed(), row.rejectionHttpStatus(), row.version(),
+                        row.serverConfirmed(), row.rejectionHttpStatus(), null, row.version(),
                         row.editedAt(), row.unsentAt(), row.replyToId(), row.createdAt(), row.quoteText(), row.quoteUnsent(),
                         "SYSTEM".equals(row.type()) ? row.senderName() : null,
                         row.serverMicros(), row.recipientIds(), 0, Collections.emptyList(), row.reactions(), row.pinnedAt(), row.senderName(), row.type()));
@@ -310,7 +310,7 @@ public final class ChatViewModel extends ViewModel {
         Status status = eligible == 0 ? Status.SENT : readers.size() == eligible ? Status.READ
                 : delivered == eligible ? Status.DELIVERED : Status.SENT;
         return new Message(message.id(), message.text(), message.outgoing(), status, message.confirmed(),
-                message.rejectionHttpStatus(), message.version(), message.editedAt(),
+                message.rejectionHttpStatus(), message.attachment(), message.version(), message.editedAt(),
                 message.unsentAt(), message.replyToId(), message.createdAt(), message.quoteText(), message.quoteUnsent(),
                 message.systemActor(), message.serverMicros(), message.recipientIds(), eligible, Collections.unmodifiableList(readers), message.reactions(), message.pinnedAt(), message.senderName(), message.type());
     }
@@ -318,7 +318,12 @@ public final class ChatViewModel extends ViewModel {
     static List<Message> demoMessages(String id, boolean demo) {
         List<Message> rows = new ArrayList<>();
         if (!demo) return rows;
-        if ("demo-direct-mai".equals(id)) {
+        if ("demo-group".equals(id)) {
+            for (DemoAttachment attachment : DemoAttachment.values()) {
+                rows.add(new Message("demo-attachment-" + attachment.name(), null, false,
+                        Status.SENT, false, null, attachment));
+            }
+        } else if ("demo-direct-mai".equals(id)) {
             rows.add(new Message("mai-1", "Chào bạn, mình đã xem bản thiết kế.", false, Status.SENT));
             rows.add(new Message("mai-2", "Cảm ơn Mai! Mình gửi bản cập nhật nhé.", true, Status.SENT));
             rows.add(new Message("mai-3", "Tin nhắn này cần gửi lại.", true, Status.FAILED));

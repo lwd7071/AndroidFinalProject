@@ -40,6 +40,7 @@
     <string name="chat_failed_not_participant">⚠ Tin nhắn bị từ chối · Bạn không còn quyền vào cuộc trò chuyện này</string>
     <string name="chat_failed_id_conflict">⚠ Tin nhắn bị từ chối · Mã tin nhắn bị trùng</string>
     <string name="chat_failed_rejected">⚠ Máy chủ từ chối tin nhắn</string>
+    <string name="chat_demo_notice">Chat demo · Tin nhắn chỉ ở màn này</string>
     <string name="chat_unavailable">Chưa thể nhắn tin trong cuộc trò chuyện này.</string>
     <string name="chat_missing">Cuộc trò chuyện không còn. Quay lại Tin nhắn.</string>
     <string name="inbox_search">Tìm cuộc trò chuyện</string>
@@ -81,6 +82,14 @@
     <string name="chat_share">Chia sẻ</string>
     <string name="chat_copied">Đã sao chép tin nhắn</string>
     <string name="chat_share_unavailable">Không có ứng dụng để chia sẻ tin nhắn</string>
+    <string name="chat_demo_photo">Minh họa dãy núi</string>
+    <string name="chat_attachment_photo">Ảnh · Chạm để xem</string>
+    <string name="chat_demo_photo_description">Dãy núi xanh và mặt trời vàng</string>
+    <string name="chat_demo_file">trip-notes.txt</string>
+    <string name="chat_attachment_file">Tệp văn bản · Chạm để xem</string>
+    <string name="chat_demo_missing_photo">Ảnh không khả dụng</string>
+    <string name="chat_attachment_unavailable">Không tải được ảnh.</string>
+    <string name="chat_demo_file_body">Ghi chú chuyến đi\nGặp nhau ở ga lúc 8 giờ sáng.\nMang theo nước và áo mưa.</string>
     <string name="group_promote">Cấp quyền quản trị</string>
     <string name="group_promote_member">Cấp quyền quản trị cho %1$s?</string>
     <string name="chat_reply">Trả lời</string>
@@ -154,5 +163,4 @@
     <string name="chat_file_saved">Đã lưu tệp</string>
     <string name="chat_media_pick_error">Không thể đính kèm. Hãy chọn tệp có thể đọc và tối đa 3 MiB.</string>
     <string name="chat_media_error">Không thể mở hoặc lưu tệp đính kèm này.</string>
-    <string name="chat_demo_notice">Chat demo · Tin nhắn chỉ ở màn này</string>
 </resources>

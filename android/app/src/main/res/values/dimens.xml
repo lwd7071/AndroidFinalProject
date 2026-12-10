@@ -58,4 +58,5 @@
     <dimen name="inbox_short_list_padding">76dp</dimen>
     <dimen name="profile_scroll_bottom_padding">84dp</dimen>
     <item name="floating_nav_width_fraction" type="dimen" format="float">0.86</item>
+    <dimen name="chat_attachment_max_width">264dp</dimen>
 </resources>
