@@ -65,11 +65,15 @@ Lượt chạy lại TV3 trên mốc `48adf8f` đã xác minh điều hướng t
 - **TV4** đã bàn giao Vercel HTTPS và triển khai Rules của PR #17 lên Firebase test. Ngày 10/12, kiểm tra lại đường dẫn thật và nhận HTTP 401 đúng dự kiến khi thiếu token. [Nhật ký TV4](../progress/TV4.md)
 - **Còn chờ nghiệm thu UI.** Chạy lại nhóm thật, nút Hội thoại lưu trữ và đối chiếu ảnh EN/VI, sáng/tối, ngang và tablet.
 
-### Các ca FCM thật còn chờ chạy lại
+### Kết quả chạy lại FCM thật ngày 10/12/2026
 
-Chạy bản `dev` hiện tại trên một điện thoại thật và một máy ảo với Firebase test và Vercel. Ca FCM trong lượt 10/12 dùng payload mẫu trên một máy ảo. Bằng chứng FCM thật phía trên thuộc các lượt bàn giao trước.
+**Đạt 4/4 ca FCM thật sau khi chạy lại ca đổi tài khoản.** APK debug từ `dev` tại `eaf0156` chạy trên điện thoại Z2467 (API 35) và Pixel Emulator (API 36), dùng Firebase test `android-final-project-211ad` và Vercel thật. Các ca dùng ba tài khoản QA và một nhóm thử riêng.
 
-- [ ] Gửi DIRECT và GROUP khi ứng dụng trên máy nhận đã đóng. Xác nhận thông báo đến và chạm mở đúng hội thoại.
-- [ ] Đổi tài khoản hoặc đăng xuất khi offline rồi nối mạng lại. Xác nhận token theo phiên hiện tại và thông báo cũ không mở hội thoại của tài khoản trước.
-- [ ] Từ chối quyền thông báo. Xác nhận Android không hiện thông báo và tin vẫn đồng bộ khi mở app.
-- [ ] Xóa người nhận khỏi nhóm. Xác nhận tin mới không hiện thông báo cho người đó và chạm thông báo cũ không mở nhóm.
+- [x] **DIRECT và GROUP khi tiến trình app nhận đã dừng.** Tin DIRECT hiện thông báo trên Z2467 và tin GROUP hiện thông báo trên Pixel Emulator. Chạm cả hai thông báo đều mở đúng hội thoại và thấy đúng tin. Lượt bổ sung gửi DIRECT từ màn Chat trên Z2467 cũng đánh thức app trên Pixel Emulator và mở đúng tin khi chạm thông báo.
+- [x] **Đăng xuất offline và đổi tài khoản.** Phiên cũ trên Pixel Emulator quay về Đăng nhập và xóa thông báo cũ. Sau khi nối mạng, Firebase không còn bản ghi thiết bị của tài khoản cũ, tài khoản mới có token khác và máy ảo không hiện thông báo cho tin gửi tới tài khoản cũ. Phiên mới nhận thông báo và mở đúng tin ở lượt gửi lại sau khi DNS phục hồi.
+- [x] **Từ chối quyền thông báo.** Z2467 không hiện thông báo cho tin thử trong thời gian theo dõi, và tin vẫn xuất hiện trong Chat khi mở app.
+- [x] **Xóa thành viên khỏi nhóm.** Tài khoản bị xóa nhận HTTP 403 khi đọc nhóm. Tin gửi sau khi xóa không hiện thông báo trong thời gian theo dõi. Chạm thông báo FCM nhận trước khi bị xóa đưa máy ảo về Inbox.
+
+**Giới hạn quan sát được khi nối mạng lại.** Lượt gửi đầu cho phiên mới không hiện thông báo. Log Android ghi nhận lỗi phân giải DNS của Firestore và Convo không xác minh được tin đến. Tin đó vẫn xuất hiện trong Chat khi mở ứng dụng. Sau khi DNS ổn định, lượt gửi mới từ Z2467 hiện thông báo và mở đúng tin trên máy ảo.
+
+Đã xóa ba tài khoản QA khỏi Firebase Auth. Hồ sơ và tin mẫu có thể còn trong Firestore test vì lượt này dùng quyền client.
