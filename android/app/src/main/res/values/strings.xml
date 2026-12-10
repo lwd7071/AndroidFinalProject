@@ -41,6 +41,7 @@
     <string name="chat_failed_not_participant">⚠ Message rejected · You no longer have access to this chat</string>
     <string name="chat_failed_id_conflict">⚠ Message rejected · Message ID conflict</string>
     <string name="chat_failed_rejected">⚠ Message rejected by the server</string>
+    <string name="chat_demo_notice">Demo chat · Messages stay on this screen</string>
     <string name="chat_unavailable">Messaging is not available for this conversation yet.</string>
     <string name="chat_missing">Conversation unavailable. Go back to Messages.</string>
     <string name="inbox_search">Search conversations</string>
@@ -83,6 +84,14 @@
     <string name="chat_share">Share</string>
     <string name="chat_copied">Message copied</string>
     <string name="chat_share_unavailable">No app can share this message</string>
+    <string name="chat_demo_photo">Mountain illustration</string>
+    <string name="chat_attachment_photo">Image · Tap to preview</string>
+    <string name="chat_demo_photo_description">Blue mountains and a yellow sun</string>
+    <string name="chat_demo_file">trip-notes.txt</string>
+    <string name="chat_attachment_file">Text file · Tap to preview</string>
+    <string name="chat_demo_missing_photo">Unavailable image</string>
+    <string name="chat_attachment_unavailable">The image could not be loaded.</string>
+    <string name="chat_demo_file_body">Trip notes\nMeet at the station at 8 AM.\nBring water and a rain jacket.</string>
     <string name="group_promote">Make admin</string>
     <string name="group_promote_member">Make %1$s an admin?</string>
     <string name="chat_reply">Reply</string>
@@ -156,5 +165,4 @@
     <string name="chat_file_saved">File saved</string>
     <string name="chat_media_pick_error">Could not attach this item. Choose an accessible file up to 3 MiB.</string>
     <string name="chat_media_error">This attachment could not be opened or saved.</string>
-    <string name="chat_demo_notice">Demo chat · Messages stay on this screen</string>
 </resources>
