@@ -12,7 +12,7 @@ import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.remote.ConversationApi;
 
-final class RemoteGroups implements GroupActions {
+public final class RemoteGroups implements GroupActions {
     private final ChatDatabase db;
     private final ConversationApi api;
 
