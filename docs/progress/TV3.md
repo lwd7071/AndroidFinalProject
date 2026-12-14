@@ -1,5 +1,20 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-14 — Phase 3 — Kiểm thử hồi quy tổng thể, fallback local.properties và kịch bản demo 2 máy
+
+- **Trạng thái:** Hoàn thành các phần việc độc lập của TV3 ở Phase 3 (Chặng 0–3); sẵn sàng ghép khi TV1/TV2/TV4 hoàn thiện media capture/avatar/Maps SDK.
+- **Đã làm:**
+  - Rà soát khớp 100% key i18n EN/VI (`strings.xml` 193/193 key dịch, `account_strings.xml` 66/66).
+  - Chạy hồi quy toàn bộ bộ Espresso của TV3 trên `Pixel_API_36` (`-PdemoInbox=true`).
+  - Xác minh yêu cầu nộp bài theo `SPEC §12`: tạm ẩn `android/local.properties` và chạy `testDebugUnitTest` + `lintDebug` thành công, không gãy Gradle Sync.
+  - Soạn **Kịch bản Demo 2 máy (6 phút + 4 phút vấn đáp)** và chốt trạng thái nghiệm thu TV3 trong [phase-3-media-and-release.md](../phases/phase-3-media-and-release.md#kịch-bản-demo-2-máy-6-phút--4-phút-vấn-đáp).
+- **Bằng chứng:** Các commit Chặng 3 trên `dev` và [phase-3-media-and-release.md](../phases/phase-3-media-and-release.md#nghiệm-thu-tv3-chặng-13--14122026).
+- **Kiểm thử:**
+  - `connectedDebugAndroidTest -PdemoInbox=true` trên `Pixel_API_36`: **8/8 ca PASS** (`InboxToChatEspressoTest` 5/5 gồm Sheet 6 mục, giữ draft, long-press chia sẻ media, điều hướng `LocationMapFragment` & `VideoPlayerFragment`; `DemoGroupTest` 1/1; `InboxE2eTest` 2/2).
+  - `testDebugUnitTest` + `lintDebug` (kể cả khi không có `android/local.properties`): **PASS (`BUILD SUCCESSFUL`)**.
+- **Còn lại / vướng mắc:** Chờ ghép Camera/Audio/Media3/Maps SDK từ TV4, avatar hồ sơ từ TV2 và media outbox offline từ TV1 để chụp nốt ảnh media thật và chạy thử kịch bản demo 2 máy trên thiết bị thật trước khi đóng gói `.zip`.
+- **Bàn giao / cần phối hợp:** Cả nhóm dùng kịch bản demo 6 phút ở [phase-3-media-and-release.md](../phases/phase-3-media-and-release.md#kịch-bản-demo-2-máy-6-phút--4-phút-vấn-đáp) để tập chạy trước buổi chấm.
+
 ## 2026-12-14 — Phase 3 — Màn xem ảnh, phát video, bản đồ vị trí và nút Gọi điện
 
 - **Trạng thái:** Đang tích hợp trên `dev` (Chặng 2 của Phase 3; chờ TV4 nối Media3, Maps SDK và upload avatar/ảnh nhóm).
