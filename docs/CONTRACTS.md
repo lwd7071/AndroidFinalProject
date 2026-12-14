@@ -23,6 +23,7 @@ Phase 2 nhận `TEXT`. Luồng ảnh/tệp riêng tư của Phase 3 bổ sung `I
   "peerUserId": "uidB",
   "type": "TEXT",
   "text": "Xin chào",
+  "replyToId": null,
   "mediaUrl": null,
   "fileName": null,
   "fileSize": null,
@@ -33,12 +34,23 @@ Phase 2 nhận `TEXT`. Luồng ảnh/tệp riêng tư của Phase 3 bổ sung `I
 }
 ```
 
-- `TEXT` cần `text` từ 1–4000 ký tự sau trim. `IMAGE` và `FILE` dùng header `X-Convo-Media: 1`, `fileName` tối đa 255 ký tự và `content` Base64 của tệp tối đa 3 MiB. `IMAGE` nhận JPG, PNG hoặc WebP. Server ký upload Cloudinary kiểu `authenticated` và lưu metadata có thể hiển thị vào message. `peerUserId` phải tồn tại và khác người gửi. [Hướng dẫn media riêng tư](../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat)
+- `TEXT` cần `text` từ 1–4000 ký tự sau trim. Tùy chọn `replyToId` phải là document ID hợp lệ, khác `clientId`; phòng và tin gốc phải tồn tại, chưa bị thu hồi (`unsentAt == null`) và không phải `SYSTEM` (vi phạm trả `400 INVALID_PAYLOAD`). `IMAGE` và `FILE` dùng header `X-Convo-Media: 1`, `fileName` tối đa 255 ký tự và `content` Base64 của tệp tối đa 3 MiB. `IMAGE` nhận JPG, PNG hoặc WebP. Server ký upload Cloudinary kiểu `authenticated` và lưu metadata có thể hiển thị vào message. `peerUserId` phải tồn tại và khác người gửi. [Hướng dẫn media riêng tư](../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat)
 - `GET /api/chat-media?id=…&clientId=…` yêu cầu Firebase ID token và quyền thành viên ở thời điểm tải. Tin thu hồi, người ngoài và người vừa bị xóa nhận `403`. Phản hồi chứa dữ liệu tệp với `Cache-Control: private, no-store`. Chữ ký và URL Cloudinary chỉ dùng ở server.
-- Thành công trả HTTP `200` với `{ "clientId": "...", "conversationId": "...", "createdAtEpochMs": 0, "created": true }`. Lặp lại cùng `(conversationId, clientId)` và cùng nội dung trả `200`, `created: false`, cùng timestamp; không ghi thêm message, không cập nhật header hay gửi lại FCM.
-- Lỗi trả `{ "code": "...", "message": "..." }`: `400 INVALID_PAYLOAD`, `401 UNAUTHENTICATED`, `403 NOT_PARTICIPANT`, `409 CLIENT_ID_CONFLICT` (ID đã có nhưng nội dung khác), `503 TEMPORARY_UNAVAILABLE`. Worker retry khi lỗi mạng, timeout, `408`, `425`, `429` hoặc `5xx`. Gặp `401` thì lấy Firebase ID token mới và gửi lại **một lần**. Với lỗi `4xx` dừng gửi, UI hiển thị lý do và bỏ nút Thử lại. Nếu trước đó đã có lần gửi chưa rõ kết quả, Worker xác minh theo `clientId` trước khi kết luận thất bại.
-- Server xác thực token bằng Firebase Admin, đọc `users/{uid}` và membership bằng Admin SDK. Trong transaction, tạo message theo `clientId`, cập nhật `lastMessage*` và `lastMessageAt` bằng thời gian server; với DIRECT mới tạo document cha. Sau commit, đọc token của thành viên khác và gửi FCM data `{conversationId, clientId}`. Lỗi FCM được ghi log nhưng response vẫn `200`; push là *best effort*.
-- Vercel giữ `FIREBASE_SERVICE_ACCOUNT_JSON`, `FIREBASE_PROJECT_ID` và `CLOUDINARY_CLOUD_NAME` trong environment variables. Không commit giá trị thật. Deploy từ `backend/`; Vercel Function được gọi bằng HTTP, không phải Firestore trigger.
+- Thành công trả HTTP `200` với `{ "clientId": "...", "conversationId": "...", "createdAtEpochMs": 0, "created": true }` (`createdAtEpochMs` là số nguyên epoch millis không âm, `created` là boolean). Lặp lại cùng `(conversationId, clientId)` và cùng nội dung trả `200`, `created: false`, cùng timestamp; không ghi thêm message, không cập nhật header hay gửi lại FCM.
+- Lỗi trả `{ "code": "...", "message": "..." }`: `400 INVALID_PAYLOAD`, `401 UNAUTHENTICATED`, `403 NOT_PARTICIPANT` (không phải thành viên, nhóm không tồn tại hoặc hồ sơ peer DIRECT không tồn tại), `403 PROFILE_REQUIRED` (thành viên gửi tin chưa có hồ sơ `users/{uid}` hợp lệ), `405 METHOD_NOT_ALLOWED` (kèm header `Allow: POST`), `409 CLIENT_ID_CONFLICT` (ID đã có nhưng nội dung hoặc người gửi khác), `429 ATTACHMENT_RATE_LIMITED` (giới hạn 3 giây giữa các lần giữ chỗ upload ảnh/tệp mới với `X-Convo-Media: 1`), `503 TEMPORARY_UNAVAILABLE`. Worker thử tối đa **3 lượt gửi** (`OutboxDelivery.MAX_ATTEMPTS = 3`), retry khi lỗi mạng, timeout, `408`, `425`, `429` hoặc `5xx`. Gặp `401` thì lấy Firebase ID token mới và gửi lại **một lần**. Với lỗi `4xx` khác dừng gửi, UI hiển thị lý do và bỏ nút Thử lại. Nếu trước đó đã có lần gửi chưa rõ kết quả, Worker xác minh theo `clientId` trước khi kết luận thất bại.
+- Server xác thực token bằng Firebase Admin, đọc `users/{uid}` và membership bằng Admin SDK. Trong transaction, tạo message theo `clientId`, cập nhật `lastMessage*` và `lastMessageAt` bằng thời gian server; với DIRECT mới tạo document cha. Sau commit, đọc `createdAt` từ message đã lưu và lập lịch gửi FCM data `{conversationId, clientId}` tới thiết bị của thành viên khác bất đồng bộ (qua Vercel `waitUntil`), trả HTTP `200` ngay mà không chờ FCM hoàn tất. Lỗi FCM được ghi log nhưng không làm thất bại phản hồi; push là *best effort*.
+- Vercel giữ `FIREBASE_SERVICE_ACCOUNT_JSON`, `FIREBASE_PROJECT_ID`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` và `CRON_SECRET` trong environment variables. Không commit giá trị thật. Deploy từ `backend/`; Vercel Function được gọi bằng HTTP, không phải Firestore trigger.
+
+### 2.1 Các endpoint Vercel bổ trợ (cùng `MESSAGE_API_BASE_URL` và Bearer token)
+
+| Endpoint | Payload / Query chính | Hành vi & mã lỗi chính |
+|---|---|---|
+| `POST /api/groups` | `{ id, action, title?, members?, member? }` với `action ∈ {create, get, rename, add, remove, promote, leave}` | Quản lý nhóm (tối đa 50 thành viên, `create` cần `id` bắt đầu bằng `group_` và `≥ 2` liên hệ, còn ít nhất 1 admin trước khi rời). Lỗi: `400`, `401`, `403 GROUP_FORBIDDEN`, `409 GROUP_ID_CONFLICT / GROUP_CAPACITY / GROUP_NEEDS_ADMIN`, `503`. |
+| `POST /api/message-actions` | `{ id, clientId, operationId, action, expectedVersion, text? }` với `action ∈ {edit, unsend, reaction, pin, unpin}` | Idempotent theo `operationId`, khóa lạc quan `expectedVersion` cho `edit`/`unsend`. `edit` chỉ cho tin `TEXT` của tác giả trong 48h (`403 EDIT_EXPIRED`). `reaction` nhận `👍 ❤️ 😂 😮 😢 🙏` hoặc chuỗi rỗng để gỡ. `pin` tối đa 5 tin/phòng (`409 PIN_LIMIT`; nhóm cần admin). Trả `200 { version }`. |
+| `POST /api/conversation-preferences` | `{ id, operationId, action, value }` với `action ∈ {pin, archive, mute, hide, hideHistory}` | Idempotent theo `operationId`. `mute` nhận `0 \| 1 \| 8 \| 24 \| -1`; `hide` nhận mảng tối đa 50 `clientId`; `pin`/`archive`/`hideHistory` nhận boolean. Trả `200 { id }`; lỗi `409 PREFERENCE_CONFLICT / MESSAGE_UNAVAILABLE`. |
+| `POST /api/message-search` | `{ id, query, after? }` (`query ≤ 80` ký tự) | Tìm trong phòng theo từng trang 100 tin (chuẩn hóa tiếng Việt không dấu, bỏ tin đã ẩn/thu hồi/`SYSTEM`). Trả `200 { matches, scanned, after }`; lỗi `409 SEARCH_CURSOR_EXPIRED`, `429 SEARCH_QUOTA_EXCEEDED`. |
+| `PATCH` hoặc `POST /api/appearance` | `{ id, operationId, themePresetId, wallpaper, assetId?, expectedVersion, policy? }` | `themePresetId ∈ {DEFAULT, OCEAN, PLUM}`, `wallpaper ∈ {DEFAULT, SOLID, PATTERN, PHOTO}`, `policy ∈ {MEMBERS, ADMINS}`. Cập nhật `conversations/{id}.appearance`, ghi tin hệ thống `APPEARANCE_CHANGED`, trả `200 { version }`; lỗi `403 APPEARANCE_FORBIDDEN`, `409 APPEARANCE_CHANGED`. |
+| `POST` / `GET /api/wallpaper` & cron `/api/wallpaper-cleanup` | `POST { id, operationId, image }` (JPEG Base64 ≤ 1 MB, ≤ 1600×1600); `GET ?id=…&assetId=…` | Upload ảnh nền kiểu Cloudinary `authenticated` (rate-limit 15s, trả `{ assetId }`); tải ảnh kiểm tra thành viên và `appearance.assetId` với `Cache-Control: private, no-store`. Cron chạy `17 3 * * *` (xác thực `CRON_SECRET`) dọn tối đa 50 asset hết hạn/ngày. |
 
 ## 3. Repository interfaces và kiểu kết quả
 
@@ -77,13 +89,20 @@ interface ConversationRepository {
 
 interface MessageRepository {
     record Message(String clientId, String text, String type, boolean outgoing,
-                   String status, boolean serverConfirmed) {}
+                   String status, boolean serverConfirmed, Integer rejectionHttpStatus,
+                   long version, Long editedAt, Long unsentAt, String replyToId, long createdAt,
+                   String quoteText, boolean quoteUnsent, String senderName, Long serverMicros,
+                   String recipientIds, String reactions, Long pinnedAt) {}
     LiveData<List<Message>> observeMessages(String conversationId, int limit);
     void sendText(String conversationId, String text, ResultCallback<String> callback);
     void retry(String clientId, ResultCallback<Void> callback);     // giữ nguyên clientId
     void loadOlder(String conversationId, int visibleLimit, ResultCallback<Boolean> callback); // true nếu còn tin để hiện
     void syncMissedMessages(String conversationId, ResultCallback<Void> callback);
 }
+
+// ChatRepository mở rộng thêm cho Chat/Inbox: gửi ảnh/tệp riêng tư, sửa/thu hồi/reaction/ghim tin,
+// tùy chọn hội thoại (pin/mute/archive/hide/hideHistory), tìm kiếm lịch sử, chỉ báo đang nhập,
+// giao diện/hình nền phòng chat và trạng thái nhận/đọc (DELIVERED/READ).
 
 interface MediaRepository {
     void prepare(Uri source, MessageType type, ResultCallback<String> callback); // localMediaPath
@@ -126,7 +145,7 @@ Hướng thiết kế: Material 3 gọn, ưu tiên nội dung trò chuyện. Dù
 - **Ba lớp token:** primitive = các hex trên; semantic = Material color roles trong theme; component = style `Widget.Chat.MessageOutgoing`, `Widget.Chat.MessageIncoming`, `Widget.Chat.PrimaryButton`, `Widget.Chat.Input` tham chiếu role. Đổi màu ở theme, không sửa từng màn.
 - **Spacing:** lề ngang 16dp và nhịp 4dp. Vùng chạm icon/nút tối thiểu 48×48dp. Inbox có hàng tối thiểu 60dp, Danh bạ 80dp. Thanh tab cao 58dp, cách đáy 10dp và chiếm 86% bề rộng an toàn trên điện thoại. Tablet đặt thanh rộng 440dp trong luồng bố cục. Xem [bộ quy tắc compact của Convo](../design-system/convo/MASTER.md) cho token Inbox, Hồ sơ và thanh tab.
 - **Typography:** Roboto hệ thống, `sp` và Material text appearances: tiêu đề màn `titleLarge` (22sp), tên hội thoại `titleMedium` (16sp, medium), nội dung tin `bodyLarge` (16sp), preview/thời gian `bodyMedium` (14sp), trạng thái tin `labelSmall` (12sp). Không đặt chiều cao cố định cho text; cho phép font scale, tên dài tối đa 2 dòng rồi ellipsize.
-- **Chat:** tin mình gửi căn phải dùng `colorPrimaryContainer/onPrimaryContainer`; tin nhận căn trái dùng `colorSurfaceVariant/onSurfaceVariant`. Bong bóng rộng tối đa 80% vùng chat, radius 16dp; khoảng tin cùng người 4dp, khác người 12dp. Nhóm hiện tên người gửi trên cụm tin; timestamp và `SENDING/SENT/FAILED` dùng chữ/biểu tượng, không chỉ màu. Trạng thái thường cao tối thiểu 24dp, riêng Thử lại giữ vùng chạm 48dp. Composer có ô nhập nền `colorSurfaceVariant` bo 24dp, cách nút Gửi 12dp và bám đáy phía trên bàn phím; gửi text rỗng bị vô hiệu hóa.
+- **Chat:** tin mình gửi căn phải dùng `colorPrimaryContainer/onPrimaryContainer`; tin nhận căn trái dùng `colorSurfaceVariant/onSurfaceVariant` (từng phòng chat có thể áp dụng preset màu/hình nền dùng chung `DEFAULT`/`OCEAN`/`PLUM` và `DEFAULT`/`SOLID`/`PATTERN`/`PHOTO` mà vẫn giữ contrast chữ). Bong bóng rộng tối đa 80% vùng chat, radius 16dp; khoảng tin cùng người 4dp, khác người 12dp. Nhóm hiện tên người gửi trên cụm tin; timestamp và `PENDING/SENDING/SENT/DELIVERED/READ/FAILED` dùng chữ/biểu tượng, không chỉ màu. Trạng thái thường cao tối thiểu 24dp, riêng Thử lại giữ vùng chạm 48dp. Composer có ô nhập nền `colorSurfaceVariant` bo 24dp, cách nút Gửi 12dp và bám đáy phía trên bàn phím; gửi text rỗng bị vô hiệu hóa.
 - **Component:** màn chính dùng MaterialToolbar, BottomNavigationView và RecyclerView; BottomNavigationView dùng nền kính nhẹ, viền và bóng mềm với chữ/icon theo color roles. Khi cuộn Inbox xuống, thanh điện thoại thu còn ba biểu tượng trong 208dp và nút Tin nhắn mới ẩn; cuộn lên hiện lại cả nút và nhãn, tôn trọng cài đặt tắt animation. Cửa sổ dưới 500dp cao giữ nút tạo chat ẩn để tránh che danh sách; vào Danh bạ từ tab để tạo chat. Form dùng TextInputLayout với label, helper/error text; hành động chính một nút nổi bật mỗi màn. Loading lần đầu dùng progress ở vùng nội dung; Refreshing giữ danh sách; Stale giữ cache và báo Snackbar; Error không cache có nút Thử lại; empty state có mô tả và hành động phù hợp. Không tự chế spinner/dialog khác nhau giữa màn.
 - **Responsive:** điện thoại portrait/landscape giữ nguyên luồng điều hướng; từ `sw600dp` inbox + chat thành hai pane bằng SlidingPaneLayout. Nội dung không bị che bởi status/navigation bar hoặc bàn phím; kiểm tra ít nhất 360dp width, landscape và tablet. ViewModel/SavedStateHandle giữ draft, bộ lọc và vị trí phát khi xoay.
 - **Accessibility:** chữ thường đạt contrast tối thiểu 4.5:1, icon/viền quan trọng tối thiểu 3:1 trên cả hai theme; icon button có `contentDescription`, decoration không đọc lặp; thứ tự focus theo thứ tự nhìn; không dùng chỉ màu để báo unread/lỗi/trạng thái. Các cặp màu chính trong bảng đã được kiểm tra đạt 4.5:1 cho chữ.
