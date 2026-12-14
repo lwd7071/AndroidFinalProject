@@ -45,6 +45,9 @@
         style="?attr/borderlessButtonStyle" android:layout_width="wrap_content"
         android:layout_height="wrap_content" android:layout_gravity="end"
         android:minHeight="@dimen/touch_target_min" android:visibility="gone" />
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/chat_mention_list"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="?attr/colorSurface" android:visibility="gone" />
     <LinearLayout android:id="@+id/chat_reply_composer" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:gravity="center_vertical" android:visibility="gone">
         <TextView android:id="@+id/chat_reply_label" android:layout_width="0dp"

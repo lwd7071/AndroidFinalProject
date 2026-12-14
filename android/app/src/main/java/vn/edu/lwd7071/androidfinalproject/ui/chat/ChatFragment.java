@@ -507,6 +507,16 @@ public final class ChatFragment extends Fragment {
         });
         binding.chatInput.setSaveEnabled(false);
         binding.chatInput.setText(model.draft());
+        var mentionAdapter = new MentionAdapter(name -> {
+            String current = binding.chatInput.getText() == null ? "" : binding.chatInput.getText().toString();
+            int cursor = Math.max(0, binding.chatInput.getSelectionStart());
+            var replaced = MentionFormatter.replaceMention(current, cursor, name);
+            binding.chatInput.setText(replaced.text());
+            binding.chatInput.setSelection(replaced.cursor());
+            binding.chatMentionList.setVisibility(View.GONE);
+        });
+        binding.chatMentionList.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.chatMentionList.setAdapter(mentionAdapter);
         binding.chatInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -517,6 +527,19 @@ public final class ChatFragment extends Fragment {
                     lastTyping = now;
                     model.repository().signalTyping(conversationId());
                 }
+                boolean isGroupRoom = (room != null && "GROUP".equals(room.type()))
+                        || (BuildConfig.DEMO_INBOX && conversationId().startsWith("demo-group"));
+                if (isGroupRoom) {
+                    int cursor = Math.max(0, binding.chatInput.getSelectionStart());
+                    String mentionQuery = MentionFormatter.extractQuery(s.toString(), cursor);
+                    var pool = model.memberNames();
+                    if (pool.isEmpty() && BuildConfig.DEMO_INBOX) pool = java.util.List.of("Mai", "An", "Bảo");
+                    if (mentionQuery != null) {
+                        var matches = MentionFormatter.filterNames(pool, mentionQuery);
+                        mentionAdapter.submitList(matches);
+                        binding.chatMentionList.setVisibility(matches.isEmpty() ? View.GONE : View.VISIBLE);
+                    } else binding.chatMentionList.setVisibility(View.GONE);
+                } else binding.chatMentionList.setVisibility(View.GONE);
                 updateSend(model);
             }
             @Override public void afterTextChanged(Editable s) {}
@@ -600,6 +623,7 @@ public final class ChatFragment extends Fragment {
                     break;
                 }
             }
+            adapter.setMemberNames(model.memberNames());
             adapter.submitList(screen.messages(), () -> {
                 if (binding == null || adapter.getItemCount() == 0) return;
                 int anchor = -1;
@@ -804,8 +828,49 @@ public final class ChatFragment extends Fragment {
         photoResult = null;
         if (swipeHelper != null) swipeHelper.attachToRecyclerView(null);
         swipeHelper = null;
+        binding.chatMentionList.setAdapter(null);
         binding.chatMessages.setAdapter(null);
         binding = null;
         super.onDestroyView();
+    }
+
+    private static final class MentionAdapter
+            extends androidx.recyclerview.widget.ListAdapter<String, MentionAdapter.Row> {
+        private final java.util.function.Consumer<String> onPick;
+
+        MentionAdapter(java.util.function.Consumer<String> onPick) {
+            super(new androidx.recyclerview.widget.DiffUtil.ItemCallback<>() {
+                @Override public boolean areItemsTheSame(@NonNull String a, @NonNull String b) { return a.equals(b); }
+                @Override public boolean areContentsTheSame(@NonNull String a, @NonNull String b) { return a.equals(b); }
+            });
+            this.onPick = onPick;
+        }
+
+        @NonNull @Override public Row onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
+            var tv = new android.widget.TextView(parent.getContext());
+            int padH = parent.getResources().getDimensionPixelSize(R.dimen.spacing_12);
+            int padV = parent.getResources().getDimensionPixelSize(R.dimen.spacing_12);
+            tv.setLayoutParams(new RecyclerView.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            tv.setMinHeight(parent.getResources().getDimensionPixelSize(R.dimen.touch_target_min));
+            tv.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            tv.setPadding(padH, padV, padH, padV);
+            return new Row(tv);
+        }
+
+        @Override public void onBindViewHolder(@NonNull Row holder, int position) {
+            String name = getItem(position);
+            holder.label.setText("@" + name);
+            holder.itemView.setOnClickListener(v -> onPick.accept(name));
+        }
+
+        static final class Row extends RecyclerView.ViewHolder {
+            final android.widget.TextView label;
+            Row(android.widget.TextView label) {
+                super(label);
+                this.label = label;
+            }
+        }
     }
 }

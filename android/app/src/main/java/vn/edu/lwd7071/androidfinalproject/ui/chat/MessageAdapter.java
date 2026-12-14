@@ -21,6 +21,7 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
     private ChatAppearanceColors colors;
     private String unreadMarkerId;
     private boolean group;
+    private java.util.List<String> memberNames = java.util.Collections.emptyList();
     private final Consumer<ChatViewModel.Message> showReactions;
     private final Consumer<ChatViewModel.Message> toggleSelected;
     private java.util.Set<String> selected = java.util.Collections.emptySet();
@@ -50,6 +51,13 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
     void setGroup(boolean group) {
         if (this.group == group) return;
         this.group = group;
+        if (getItemCount() > 0) notifyItemRangeChanged(0, getItemCount());
+    }
+
+    void setMemberNames(java.util.List<String> names) {
+        java.util.List<String> next = names == null ? java.util.Collections.emptyList() : names;
+        if (java.util.Objects.equals(this.memberNames, next)) return;
+        this.memberNames = next;
         if (getItemCount() > 0) notifyItemRangeChanged(0, getItemCount());
     }
 
@@ -100,10 +108,17 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.chatBubble.setPadding(horizontal, vertical, horizontal, vertical);
         if (system) b.chatBubble.setText(context.getString(R.string.chat_appearance_event, message.systemActor()));
         else if (message.unsentAt() != null) b.chatBubble.setText(R.string.chat_unsent);
-        else if (message.editedAt() != null) b.chatBubble.setText(context.getString(R.string.chat_edited, message.text()));
-        else if (message.hasAttachment()) b.chatBubble.setText(context.getString(
+        else if (message.editedAt() != null) {
+            String edited = context.getString(R.string.chat_edited, message.text());
+            int accent = MaterialColors.getColor(b.chatBubble, androidx.appcompat.R.attr.colorPrimary);
+            b.chatBubble.setText(MentionFormatter.highlight(edited, memberNames, accent));
+        } else if (message.hasAttachment()) b.chatBubble.setText(context.getString(
                 "IMAGE".equals(message.type()) ? R.string.chat_image_bubble : R.string.chat_file_bubble, message.text()));
-        else b.chatBubble.setText(message.text());
+        else {
+            String raw = message.text() == null ? "" : message.text();
+            int accent = MaterialColors.getColor(b.chatBubble, androidx.appcompat.R.attr.colorPrimary);
+            b.chatBubble.setText(MentionFormatter.highlight(raw, memberNames, accent));
+        }
         b.chatQuote.setVisibility(message.replyToId() == null ? View.GONE : View.VISIBLE);
         if (message.replyToId() != null) {
             b.chatQuote.setText(message.quoteUnsent() ? context.getString(R.string.chat_unsent)

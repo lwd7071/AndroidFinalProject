@@ -154,6 +154,15 @@ public final class ChatViewModel extends ViewModel {
         for (var member : members) if (uid.equals(member.userId())) return member.displayName();
         return "";
     }
+    List<String> memberNames() {
+        var names = new ArrayList<String>();
+        for (var member : members) {
+            if (member.displayName() != null && !member.displayName().trim().isEmpty()) {
+                names.add(member.displayName().trim());
+            }
+        }
+        return names;
+    }
     public String draft() { String value = saved.get("draft"); return value == null ? "" : value; }
     LiveData<String> draftChanges() { return saved.getLiveData("draft"); }
     public void setDraft(String draft) {
