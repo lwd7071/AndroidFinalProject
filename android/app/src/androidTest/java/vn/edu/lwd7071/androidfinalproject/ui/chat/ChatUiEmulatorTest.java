@@ -279,6 +279,10 @@ public final class ChatUiEmulatorTest {
     }
 
     private static FirebaseUser signIn(ChatApplication app, String email) throws Exception {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(
+                    app.getPackageName(), android.Manifest.permission.POST_NOTIFICATIONS);
+        }
         FirebaseUser user = Tasks.await(app.container().auth().signInWithEmailAndPassword(email, PASSWORD),
                 20, TimeUnit.SECONDS).getUser();
         assertNotNull(user);
