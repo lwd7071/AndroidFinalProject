@@ -20,6 +20,8 @@ function fixture(overrides = {}) {
   const push = [];
   const deviceReads = [];
   const logs = [];
+  const background = [];
+  const schedule = task => background.push(task);
   const documents = new Map(Object.entries({
     'users/alice': { displayName: 'Alice' },
     'users/bob': { displayName: 'Bob' },
@@ -109,6 +111,7 @@ function fixture(overrides = {}) {
     messaging: () => ({
       async sendEachForMulticast(batch) {
         assert.ok(writes.some(path => path.endsWith(`/messages/${batch.data.clientId}`)), 'push requires a committed message');
+        if (overrides.pushGate) await overrides.pushGate;
         push.push(batch);
         if (overrides.pushFails) throw new Error('FCM unavailable');
         overrides.onPush?.(documents);
@@ -120,10 +123,22 @@ function fixture(overrides = {}) {
       },
     }),
   });
-  const endpoint = createMessageHandler(getFirebase, { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) });
+  const endpoint = createMessageHandler(
+    getFirebase,
+    { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) },
+    () => null,
+    schedule,
+  );
+
+  async function flush() {
+    while (background.length) {
+      const tasks = background.splice(0);
+      await Promise.allSettled(tasks);
+    }
+  }
 
   async function post({ body = draft, token = 'alice', contentType = 'application/json', method = 'POST', handler = endpoint,
-    media = false, query } = {}) {
+    media = false, query, flush: shouldFlush = true } = {}) {
     const raw = typeof body === 'string' ? body : JSON.stringify(body);
     const request = Readable.from([Buffer.from(raw)]);
     request.method = method;
@@ -135,10 +150,11 @@ function fixture(overrides = {}) {
       writeHead(status, headers) { this.status = status; Object.assign(this.headers, headers); },
       end(body) { this.body = Buffer.isBuffer(body) ? body : JSON.parse(body); } };
     await handler(request, response);
+    if (shouldFlush) await flush();
     return response;
   }
 
-  return { documents, writes, push, deviceReads, logs, post, getFirebase };
+  return { documents, writes, push, deviceReads, logs, post, getFirebase, schedule, flush };
 }
 
 function expectError(response, status, code) {
@@ -401,7 +417,7 @@ test('attachment send verifies membership, rejects oversized files, and persists
   const f = fixture();
   const puts = [];
   const cloud = { put: async (id, media) => puts.push([id, media.bytes]) };
-  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud, f.schedule);
   const body = { conversationId: 'group', clientId, type: 'FILE', fileName: 'notes.txt',
     content: Buffer.from('private file').toString('base64') };
   const send = overrides => f.post({ body, handler, media: true, ...overrides });
@@ -428,7 +444,7 @@ test('pending raw .bin reservation retries with the original normalized extensio
     uploads.push([id, media.extension]);
     if (uploads.length === 1) throw new Error('interrupted upload');
   } };
-  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud, f.schedule);
   const body = { conversationId: 'group', clientId, type: 'FILE', fileName: 'notes.TXT', content: 'YQ==' };
   const send = () => f.post({ body, handler, media: true });
   assert.equal((await send()).status, 503);
@@ -448,7 +464,7 @@ test('first DIRECT photo can recover an interrupted Cloudinary upload with the s
     assert.equal(media.format, 'png');
     if (ids.length === 1) throw new Error('connection lost');
   } };
-  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  const handler = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud, f.schedule);
   const body = { conversationId: route, clientId, peerUserId: 'bob', type: 'IMAGE', fileName: 'photo.png',
     content: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/5X8AAAAASUVORK5CYII=' };
   const send = () => f.post({ body, handler, media: true });
@@ -474,7 +490,7 @@ test('attachment download denies outsiders, removed members and tombstones', asy
       return bytes;
     },
   };
-  const upload = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud);
+  const upload = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud, f.schedule);
   assert.equal((await f.post({ handler: upload, media: true, body: { conversationId: 'group', clientId,
     type: 'FILE', fileName: 'file.txt', content: bytes.toString('base64') } })).status, 200);
   const handler = createChatMediaHandler(f.getFirebase, () => cloud);
@@ -517,4 +533,93 @@ test('file storage uses authenticated Cloudinary raw upload and server-side sign
   assert.equal(calls[1][0].pathname, '/v1_1/test/raw/download');
   assert.equal(calls[1][0].searchParams.get('type'), 'authenticated');
   assert.match(calls[1][0].searchParams.get('signature'), /^[a-f0-9]{64}$/);
+});
+
+test('legacy groups missing adminIds remain readable and enforce empty admin permissions', async () => {
+  const f = fixture();
+  const handler = createGroupsHandler(f.getFirebase);
+  const post = (action, fields = {}, token = 'alice') => f.post({ handler, token, body: { id: 'group', action, ...fields } });
+  const get = await post('get');
+  assert.equal(get.status, 200);
+  assert.equal(get.body.name, 'Group');
+  assert.equal(get.body.admin, false);
+  assert.deepEqual(get.body.members, [
+    { id: 'alice', name: '', admin: false, self: true },
+    { id: 'bob', name: '', admin: false, self: false },
+    { id: 'carol', name: '', admin: false, self: false },
+  ]);
+  const rename = await post('rename', { title: 'Updated' });
+  expectError(rename, 403, 'GROUP_FORBIDDEN');
+  assert.equal('status' in rename.body, false);
+  const leave = await post('leave');
+  expectError(leave, 409, 'GROUP_NEEDS_ADMIN');
+  assert.equal('status' in leave.body, false);
+});
+
+test('200: returns immediately after commit while FCM is pending and deduplicates retries', async () => {
+  let releasePush;
+  let pushSettled = false;
+  const pushGate = new Promise(resolve => { releasePush = resolve; })
+    .then(() => { pushSettled = true; });
+  const f = fixture({ pushGate });
+  const first = await f.post({ flush: false });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.created, true);
+  assert.equal(f.writes.length, 2);
+  assert.equal(pushSettled, false);
+  assert.equal(f.push.length, 0);
+
+  const retry = await f.post({ flush: false });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.created, false);
+  assert.equal(retry.body.createdAtEpochMs, first.body.createdAtEpochMs);
+
+  releasePush();
+  await f.flush();
+  assert.equal(pushSettled, true);
+  assert.equal(f.push.length, 1);
+});
+
+test('403: returns PROFILE_REQUIRED when a group member sends without a user profile', async () => {
+  const f = fixture();
+  const aliceProfile = f.documents.get('users/alice');
+  f.documents.delete('users/alice');
+  const groupBody = { ...draft, conversationId: 'group', peerUserId: undefined };
+  expectError(await f.post({ body: groupBody }), 403, 'PROFILE_REQUIRED');
+  assert.equal(f.writes.length, 0);
+  f.documents.set('users/alice', aliceProfile);
+  assert.equal((await f.post({ body: groupBody })).status, 200);
+});
+
+test('groups and conversation preferences return standard {code, message} error bodies without status', async () => {
+  const f = fixture();
+  const groups = createGroupsHandler(f.getFirebase);
+  const prefs = createPreferencesHandler(f.getFirebase, () => 1_700_000_000_000);
+
+  const groupGet = await f.post({ handler: groups, method: 'GET', token: null });
+  expectError(groupGet, 405, 'METHOD_NOT_ALLOWED');
+  assert.equal(groupGet.headers.Allow, 'POST');
+  assert.equal('status' in groupGet.body, false);
+
+  const groupOutsider = await f.post({ handler: groups, token: 'outsider', body: { id: 'group', action: 'get' } });
+  expectError(groupOutsider, 403, 'GROUP_FORBIDDEN');
+  assert.equal('status' in groupOutsider.body, false);
+
+  const prefGet = await f.post({ handler: prefs, method: 'GET', token: null });
+  expectError(prefGet, 405, 'METHOD_NOT_ALLOWED');
+  assert.equal(prefGet.headers.Allow, 'POST');
+  assert.equal('status' in prefGet.body, false);
+
+  const prefOutsider = await f.post({ handler: prefs, token: 'outsider',
+    body: { id: 'group', action: 'pin', value: true, operationId: 'op-outsider' } });
+  expectError(prefOutsider, 403, 'NOT_PARTICIPANT');
+  assert.equal('status' in prefOutsider.body, false);
+
+  const firstPin = await f.post({ handler: prefs, token: 'alice',
+    body: { id: 'group', action: 'pin', value: true, operationId: 'op-pin' } });
+  assert.equal(firstPin.status, 200);
+  const conflictPin = await f.post({ handler: prefs, token: 'alice',
+    body: { id: 'group', action: 'pin', value: false, operationId: 'op-pin' } });
+  expectError(conflictPin, 409, 'PREFERENCE_CONFLICT');
+  assert.equal('status' in conflictPin.body, false);
 });
