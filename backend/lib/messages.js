@@ -4,7 +4,7 @@ import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './htt
 import { mediaAssetId, parseMedia, uuidV4 } from './chat-media.js';
 
 const optionalMedia = ['mediaUrl', 'fileName', 'fileSize', 'mimeType', 'durationMs', 'latitude', 'longitude'];
-const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', 'forwardedFrom', 'content', ...optionalMedia]);
+const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', 'forwardedFrom', 'poll', 'content', ...optionalMedia]);
 const errors = {
   invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid message payload.'],
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
@@ -34,13 +34,26 @@ function messagePayload(body, allowMedia) {
   const common = { clientId: body.clientId, conversationId: body.conversationId, peerUserId: body.peerUserId,
     type: body.type, replyToId: body.replyToId ?? null, forwardedFrom };
   if (body.type === 'TEXT') {
-    if (body.content != null || typeof body.text !== 'string' || optionalMedia.some(field => body[field] != null)) return null;
+    if (body.content != null || body.poll != null || typeof body.text !== 'string' || optionalMedia.some(field => body[field] != null)) return null;
     const text = body.text.trim();
     if (!text || text.length > 4000) return null;
     const fpInput = forwardedFrom == null ? text : [text, forwardedFrom];
     return { ...common, text, fingerprint: originalPayload(fpInput, common.replyToId) };
   }
-  if (!allowMedia || body.text != null || optionalMedia.some(field => field !== 'fileName' && body[field] != null)) return null;
+  if (body.type === 'POLL') {
+    if (body.content != null || body.text != null || optionalMedia.some(field => body[field] != null)) return null;
+    const raw = body.poll;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const question = typeof raw.question === 'string' ? raw.question.trim() : '';
+    if (!question || question.length > 200 || !Array.isArray(raw.options)) return null;
+    const options = raw.options.map(item => (typeof item === 'string' ? item.trim() : '')).filter(Boolean);
+    if (options.length < 2 || options.length > 5 || options.length !== raw.options.length
+        || options.some(o => o.length > 80) || new Set(options).size !== options.length) return null;
+    const poll = { question, options, votes: {} };
+    return { ...common, text: question, poll,
+      fingerprint: originalPayload(['POLL', question, options], common.replyToId) };
+  }
+  if (!allowMedia || body.text != null || body.poll != null || optionalMedia.some(field => field !== 'fileName' && body[field] != null)) return null;
   const media = parseMedia(body);
   return media ? { ...common, text: media.fileName, media,
     fingerprint: originalPayload([body.type, media.fileName, media.digest, forwardedFrom], common.replyToId) } : null;
@@ -52,7 +65,7 @@ function profileName(snapshot) {
 }
 
 async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false) {
-  const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, media, fingerprint } = payload;
+  const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media, fingerprint } = payload;
   const conversations = db.collection('conversations');
   const users = db.collection('users');
   const room = conversations.doc(conversationId);
@@ -65,10 +78,12 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     if (currentRoom.exists) {
       participantIds = currentRoom.get('participantIds');
       if (!Array.isArray(participantIds) || !participantIds.includes(senderId)) return { error: errors.forbidden };
+      if (type === 'POLL' && currentRoom.get('type') !== 'GROUP') return { error: errors.invalid };
       if (peerUserId != null && (currentRoom.get('type') !== 'DIRECT' || !participantIds.includes(peerUserId))) {
         return { error: errors.invalid };
       }
     } else {
+      if (type === 'POLL') return { error: errors.invalid };
       if (!peerUserId) return { error: errors.forbidden };
       const sortedPair = [senderId, peerUserId].sort();
       if (conversationId !== `direct_${sortedPair.join('_')}`) return { error: errors.invalid };
@@ -143,7 +158,8 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     tx.create(message, { clientId, conversationId, senderId, senderName, type, text, createdAt: stamp, version: 0, recipientIds: recipients,
       ...(media ? { fileName: media.fileName, fileSize: media.bytes.length } : {}),
       ...(replyToId == null ? {} : { replyToId }),
-      ...(forwardedFrom == null ? {} : { forwardedFrom }) });
+      ...(forwardedFrom == null ? {} : { forwardedFrom }),
+      ...(poll == null ? {} : { poll }) });
     for (const { ref, row } of notify) {
       if (row.get('archived') === true) tx.update(ref, { archived: false });
     }

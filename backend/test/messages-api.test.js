@@ -657,3 +657,40 @@ test('200: supports Saved Messages self-direct conversation without FCM push', a
 
   expectError(await f.post({ token: 'bob', body: { ...savedDraft, clientId: '44444444-4444-4444-8444-444444444444' } }), 403, 'NOT_PARTICIPANT');
 });
+
+test('200: creates a group POLL and updates votes via message-actions', async () => {
+  const f = fixture();
+  const actions = createMessageActionsHandler(f.getFirebase);
+  const pollId = '55555555-5555-4555-8555-555555555555';
+  const pollBody = {
+    clientId: pollId,
+    conversationId: 'group',
+    type: 'POLL',
+    poll: { question: 'Ăn gì trưa nay?', options: ['Phở', 'Cơm tấm', 'Bún bò'] },
+  };
+  // POLL is rejected in DIRECT rooms or with fewer than 2 options.
+  expectError(await f.post({ body: { ...pollBody, conversationId: draft.conversationId, peerUserId: 'bob' } }), 400, 'INVALID_PAYLOAD');
+  expectError(await f.post({ body: { ...pollBody, poll: { question: 'Q', options: ['Only one'] } } }), 400, 'INVALID_PAYLOAD');
+
+  const created = await f.post({ body: pollBody });
+  assert.equal(created.status, 200);
+  const saved = f.documents.get(`conversations/group/messages/${pollId}`);
+  assert.equal(saved.type, 'POLL');
+  assert.equal(saved.text, 'Ăn gì trưa nay?');
+  assert.deepEqual(saved.poll, { question: 'Ăn gì trưa nay?', options: ['Phở', 'Cơm tấm', 'Bún bò'], votes: {} });
+
+  const vote = (token, text, operationId, expectedVersion = 0) => f.post({
+    handler: actions, token,
+    body: { id: 'group', clientId: pollId, operationId, action: 'vote', expectedVersion, text },
+  });
+  assert.equal((await vote('bob', '1', 'op-vote-1')).status, 200);
+  assert.deepEqual(f.documents.get(`conversations/group/messages/${pollId}`).poll.votes, { bob: 1 });
+
+  assert.equal((await vote('bob', '0', 'op-vote-2', 1)).status, 200);
+  assert.deepEqual(f.documents.get(`conversations/group/messages/${pollId}`).poll.votes, { bob: 0 });
+
+  assert.equal((await vote('bob', '', 'op-vote-3', 2)).status, 200);
+  assert.deepEqual(f.documents.get(`conversations/group/messages/${pollId}`).poll.votes, {});
+
+  assert.equal((await vote('bob', '9', 'op-vote-bad', 3)).status, 400);
+});

@@ -8,11 +8,12 @@ const conflict = { status: 409, code: 'MESSAGE_CHANGED' };
 
 function parse(body) {
   if (!body || ![body.id, body.clientId, body.operationId].every(isDocumentId)
-      || !['edit', 'unsend', 'reaction', 'pin', 'unpin'].includes(body.action) || !Number.isSafeInteger(body.expectedVersion)
+      || !['edit', 'unsend', 'reaction', 'pin', 'unpin', 'vote'].includes(body.action) || !Number.isSafeInteger(body.expectedVersion)
       || body.expectedVersion < 0) return null;
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   if (body.action === 'edit' && (!text || text.length > 4000)) return null;
   if (body.action === 'reaction' && text && !emojiChoices.has(text)) return null;
+  if (body.action === 'vote' && text && !/^[0-4]$/.test(text)) return null;
   return { id: body.id, clientId: body.clientId, operationId: body.operationId,
     action: body.action, expectedVersion: body.expectedVersion, text };
 }
@@ -41,6 +42,26 @@ async function changeMessage({ db, serverTimestamp }, uid, input, now) {
       if (input.text) reactions.set(uid, input.text);
       else reactions.delete(uid);
       tx.update(target, { reactions: Object.fromEntries(reactions), version: version + 1, updatedAt: stamp });
+      tx.update(room, { lastMutationAt: stamp });
+      tx.create(operation, { uid, fingerprint, version: version + 1 });
+      return { version: version + 1 };
+    }
+    if (input.action === 'vote') {
+      if (message.get('type') !== 'POLL') return denied;
+      const poll = message.get('poll');
+      const options = Array.isArray(poll?.options) ? poll.options : [];
+      const choice = input.text === '' ? null : Number(input.text);
+      if (choice !== null && (!Number.isInteger(choice) || choice < 0 || choice >= options.length)) {
+        return { status: 400, code: 'INVALID_PAYLOAD' };
+      }
+      const votes = new Map(Object.entries(poll?.votes ?? {}));
+      if (choice === null) votes.delete(uid);
+      else votes.set(uid, choice);
+      tx.update(target, {
+        poll: { ...poll, votes: Object.fromEntries(votes) },
+        version: version + 1,
+        updatedAt: stamp,
+      });
       tx.update(room, { lastMutationAt: stamp });
       tx.create(operation, { uid, fingerprint, version: version + 1 });
       return { version: version + 1 };
