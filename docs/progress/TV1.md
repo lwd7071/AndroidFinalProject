@@ -2,7 +2,8 @@
 
 ## 2026-12-14 — Phase 3 — Thư viện Android và kiểm thử outbox ảnh/tệp
 
-- **Trạng thái** Đã kiểm thử cục bộ trên nhánh `feat/tv1-phase3-media-outbox` từ `dev` tại `d595c55`.
+- **Trạng thái** Chờ review ở [PR #31 vào `dev`](https://github.com/lwd7071/AndroidFinalProject/pull/31). Nhánh `feat/tv1-phase3-media-outbox` bắt đầu từ `dev` tại `d595c55`.
+- **Bằng chứng** Commit `d60491a` chứa cấu hình Gradle, các bài kiểm thử và kết quả xác minh build.
 - **Đã làm** Khai báo Glide, Media3 ExoPlayer và UI, Google Play services Location và Maps. Kiểm tra `MESSAGE_API_BASE_URL` và giá trị Maps API key sinh ra là chuỗi rỗng khi thiếu `local.properties`.
 - **Outbox** Kiểm thử `IMAGE` và `FILE` với Firebase Emulator và API mô phỏng. Bài test giữ công việc trong hàng đợi khi offline, mô phỏng mã `503`, đóng và mở lại Room cùng repository, rồi đối chiếu `clientId`, nội dung tệp và việc dọn bản tạm sau `SENT`. [ChatSyncEmulatorTest](../../android/app/src/androidTest/java/vn/edu/lwd7071/androidfinalproject/data/repository/ChatSyncEmulatorTest.java)
 - **Migration** Rà migration v1/v2/v3 lên v4 và xác nhận ảnh đang chờ vẫn giữ hội thoại, trạng thái, đường dẫn nội bộ, tên và kích thước tệp. [ChatMigrationTest](../../android/app/src/androidTest/java/vn/edu/lwd7071/androidfinalproject/data/local/ChatMigrationTest.java)
