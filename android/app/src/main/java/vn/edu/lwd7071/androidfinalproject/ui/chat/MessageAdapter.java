@@ -26,6 +26,7 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
     private java.util.Set<String> selected = java.util.Collections.emptySet();
     private final Consumer<DemoAttachment> openAttachment;
     private final Consumer<ChatViewModel.Message> openChatAttachment;
+    private final android.util.LruCache<String, android.graphics.Bitmap> thumbCache = new android.util.LruCache<>(16);
 
     MessageAdapter(Consumer<String> retry, Consumer<ChatViewModel.Message> textActions, Consumer<String> jump,
                    Consumer<ChatViewModel.Message> showReactions, Consumer<DemoAttachment> openAttachment,
@@ -278,16 +279,37 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
             default -> R.string.chat_media_open_file;
         };
         b.chatMediaAction.setText(actionRes);
+        b.chatMediaThumb.setTag(null);
         if ("IMAGE".equals(type) && message.localMediaPath() != null) {
-            var file = new java.io.File(message.localMediaPath());
-            if (file.isFile()) {
-                var options = new android.graphics.BitmapFactory.Options();
-                options.inSampleSize = 4;
-                var bitmap = android.graphics.BitmapFactory.decodeFile(file.getPath(), options);
-                if (bitmap != null) {
-                    b.chatMediaThumb.setImageBitmap(bitmap);
-                    b.chatMediaThumb.setVisibility(View.VISIBLE);
-                }
+            String path = message.localMediaPath();
+            b.chatMediaThumb.setTag(path);
+            var cached = thumbCache.get(path);
+            if (cached != null) {
+                b.chatMediaThumb.setImageBitmap(cached);
+                b.chatMediaThumb.setVisibility(View.VISIBLE);
+            } else if (context.getApplicationContext() instanceof vn.edu.lwd7071.androidfinalproject.ChatApplication app) {
+                var executors = app.container().executors();
+                executors.diskIO().execute(() -> {
+                    var file = new java.io.File(path);
+                    if (!file.isFile()) return;
+                    var options = new android.graphics.BitmapFactory.Options();
+                    options.inJustDecodeBounds = true;
+                    android.graphics.BitmapFactory.decodeFile(file.getPath(), options);
+                    options.inJustDecodeBounds = false;
+                    options.inSampleSize = 1;
+                    while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 512) {
+                        options.inSampleSize *= 2;
+                    }
+                    var bitmap = android.graphics.BitmapFactory.decodeFile(file.getPath(), options);
+                    if (bitmap == null) return;
+                    thumbCache.put(path, bitmap);
+                    executors.mainThread().execute(() -> {
+                        if (path.equals(b.chatMediaThumb.getTag())) {
+                            b.chatMediaThumb.setImageBitmap(bitmap);
+                            b.chatMediaThumb.setVisibility(View.VISIBLE);
+                        }
+                    });
+                });
             }
         }
     }
