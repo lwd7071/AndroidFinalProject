@@ -183,4 +183,17 @@
     <string name="chat_file_saved">Đã lưu tệp</string>
     <string name="chat_media_pick_error">Không thể đính kèm. Hãy chọn tệp có thể đọc và tối đa 3 MiB.</string>
     <string name="chat_media_error">Không thể mở hoặc lưu tệp đính kèm này.</string>
+    <string name="call_contact">Gọi điện</string>
+    <string name="call_unavailable">Thiết bị chưa có ứng dụng gọi điện.</string>
+    <string name="media_image_title">Xem ảnh</string>
+    <string name="media_image_content_desc">Ảnh xem toàn màn hình</string>
+    <string name="media_image_load_error">Không thể tải ảnh này. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="media_video_title">Xem video</string>
+    <string name="media_video_load_error">Không thể phát video này lúc này.</string>
+    <string name="media_play">Phát</string>
+    <string name="media_pause">Tạm dừng</string>
+    <string name="media_retry">Thử lại</string>
+    <string name="media_time_zero">0:00 / 0:00</string>
+    <string name="location_map_title">Vị trí</string>
+    <string name="location_map_fallback_hint">Bản đồ trực tiếp cần cấu hình Google Maps. Bạn vẫn xem được tọa độ và mở bằng ứng dụng Bản đồ bên dưới.</string>
 </resources>
