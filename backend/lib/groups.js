@@ -1,13 +1,21 @@
+import { randomBytes } from 'node:crypto';
 import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
 
 const MAX_MEMBERS = 50;
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const generateInviteCode = () => Array.from(randomBytes(8), b => INVITE_ALPHABET[b % INVITE_ALPHABET.length]).join('');
 const nameOf = profile => typeof profile.get('displayName') === 'string'
   ? profile.get('displayName').trim() : '';
 
 function requestBody(body) {
-  if (!body || !isDocumentId(body.id) || !body.id.startsWith('group_') && body.action === 'create') return null;
+  if (!body || typeof body !== 'object') return null;
+  if (body.action === 'join') {
+    const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+    return /^[A-Z2-9]{8}$/.test(code) ? { action: 'join', code } : null;
+  }
+  if (!isDocumentId(body.id) || !body.id.startsWith('group_') && body.action === 'create') return null;
   const { id, action } = body;
-  if (action === 'get' || action === 'leave') return { id, action };
+  if (action === 'get' || action === 'leave' || action === 'invite' || action === 'revokeInvite') return { id, action };
   if (action === 'remove' && isDocumentId(body.member)) return { id, action, member: body.member };
   if (action === 'promote' && isDocumentId(body.member)) return { id, action, member: body.member };
   const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -32,6 +40,31 @@ const errors = {
 };
 
 async function changeGroup({ db, serverTimestamp }, uid, input) {
+  if (input.action === 'join') {
+    const inviteRef = db.collection('groupInvites').doc(input.code);
+    return db.runTransaction(async tx => {
+      const inviteDoc = await tx.get(inviteRef);
+      const groupId = inviteDoc.exists ? inviteDoc.get('conversationId') : null;
+      if (!isDocumentId(groupId)) return { error: errors.forbidden };
+      const room = db.collection('conversations').doc(groupId);
+      const snapshot = await tx.get(room);
+      const stored = snapshot.data();
+      const participants = Array.isArray(stored?.participantIds) ? stored.participantIds : [];
+      if (stored?.type !== 'GROUP' || stored?.inviteCode !== input.code) return { error: errors.forbidden };
+      if (participants.includes(uid)) return { id: groupId };
+      if (participants.length >= MAX_MEMBERS) return { error: errors.capacity };
+      const self = await tx.get(db.collection('users').doc(uid));
+      const selfName = nameOf(self);
+      if (!selfName) return { error: errors.forbidden };
+      const avatar = typeof self.get('avatarUrl') === 'string' ? self.get('avatarUrl') : '';
+      tx.update(room, {
+        participantIds: [...participants, uid],
+        memberNames: { ...stored.memberNames, [uid]: selfName },
+        ...(avatar ? { memberAvatars: { ...stored.memberAvatars, [uid]: avatar } } : {}),
+      });
+      return { id: groupId };
+    });
+  }
   const room = db.collection('conversations').doc(input.id);
   return db.runTransaction(async tx => {
     const snapshot = await tx.get(room);
@@ -65,6 +98,15 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
       return { id: input.id, name: typeof stored.title === 'string' ? stored.title : '', members, admin: admins.includes(uid) };
     }
     if (input.action !== 'leave' && !admins.includes(uid)) return { error: errors.forbidden };
+    if (input.action === 'invite' || input.action === 'revokeInvite') {
+      const currentCode = typeof stored.inviteCode === 'string' && stored.inviteCode ? stored.inviteCode : null;
+      if (input.action === 'invite' && currentCode) return { id: input.id, inviteCode: currentCode };
+      const nextCode = generateInviteCode();
+      if (currentCode) tx.delete(db.collection('groupInvites').doc(currentCode));
+      tx.set(db.collection('groupInvites').doc(nextCode), { conversationId: input.id, createdAt: serverTimestamp() });
+      tx.update(room, { inviteCode: nextCode });
+      return { id: input.id, inviteCode: nextCode };
+    }
     if (input.action === 'rename') {
       tx.update(room, { title: input.title });
     } else if (input.action === 'add') {

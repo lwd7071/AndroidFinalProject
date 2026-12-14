@@ -694,3 +694,29 @@ test('200: creates a group POLL and updates votes via message-actions', async ()
 
   assert.equal((await vote('bob', '9', 'op-vote-bad', 3)).status, 400);
 });
+
+test('200: admin manages group invite codes and users join by code', async () => {
+  const f = fixture();
+  f.documents.get('conversations/group').adminIds = ['alice'];
+  f.documents.set('users/outsider', { uid: 'outsider', displayName: 'Outsider', phone: '0900000099' });
+  const groups = createGroupsHandler(f.getFirebase);
+  const post = (token, body) => f.post({ handler: groups, token, body });
+
+  expectError(await post('bob', { id: 'group', action: 'invite' }), 403, 'GROUP_FORBIDDEN');
+  const firstInvite = await post('alice', { id: 'group', action: 'invite' });
+  assert.equal(firstInvite.status, 200);
+  assert.match(firstInvite.body.inviteCode, /^[A-Z2-9]{8}$/);
+  assert.equal((await post('alice', { id: 'group', action: 'invite' })).body.inviteCode, firstInvite.body.inviteCode);
+
+  const joined = await post('outsider', { action: 'join', code: firstInvite.body.inviteCode });
+  assert.equal(joined.status, 200);
+  assert.equal(joined.body.id, 'group');
+  assert.equal(f.documents.get('conversations/group').participantIds.includes('outsider'), true);
+  // Idempotent rejoin
+  assert.equal((await post('outsider', { action: 'join', code: firstInvite.body.inviteCode })).status, 200);
+
+  const rotated = await post('alice', { id: 'group', action: 'revokeInvite' });
+  assert.equal(rotated.status, 200);
+  assert.notEqual(rotated.body.inviteCode, firstInvite.body.inviteCode);
+  expectError(await post('outsider', { action: 'join', code: firstInvite.body.inviteCode }), 403, 'GROUP_FORBIDDEN');
+});
