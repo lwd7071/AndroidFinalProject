@@ -6,6 +6,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import vn.edu.lwd7071.androidfinalproject.databinding.SheetChatAttachmentsBinding;
 
@@ -26,6 +27,7 @@ public final class ChatAttachmentSheet extends BottomSheetDialogFragment {
     }
 
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        ViewCompat.setAccessibilityHeading(binding.attachSheetTitle, true);
         binding.attachOptionImage.setOnClickListener(v -> choose(Action.IMAGE));
         binding.attachOptionCamera.setOnClickListener(v -> choose(Action.CAMERA));
         binding.attachOptionAudio.setOnClickListener(v -> choose(Action.AUDIO));
