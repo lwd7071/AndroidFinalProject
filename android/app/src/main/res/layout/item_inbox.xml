@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:minHeight="@dimen/compact_inbox_row" android:orientation="horizontal" android:gravity="center_vertical"
-    android:background="?attr/selectableItemBackground" android:clickable="true"
+    android:foreground="?attr/selectableItemBackground" android:clickable="true"
     android:focusable="true" android:screenReaderFocusable="true" android:paddingVertical="@dimen/spacing_4"
     android:paddingHorizontal="@dimen/screen_margin_horizontal">
     <TextView android:id="@+id/inbox_avatar"
