@@ -27,12 +27,16 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
     private java.util.Set<String> selected = java.util.Collections.emptySet();
     private final Consumer<DemoAttachment> openAttachment;
     private final Consumer<ChatViewModel.Message> openChatAttachment;
+    private final java.util.function.BiConsumer<ChatViewModel.Message, Integer> votePoll;
+    private final String currentUid;
     private final android.util.LruCache<String, android.graphics.Bitmap> thumbCache = new android.util.LruCache<>(16);
 
     MessageAdapter(Consumer<String> retry, Consumer<ChatViewModel.Message> textActions, Consumer<String> jump,
                    Consumer<ChatViewModel.Message> showReactions, Consumer<DemoAttachment> openAttachment,
                    Consumer<ChatViewModel.Message> openChatAttachment,
-                   Consumer<ChatViewModel.Message> toggleSelected) {
+                   Consumer<ChatViewModel.Message> toggleSelected,
+                   java.util.function.BiConsumer<ChatViewModel.Message, Integer> votePoll,
+                   String currentUid) {
         super(new DiffUtil.ItemCallback<>() {
             @Override public boolean areItemsTheSame(@NonNull ChatViewModel.Message a,
                     @NonNull ChatViewModel.Message b) { return a.id().equals(b.id()); }
@@ -46,6 +50,8 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         this.toggleSelected = toggleSelected;
         this.openAttachment = openAttachment;
         this.openChatAttachment = openChatAttachment;
+        this.votePoll = votePoll;
+        this.currentUid = currentUid;
     }
 
     void setGroup(boolean group) {
@@ -143,10 +149,14 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         if (forwarded) b.chatForwarded.setText(context.getString(R.string.chat_forwarded_from, message.forwardedFrom().trim()));
         b.getRoot().setPadding(0, startsGroup ? vertical / 2 : 0, 0, vertical / 3);
         var attachment = message.attachment();
-        boolean mediaCard = attachment == null && !system && message.isMedia();
-        b.chatBubble.setVisibility(attachment == null && !mediaCard ? View.VISIBLE : View.GONE);
+        var poll = attachment == null && !system && message.unsentAt() == null && "POLL".equals(message.type())
+                ? PollParser.parse(message.pollData(), currentUid) : null;
+        boolean pollCard = poll != null;
+        boolean mediaCard = attachment == null && !system && !pollCard && message.isMedia();
+        b.chatBubble.setVisibility(attachment == null && !mediaCard && !pollCard ? View.VISIBLE : View.GONE);
+        b.chatPollCard.setVisibility(pollCard ? View.VISIBLE : View.GONE);
         b.chatMediaCard.setVisibility(mediaCard ? View.VISIBLE : View.GONE);
-        boolean hasText = attachment == null && !mediaCard && message.text() != null && !message.text().trim().isEmpty();
+        boolean hasText = attachment == null && !mediaCard && !pollCard && message.text() != null && !message.text().trim().isEmpty();
         b.chatBubble.setOnLongClickListener(hasText ? v -> {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             textActions.accept(message);
@@ -157,6 +167,11 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.getRoot().setAlpha(active ? 0.62f : 1f);
         b.getRoot().setSelected(active);
         b.chatBubble.setOnClickListener(!selected.isEmpty() ? v -> toggleSelected.accept(message) : null);
+        if (pollCard) {
+            bindPollCard(b, message, poll, context);
+        } else {
+            b.chatPollOptions.removeAllViews();
+        }
         if (mediaCard) {
             bindMediaCard(b, message, context);
             b.chatMediaCard.setOnClickListener(!selected.isEmpty() ? v -> toggleSelected.accept(message)
@@ -247,6 +262,52 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.chatDelivery.setClickable(canRetry || message.expectedReaders() > 0);
         b.chatDelivery.setContentDescription(message.outgoing()
                 ? deliveryLabel : null);
+    }
+
+    private void bindPollCard(ItemChatMessageBinding b, ChatViewModel.Message message,
+            PollParser.Poll poll, android.content.Context context) {
+        b.chatPollCard.setBackgroundResource(message.outgoing()
+                ? R.drawable.bg_message_outgoing : R.drawable.bg_message_incoming);
+        b.chatPollCard.setBackgroundTintList(colors == null ? null
+                : android.content.res.ColorStateList.valueOf(message.outgoing() ? colors.outgoing() : colors.incoming()));
+        int primaryText = colors != null ? colors.text() : MaterialColors.getColor(b.chatPollCard, message.outgoing()
+                ? com.google.android.material.R.attr.colorOnPrimaryContainer
+                : com.google.android.material.R.attr.colorOnSurfaceVariant);
+        b.chatPollQuestion.setTextColor(primaryText);
+        b.chatPollTotal.setTextColor(primaryText);
+        b.chatPollQuestion.setText(poll.question());
+        b.chatPollTotal.setText(context.getString(R.string.poll_votes_count, poll.totalVotes()));
+        b.chatPollOptions.removeAllViews();
+        int minHeight = context.getResources().getDimensionPixelSize(R.dimen.touch_target_min);
+        int gap = context.getResources().getDimensionPixelSize(R.dimen.spacing_8);
+        for (var opt : poll.options()) {
+            boolean chosen = poll.myVote() != null && poll.myVote() == opt.index();
+            var row = new android.widget.LinearLayout(context);
+            row.setOrientation(android.widget.LinearLayout.VERTICAL);
+            row.setMinimumHeight(minHeight);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(gap, gap / 2, gap, gap / 2);
+            var rowParams = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowParams.topMargin = gap / 2;
+            row.setLayoutParams(rowParams);
+            row.setBackgroundResource(R.drawable.bg_attach_tile);
+            row.setClickable(message.confirmed() && votePoll != null);
+            row.setFocusable(true);
+            var label = new android.widget.TextView(context);
+            label.setTextColor(primaryText);
+            label.setText(context.getString(chosen ? R.string.poll_option_selected : R.string.poll_option_row,
+                    opt.label(), opt.percent()));
+            var bar = new android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setProgress(opt.percent());
+            row.addView(label);
+            row.addView(bar);
+            if (message.confirmed() && votePoll != null) {
+                row.setOnClickListener(v -> votePoll.accept(message, chosen ? -1 : opt.index()));
+            }
+            b.chatPollOptions.addView(row);
+        }
     }
 
     private void bindMediaCard(ItemChatMessageBinding b, ChatViewModel.Message message,
@@ -378,6 +439,11 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
             if (mediaParams.width != cardWidth) {
                 mediaParams.width = cardWidth;
                 binding.chatMediaCard.setLayoutParams(mediaParams);
+            }
+            var pollParams = binding.chatPollCard.getLayoutParams();
+            if (pollParams.width != cardWidth) {
+                pollParams.width = cardWidth;
+                binding.chatPollCard.setLayoutParams(pollParams);
             }
         }
     }

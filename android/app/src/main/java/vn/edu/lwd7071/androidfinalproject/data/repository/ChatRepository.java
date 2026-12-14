@@ -485,16 +485,25 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             reply(callback, failure("INVALID_PAYLOAD"));
             return;
         }
-        enqueueMessage(conversationId, body, "TEXT", replyToId, forwardedFrom, null, null, callback);
+        enqueueMessage(conversationId, body, "TEXT", replyToId, forwardedFrom, null, null, null, callback);
     }
 
     public void sendAttachment(Context context, String conversationId, Uri uri, boolean image, String replyToId,
             ResultCallback<String> callback) {
-        enqueueMessage(conversationId, null, image ? "IMAGE" : "FILE", replyToId, null, context, uri, callback);
+        enqueueMessage(conversationId, null, image ? "IMAGE" : "FILE", replyToId, null, null, context, uri, callback);
+    }
+
+    public void sendPoll(String conversationId, String question, String pollJson, ResultCallback<String> callback) {
+        String q = question == null ? "" : question.trim();
+        if (q.isEmpty() || pollJson == null || pollJson.trim().isEmpty()) {
+            reply(callback, failure("INVALID_PAYLOAD"));
+            return;
+        }
+        enqueueMessage(conversationId, q, "POLL", null, null, pollJson, null, null, callback);
     }
 
     private void enqueueMessage(String conversationId, String text, String type, String replyToId,
-            String forwardedFrom, Context context, Uri source, ResultCallback<String> callback) {
+            String forwardedFrom, String pollData, Context context, Uri source, ResultCallback<String> callback) {
         if (!api.configured()) {
             reply(callback, failure("API_UNCONFIGURED"));
             return;
@@ -527,7 +536,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 db.runInTransaction(() -> {
                     db.messages().insertIfAbsent(new MessageEntity(id, conversationId, owner.uid(),
                             sender.displayName(), type, body, null, path, source == null ? null : body, size, null, null, null, null,
-                            now, null, "SENDING", 0, null, null, 0, null, null, replyToId, null, null, null, forwardedFrom, null));
+                            now, null, "SENDING", 0, null, null, 0, null, null, replyToId, null, null, null, forwardedFrom, pollData));
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });
                 saved = true;

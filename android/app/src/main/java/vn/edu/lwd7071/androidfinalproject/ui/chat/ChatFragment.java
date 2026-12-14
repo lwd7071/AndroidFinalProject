@@ -376,8 +376,13 @@ public final class ChatFragment extends Fragment {
         model = new ViewModelProvider(this, factory).get(ChatViewModel.class);
         restoreAnchor = model.anchorId();
         restoreOffset = model.anchorOffset();
+        String currentUid = !BuildConfig.DEMO_INBOX && app.container().isFirebaseConfigured()
+                && app.container().auth().getCurrentUser() != null
+                ? app.container().auth().getCurrentUser().getUid() : null;
         var adapter = new MessageAdapter(model::retry, this::showMessageActions, model::jumpTo,
-                this::showReactions, this::showAttachment, this::openChatAttachment, this::toggleSelected);
+                this::showReactions, this::showAttachment, this::openChatAttachment, this::toggleSelected,
+                (msg, choice) -> model.changeMessage(msg, "vote", choice < 0 ? "" : String.valueOf(choice), () -> {}),
+                currentUid);
         var layout = new LinearLayoutManager(requireContext());
         layout.setStackFromEnd(true);
         binding.chatMessages.setLayoutManager(layout);
@@ -656,6 +661,15 @@ public final class ChatFragment extends Fragment {
         if ("GROUP".equals(current.type())) {
             labels.add(getText(R.string.group_info));
             actions.add(this::openGroupInfo);
+            labels.add(getText(R.string.poll_create));
+            actions.add(() -> CreatePollDialog.show(this, (question, pollJson) -> {
+                if (model.repository() == null) return;
+                model.repository().sendPoll(conversationId(), question, pollJson, result -> {
+                    if (binding != null && result instanceof ApiResult.Failure<?>) {
+                        Snackbar.make(binding.getRoot(), R.string.chat_action_error, Snackbar.LENGTH_SHORT).show();
+                    }
+                });
+            }));
         }
         labels.add(getText(R.string.chat_search));
         actions.add(() -> ChatSearchDialog.show(this, current.id()));

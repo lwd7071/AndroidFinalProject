@@ -70,6 +70,12 @@ public final class HttpMessageApi implements MessageApi {
                 connection.setRequestProperty("X-Convo-Media", "1");
                 json.put("fileName", message.fileName());
                 json.put("content", android.util.Base64.encodeToString(Files.readAllBytes(path), android.util.Base64.NO_WRAP));
+            } else if ("POLL".equals(message.type()) && message.pollData() != null) {
+                var poll = new JSONObject(message.pollData());
+                var payloadPoll = new JSONObject();
+                payloadPoll.put("question", poll.getString("question"));
+                payloadPoll.put("options", poll.getJSONArray("options"));
+                json.put("poll", payloadPoll);
             } else json.put("text", message.text());
             if (message.replyToId() != null) json.put("replyToId", message.replyToId());
             if (message.forwardedFrom() != null) json.put("forwardedFrom", message.forwardedFrom());

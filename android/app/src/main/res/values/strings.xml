@@ -205,4 +205,15 @@
     <string name="saved_messages">Saved Messages</string>
     <string name="inbox_folder_direct">Personal</string>
     <string name="inbox_folder_group">Groups</string>
+    <string name="poll_create">Create poll</string>
+    <string name="poll_send">Post poll</string>
+    <string name="poll_question_hint">Poll question</string>
+    <string name="poll_option_1">Option 1</string>
+    <string name="poll_option_2">Option 2</string>
+    <string name="poll_option_3">Option 3 (optional)</string>
+    <string name="poll_option_4">Option 4 (optional)</string>
+    <string name="poll_invalid">Enter a question and at least 2 distinct options.</string>
+    <string name="poll_votes_count">%1$d votes</string>
+    <string name="poll_option_row">%1$s · %2$d%%</string>
+    <string name="poll_option_selected">✓ %1$s · %2$d%%</string>
 </resources>
