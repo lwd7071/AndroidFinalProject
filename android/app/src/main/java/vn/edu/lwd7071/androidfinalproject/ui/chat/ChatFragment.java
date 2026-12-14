@@ -49,6 +49,7 @@ public final class ChatFragment extends Fragment {
     private int wallpaperRequest;
     private String requestedAsset;
     private String attachmentToSave;
+    private androidx.recyclerview.widget.ItemTouchHelper swipeHelper;
     private final androidx.activity.result.ActivityResultLauncher<String[]> imagePicker =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> queueAttachment(uri, true));
     private final androidx.activity.result.ActivityResultLauncher<String[]> attachmentPicker =
@@ -349,6 +350,11 @@ public final class ChatFragment extends Fragment {
         // SavedStateHandle restores the message ID along with the Room window limit.
         binding.chatMessages.setSaveEnabled(false);
         binding.chatMessages.setAdapter(adapter);
+        swipeHelper = new androidx.recyclerview.widget.ItemTouchHelper(
+                new SwipeToReplyCallback(requireContext(), adapter, message -> {
+                    if (model.composerAvailable()) model.setReplyTo(message.id());
+                }));
+        swipeHelper.attachToRecyclerView(binding.chatMessages);
         binding.chatLatest.setOnClickListener(v -> {
             if (adapter.getItemCount() > 0) binding.chatMessages.scrollToPosition(adapter.getItemCount() - 1);
             newMessages = 0;
@@ -758,6 +764,8 @@ public final class ChatFragment extends Fragment {
 
     @Override public void onDestroyView() {
         photoResult = null;
+        if (swipeHelper != null) swipeHelper.attachToRecyclerView(null);
+        swipeHelper = null;
         binding.chatMessages.setAdapter(null);
         binding = null;
         super.onDestroyView();
