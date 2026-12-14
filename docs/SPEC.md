@@ -242,11 +242,25 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
 | `fcmToken` | `String` | Token FCM hiện tại của thiết bị, chỉ chủ tài khoản được đọc/ghi |
 | `updatedAt` | `Timestamp` | `FieldValue.serverTimestamp()` |
 
+#### Subcollection `users/{uid}/conversationPrefs/{conversationId}`
+
+Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc từ client; ghi qua Vercel `POST /api/conversation-preferences`).
+
+| Field | Kiểu (Firestore) | Mô tả |
+|---|---|---|
+| `archived` | `boolean?` | Lưu trữ hội thoại (tự đổi về `false` khi có tin mới từ người khác nếu không tắt thông báo) |
+| `pinnedAtMs` | `long?` | Mốc ghim phòng (epoch ms; `0` nếu bỏ ghim) |
+| `muteUntilMs` | `long?` | Mốc hết hạn tắt thông báo (`0` = bật, `-1` = vô thời hạn, `> 0` = epoch ms) |
+| `hideBeforeMicros` | `long?` | Mốc dọn lịch sử phía mình (microsecond) |
+
+- Subcollection `hidden/{clientId}`: đánh dấu từng tin nhắn đã ẩn phía mình (`{ hidden: true }`).
+- Subcollection `operations/{operationId}` (chỉ server): khóa chống trùng khi retry thao tác tùy chọn.
+
 #### Collection `conversations/{convId}`
 
 - **Quy tắc sinh `convId`:**
   - Chat 1-1 (`DIRECT`): `direct_{min(uid1, uid2)}_{max(uid1, uid2)}` → **Chống tạo trùng phòng chat 1-1**.
-  - Chat nhóm (`GROUP`): Firestore Auto ID (`UUID`).
+  - Chat nhóm (`GROUP`): `group_<UUID>` do client sinh và gửi qua `POST /api/groups`.
 
 **Fields:**
 
@@ -258,19 +272,27 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
 | `avatarUrl` | `String?` | Ảnh nhóm (null nếu là `DIRECT`) |
 | `participantIds` | `List<String>` | Danh sách UID thành viên (dùng cho query `array-contains` và Security Rules) |
 | `adminIds` | `List<String>` | Danh sách UID quản trị viên nhóm (rỗng nếu là `DIRECT`) |
+| `createdBy` | `String?` | UID người tạo nhóm (dùng kiểm tra idempotency khi retry tạo nhóm) |
 | `memberNames` | `Map<String, String>` | Map `uid -> displayName` (hiển thị nhanh trên list hội thoại) |
 | `memberAvatars` | `Map<String, String>` | Map `uid -> avatarUrl` |
-| `lastMessageText` | `String?` | Tóm tắt tin nhắn cuối (VD: `"📷 Ảnh"`, `"🎤 Tin nhắn thoại"`, hoặc nội dung text) |
+| `lastMessageId` | `String?` | `clientId` của tin nhắn cuối (đồng bộ preview khi sửa/thu hồi) |
+| `lastMessageText` | `String?` | Tóm tắt tin nhắn cuối (VD: `"📷 Ảnh"`, `"🎤 Tin nhắn thoại"`, hoặc nội dung text; `null` nếu đã thu hồi) |
 | `lastMessageType` | `String?` | `TEXT`, `IMAGE`, `VIDEO`, `AUDIO`, `FILE`, `LOCATION` |
 | `lastMessageSenderId` | `String?` | UID người gửi tin cuối |
 | `lastMessageAt` | `Timestamp` | `FieldValue.serverTimestamp()` của tin cuối (dùng sắp xếp danh sách) |
-| `lastReadAt` | `Map<String, Timestamp>` | Map `uid -> Timestamp` lần cuối user đọc phòng này (phục vụ tính chưa đọc) |
-| `lastReadIds` | `Map<String, String>` | Map `uid -> clientId` của tin đã hiển thị, dùng phân biệt nhiều tin cùng timestamp |
+| `lastMutationAt` | `Timestamp?` | Thời điểm cập nhật gần nhất của tin trong phòng (sửa, thu hồi, reaction, ghim) |
+| `lastReadAt` / `lastReadIds` | `Map<String, Timestamp>` / `Map<String, String>` | Cặp mốc đã đọc theo từng `uid`, dùng tính chưa đọc và trạng thái `READ` |
+| `lastDeliveredAt` / `lastDeliveredIds` | `Map<String, Timestamp>` / `Map<String, String>` | Cặp mốc đã chuyển đến theo từng `uid`, dùng hiển thị trạng thái `DELIVERED` |
+| `pinnedIds` | `List<String>?` | Danh sách `clientId` tin nhắn đang ghim trong phòng (tối đa 5 tin) |
+| `appearance` | `Map?` | Giao diện phòng dùng chung: `themePresetId` (`DEFAULT`/`OCEAN`/`PLUM`), `wallpaper` (`DEFAULT`/`SOLID`/`PATTERN`/`PHOTO`), `policy` (`MEMBERS`/`ADMINS`), `assetId`, `version`, `updatedAt`, `updatedBy` |
 | `createdAt` | `Timestamp` | `FieldValue.serverTimestamp()` thời điểm tạo phòng |
+
+- Subcollection `conversations/{convId}/typing/{uid}`: chỉ báo đang nhập (`{ at: Timestamp }`, giãn cách ghi tối thiểu 2 giây theo Rules).
+- Subcollections nội bộ server: `messageRequests/{clientId}` (idempotency & metadata ảnh/tệp riêng tư), `messageOperations/{operationId}` (idempotency cho action tin nhắn), `wallpaperThrottle/{uid}` (giới hạn tần suất tải ảnh nền), và collection gốc `wallpaperAssets/{assetId}` (vòng đời ảnh nền Cloudinary cho cron dọn).
 
 #### Subcollection `conversations/{convId}/messages/{clientId}`
 
-- **Quy tắc sinh Document ID:** Dùng chính **`clientId` (UUIDv4 sinh ở client)** làm Document ID → **Idempotency tuyệt đối khi Outbox retry**.
+- **Quy tắc sinh Document ID:** Dùng chính **`clientId` (UUIDv4 sinh ở client)** làm Document ID → **Idempotency tuyệt đối khi Outbox retry** (riêng tin hệ thống đổi giao diện dùng `appearance-{operationId}`).
 
 **Fields:**
 
@@ -278,41 +300,50 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
 |---|---|---|
 | `clientId` | `String` | Mã định danh chống trùng từ client (UUIDv4) |
 | `conversationId` | `String` | ID phòng chat |
-| `senderId` | `String` | UID người gửi (`== request.auth.uid`) |
+| `senderId` | `String` | UID người gửi |
 | `senderName` | `String` | Tên người gửi tại thời điểm gửi |
-| `type` | `String` | `TEXT`, `IMAGE`, `VIDEO`, `AUDIO`, `FILE`, `LOCATION` |
-| `text` | `String?` | Nội dung văn bản hoặc chú thích/địa chỉ vị trí |
-| `mediaUrl` | `String?` | `secure_url` nguyên bản trả về từ Cloudinary |
-| `fileName` | `String?` | Tên file gốc (cho `FILE`) |
+| `type` | `String` | `TEXT`, `IMAGE`, `VIDEO`, `AUDIO`, `FILE`, `LOCATION`, `SYSTEM` |
+| `systemEvent` | `String?` | Mã sự kiện cho tin `SYSTEM` (VD: `"APPEARANCE_CHANGED"`) |
+| `text` | `String?` | Nội dung văn bản, tên tệp hoặc chú thích/địa chỉ vị trí (`null` khi đã thu hồi) |
+| `mediaUrl` | `String?` | `secure_url` (cho media Phase 3 không qua proxy riêng tư) |
+| `fileName` | `String?` | Tên file gốc (cho `IMAGE`/`FILE`) |
 | `fileSize` | `long?` | Kích thước file (bytes) |
 | `mimeType` | `String?` | MIME type (VD: `application/pdf`, `video/mp4`, `audio/mp4`) |
 | `durationMs` | `long?` | Thời lượng (ms) cho `AUDIO` / `VIDEO` |
-| `latitude` | `double?` | Vĩ độ (cho `LOCATION`) |
-| `longitude` | `double?` | Kinh độ (cho `LOCATION`) |
+| `latitude` / `longitude` | `double?` | Tọa độ (cho `LOCATION`) |
+| `replyToId` | `String?` | `clientId` tin nhắn được trích dẫn trả lời |
+| `recipientIds` | `List<String>?` | Danh sách UID người nhận tại thời điểm gửi (phục vụ tính trạng thái giao/đọc trong nhóm) |
+| `reactions` | `Map<String, String>?` | Map `uid -> emoji` (`👍`, `❤️`, `😂`, `😮`, `😢`, `🙏`) |
+| `pinnedAt` | `Timestamp?` | Thời điểm tin nhắn được ghim (`null` nếu không ghim) |
+| `version` | `long` | Phiên bản lạc quan của tin nhắn (tăng mỗi lần sửa, thu hồi, reaction, ghim) |
+| `editedAt` | `Timestamp?` | Thời điểm sửa tin nhắn chữ (trong vòng 48 giờ kể từ `createdAt`) |
+| `unsentAt` | `Timestamp?` | Thời điểm tác giả thu hồi tin nhắn |
+| `updatedAt` | `Timestamp?` | Thời điểm thay đổi gần nhất (dùng đồng bộ cập nhật tin nhắn) |
 | `createdAt` | `Timestamp` | `FieldValue.serverTimestamp()` (dùng phân trang 50 tin và sắp xếp) |
 
 ---
 
 ### 5.2 Room Local Database Schema (`ChatDatabase`)
 
-`ChatDatabase` dùng phiên bản 2 và export schema. Migration từ v1 thêm mốc đồng bộ cho từng phòng và thứ tự chính xác của tin server, giữ lại các tin chờ gửi đã lưu.
+`ChatDatabase` dùng **phiên bản 4** và `exportSchema = true` (`android/app/schemas/`). Các migration `v1 → v2` (mốc đồng bộ & microsecond), `v2 → v3` (`rejectionHttpStatus`, nhóm rỗng), `v3 → v4` (receipt, action tin nhắn, giao diện phòng, draft, preferences, ẩn tin) giữ toàn vẹn dữ liệu người dùng.
 
 1. **`users` (`UserEntity`)**: `uid` (PK), `email` (nullable, chỉ lưu cho tài khoản của phiên hiện tại), `phone` (Index), `displayName`, `avatarUrl`, `updatedAt` (`long` epoch ms).
 2. **`contacts` (`ContactEntity`)**: `contactUid` (PK), `addedAt` (`long` epoch ms, JOIN với `users` để hiển thị danh bạ).
 3. **`conversations` (`ConversationEntity`)**:
-   - `id` (PK), `type`, `title`, `avatarUrl`, `peerUserId` (nullable, dùng cho 1-1 để lấy SĐT gọi điện/xem hồ sơ nhanh), `lastMessageText`, `lastMessageType`, `lastMessageSenderId`, `lastMessageAt` (`long`), `myLastReadAt` (`Long` nullable), `unreadCount` (`int`, tính lại từ tin server của người khác sau `myLastReadAt`), `isRemoteCreated` (`boolean`, đánh dấu phòng đã tồn tại trên Firestore hay mới tạo nháp ở local).
+   - `id` (PK), `type`, `title`, `avatarUrl`, `peerUserId` (nullable), `lastMessageId`, `lastMessageText`, `lastMessageType`, `lastMessageSenderId`, `lastMessageAt` (`long`), `myLastReadAt` (`Long` nullable), `unreadCount` (`int`), `isRemoteCreated` (`boolean`), và nhúng `ConversationAppearance` (`appearance_preset`, `appearance_wallpaper`, `appearance_policy`, `appearance_version`, `appearance_assetId`).
 4. **`conversation_members` (`ConversationMemberEntity`)**:
-   - Composite PK `(conversationId, userId)`, FK `conversationId -> conversations(id)` (`ON DELETE CASCADE`), `role` (`ADMIN` / `MEMBER`), `displayName`, `avatarUrl`.
+   - Composite PK `(conversationId, userId)`, FK `conversationId -> conversations(id)` (`ON DELETE CASCADE`), `role` (`ADMIN` / `MEMBER`), `displayName`, `avatarUrl`, `readMicros`, `readId`, `deliveredMicros`, `deliveredId` (mốc giao/đọc của từng thành viên).
 5. **`messages` (`MessageEntity`)**:
    - `clientId` (PK — chống trùng tuyệt đối ở local!)
    - `conversationId` (FK -> `conversations(id)` `ON DELETE CASCADE`, Index `(conversationId, createdAt)`)
-   - `senderId`, `senderName`, `type`, `text`, `mediaUrl`, `localMediaPath` (đường dẫn file tạm nội bộ khi đang gửi offline), `fileName`, `fileSize`, `mimeType`, `durationMs`, `latitude`, `longitude`
-   - `createdAt` (`long` epoch ms — lưu giờ máy tạm lúc `SENDING`, cập nhật giờ `Timestamp` server khi xác nhận từ Firestore)
-   - `serverCreatedAt` (`Long` nullable — chỉ có giá trị khi `!snapshot.getMetadata().hasPendingWrites()`, dùng cùng `clientId` làm mốc đồng bộ/phân trang; không dùng timestamp đơn lẻ làm cursor)
-   - `status` (`SENDING` | `SENT` | `FAILED`)
-   - `retryCount` (`int`, mặc định `0`)
-   - `serverOrderMicros` (`Long` nullable) giữ timestamp chính xác của snapshot Firestore để sắp xếp và tính chưa đọc. Phản hồi HTTP chỉ có epoch ms và chưa điền cột này.
-6. **`chat_sync_state` (`ChatSyncState`)**: khóa theo `conversationId`, lưu `catchUpClientId` của đoạn đã đồng bộ liên tục và cặp `lastReadMicros`/`lastReadClientId` của tài khoản hiện tại.
+   - `senderId`, `senderName`, `type`, `text`, `mediaUrl`, `localMediaPath`, `fileName`, `fileSize`, `mimeType`, `durationMs`, `latitude`, `longitude`
+   - `createdAt` (`long` epoch ms), `serverCreatedAt` (`Long` nullable), `serverOrderMicros` (`Long` nullable)
+   - `status` (`SENDING` | `SENT` | `FAILED`), `retryCount` (`int`, mặc định `0`), `rejectionHttpStatus` (`Integer` nullable)
+   - `version` (`long`, mặc định `0`), `editedAt` (`Long` nullable), `unsentAt` (`Long` nullable), `replyToId` (`String` nullable), `recipientIds` (`String` JSON nullable), `reactions` (`String` JSON nullable), `pinnedAt` (`Long` nullable).
+6. **`chat_sync_state` (`ChatSyncState`)**: khóa theo `conversationId`, lưu `catchUpClientId`, cặp `lastReadMicros`/`lastReadClientId` và cặp `updateMicros`/`updateClientId` (đồng bộ sửa/thu hồi/reaction/ghim).
+7. **`chat_drafts` (`ChatDraft`)**: Composite PK `(conversationId, uid)`, FK `conversationId -> conversations(id)` (`ON DELETE CASCADE`), lưu bản nháp `body` và `replyToId` theo từng phòng.
+8. **`conversation_prefs` (`ConversationPreference`)**: PK `id` (`conversationId`), lưu `archived`, `pinnedAtMs`, `muteUntilMs`, `hideBeforeMicros`.
+9. **`hidden_messages` (`HiddenMessage`)**: Composite PK `(conversationId, clientId)`, FK `conversationId -> conversations(id)` (`ON DELETE CASCADE`), lưu danh sách tin nhắn người dùng đã ẩn phía mình.
 
 #### Quy tắc Khởi tạo Phòng Chat 1-1 (Chống lỗi `ForeignKey` & Mất phòng phía người nhận)
 1. **Ở Local (Trước khi mở `ChatFragment`):** Khi bấm *"Nhắn tin"* từ Danh bạ / Kết quả tìm kiếm / Hồ sơ người dùng, bắt buộc gọi `ConversationRepository.getOrCreateDirectConversation(peerUser)` chạy trên `diskIO` để `INSERT OR IGNORE` dòng `ConversationEntity` (`direct_{min}_{max}`) vào Room **trước khi** điều hướng sang `ChatFragment`. Nhờ vậy, gửi tin nhắn đầu tiên (kể cả khi đang offline) không bao giờ vi phạm `FOREIGN KEY -> conversations(id)`.
@@ -330,8 +361,8 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
 - **Đăng ký (`RegisterFragment` — Tránh lỗi `PERMISSION_DENIED` khi chưa đăng nhập):**
   1. Validate đầu vào trên client bằng `Validators` (không rỗng, email hợp lệ, SĐT Việt Nam chuẩn hóa 10 chữ số, mật khẩu `>= 6` ký tự).
   2. Gọi **`FirebaseAuth.createUserWithEmailAndPassword(email, password)` trước** để phiên đăng nhập có `request.auth != null`.
-  3. Chạy **Firestore Transaction**: đọc `phone_index/{normalizedPhone}`; nếu chưa tồn tại thì tạo index và `users/{uid}` trong cùng transaction. Nếu index đã thuộc `myUid` (tiếp tục đăng ký dở dang), **không ghi đè index** mà chỉ tạo hồ sơ còn thiếu. Index thuộc UID khác thì báo trùng SĐT.
-  4. **Rollback khi trùng SĐT:** Nếu Transaction phát hiện `phone_index/{normalizedPhone}` đã thuộc về `uid` khác → ném mã lỗi `PHONE_ALREADY_EXISTS`, sau đó gọi `currentUser.delete()` rồi `FirebaseAuth.signOut()` để thu hồi tài khoản Auth vừa tạo và báo lỗi trùng SĐT lên UI.
+  3. Trước transaction, client đọc `users/{uid}` với `Source.SERVER` để báo lỗi sớm nếu Firestore đang offline, sau đó chạy **Firestore Transaction** đọc lại `users/{uid}` và `phone_index/{normalizedPhone}` để đảm bảo tính nguyên tử. Nếu chưa tồn tại index thì tạo index và `users/{uid}` trong cùng transaction. Nếu index đã thuộc `myUid` (tiếp tục đăng ký dở dang), **không ghi đè index** mà chỉ tạo hồ sơ còn thiếu. Index thuộc UID khác thì báo trùng SĐT.
+  4. **Rollback khi trùng SĐT:** Nếu Transaction phát hiện `phone_index/{normalizedPhone}` đã thuộc về `uid` khác → ném mã lỗi `PHONE_ALREADY_EXISTS`, sau đó gọi `currentUser.delete()` rồi `FirebaseAuth.signOut()` để thu hồi tài khoản Auth vừa tạo và báo lỗi trùng SĐT lên UI. Nếu `currentUser.delete()` thất bại, ứng dụng vẫn gọi `FirebaseAuth.signOut()`, giữ màn Đăng ký và trả mã `ROLLBACK_INCOMPLETE` để báo người dùng đăng nhập lại hoàn tất hồ sơ (`NEEDS_PROFILE`).
 - **Đăng nhập (`LoginFragment` & Xử lý tài khoản dở dang):**
   - Email + Mật khẩu → `FirebaseAuth.signInWithEmailAndPassword` → Kiểm tra `users/{uid}` trên Firestore.
   - *(Phòng thủ rớt mạng lúc rollback)*: Nếu đăng nhập Auth thành công nhưng `users/{uid}` chưa tồn tại trên Firestore → yêu cầu người dùng nhập Tên hiển thị + SĐT để chạy lại Transaction hoàn tất hồ sơ trước khi vào `ConversationListFragment`.
@@ -355,20 +386,23 @@ Email đăng nhập chỉ lấy từ Firebase Auth của phiên hiện tại. H�
 
 ### 6.3 Danh sách Cuộc trò chuyện, Chat 1-1 & Chat Nhóm
 - **Danh sách cuộc trò chuyện (`ConversationListFragment`):**
-  - Hiển thị cả chat 1-1 và chat nhóm sắp xếp theo `lastMessageAt DESC`.
-  - Mỗi dòng hiển thị: Avatar, Tên phòng/người chat, tin nhắn gần nhất, thời gian tương đối, badge số tin chưa đọc.
-  - **Bộ lọc:** 2 chip/tab `Tất cả` và `Chưa đọc` (`unreadCount > 0`).
+  - Hiển thị cả chat 1-1 và chat nhóm sắp xếp theo phòng đã ghim (`pinnedAtMs DESC`) rồi `lastMessageAt DESC`.
+  - Mỗi dòng hiển thị: Avatar, Tên phòng/người chat, tin nhắn gần nhất, thời gian tương đối, badge số tin chưa đọc và nhãn ghim/tắt thông báo nếu có.
+  - **Bộ lọc & quản lý hội thoại:** 2 chip/tab `Tất cả` và `Chưa đọc` (`unreadCount > 0`), chế độ xem **Hội thoại lưu trữ**. Nhấn giữ hội thoại để ghim/bỏ ghim, lưu trữ/bỏ lưu trữ, hoặc tắt thông báo (1 giờ, 8 giờ, 24 giờ, vô thời hạn) qua `POST /api/conversation-preferences`. Tin mới từ người khác tự đưa phòng lưu trữ về hộp thư nếu phòng không đang tắt thông báo.
   - Hỗ trợ `SwipeRefreshLayout` kéo để đồng bộ mới nhất.
 - **Màn hình Chat chi tiết (`ChatFragment`):**
-  - Mở bằng Safe Args chỉ truyền `conversationId` (với chat 1-1 mới, đã gọi `getOrCreateDirectConversation` lưu dòng nháp vào Room trước khi mở).
-  - Khi tin server đã hiển thị, gọi `markAsRead(conversationId, visibleClientId)` với ID của tin đó. Chỉ tiến mốc trong phần lịch sử đã đồng bộ liên tục. Ghi `lastReadAt.{myUid}` bằng `createdAt` của tin và `lastReadIds.{myUid}` bằng ID tin, rồi tính lại `unreadCount` sau xác nhận.
-  - **Realtime:** `SnapshotListener` lắng nghe 50 tin nhắn mới nhất của phòng và `upsert` vào Room; listener không thay thế bước đồng bộ tin bị lỡ ở §7.3.
+  - Mở bằng Safe Args chỉ truyền `conversationId` (với chat 1-1 mới, đã gọi `getOrCreateDirectConversation` lưu dòng nháp vào Room trước khi mở). Bản nháp chữ và `replyToId` được lưu theo phòng trong `chat_drafts`.
+  - Khi tin server đã đồng bộ/hiển thị, client tiến mốc `lastDeliveredAt`/`lastDeliveredIds` và `lastReadAt`/`lastReadIds` của `myUid` theo `createdAt` và ID tin xác nhận, rồi tính lại `unreadCount`.
+  - **Realtime & chỉ báo đang nhập:** `SnapshotListener` lắng nghe 50 tin nhắn mới nhất của phòng và `upsert` vào Room; listener không thay thế bước đồng bộ tin bị lỡ ở §7.3. Hỗ trợ chỉ báo đang nhập (`conversations/{convId}/typing/{uid}`, giãn cách ghi tối thiểu 2 giây).
   - **Phân trang 50 tin (`PAGE_SIZE = 50`):** Chat đọc tối đa 50 tin mới nhất lúc mở màn và mở rộng theo từng lượt vuốt, ưu tiên tin đã có trong Room. Khi cần tải thêm, dùng `createdAt DESC, documentId DESC`, `limit(50)` và `startAfter(DocumentSnapshot)` của tin server cũ nhất trong Room. Khôi phục snapshot theo `clientId` khi app mở lại. Giới hạn hiển thị và dòng đang xem được giữ khi tạo lại Activity.
-  - **Trạng thái tin nhắn gửi đi:** Hiển thị rõ icon/nhãn `Đang gửi` (`SENDING`), `Đã gửi` (`SENT`), `Gửi thất bại — Chạm để thử lại` (`FAILED`).
+  - **Trạng thái tin nhắn gửi đi:** Hiển thị rõ icon/nhãn `Đang chờ gửi` (`PENDING`), `Đang gửi` (`SENDING`), `Đã gửi` (`SENT`), `Đã chuyển đến` (`DELIVERED`), `Đã đọc` (`READ` — trong nhóm chạm để xem số lượng và danh sách thành viên đã đọc), và `Gửi thất bại` (`FAILED`, hiện lý do từ chối hoặc nút Thử lại tùy mã lỗi).
+  - **Thao tác tin nhắn & tìm kiếm:** Nhấn giữ tin nhắn để sao chép, chia sẻ, trả lời (`replyToId`), bày tỏ cảm xúc (`reaction` với 6 emoji `👍 ❤️ 😂 😮 😢 🙏` hoặc gỡ), ghim/bỏ ghim (tối đa 5 tin/phòng; nhóm chỉ dành cho admin), chọn nhiều và ẩn phía mình (`hide` tối đa 50 tin/lần hoặc dọn lịch sử `hideHistory`). Tác giả có thể sửa tin chữ trong vòng 48 giờ hoặc thu hồi tin của mình (`POST /api/message-actions`). Hỗ trợ tìm kiếm lịch sử trong hội thoại (chuẩn hóa tiếng Việt không dấu, phân trang 100 tin qua `POST /api/message-search` hoặc tìm trong cache khi offline).
+  - **Giao diện & hình nền hội thoại:** Thành viên có quyền (hoặc chỉ admin nhóm nếu đặt `policy = ADMINS`) có thể đổi chủ đề màu (`DEFAULT`, `OCEAN`, `PLUM`) và hình nền (`DEFAULT`, `SOLID`, `PATTERN`, hoặc `PHOTO` nén JPEG ≤ 1 MB qua Cloudinary `authenticated` khi bật `PHOTO_WALLPAPERS`) thông qua `/api/appearance` và `/api/wallpaper`, đồng thời ghi tin hệ thống `APPEARANCE_CHANGED` dùng chung cho cả phòng.
   - **Chat nhóm (`CreateGroupFragment`, `GroupInfoFragment`):**
-    - Tạo nhóm: đặt tên nhóm (bắt buộc), chọn `>= 2` thành viên từ danh bạ/tìm kiếm, tùy chọn ảnh nhóm (`adminIds` khởi tạo chứa `myUid`).
-    - Trong phòng nhóm: tin nhắn đến hiển thị tên và avatar người gửi.
-    - Màn thông tin nhóm: xem danh sách thành viên, thêm thành viên mới, đổi tên/ảnh nhóm, tự rời nhóm (xóa `myUid` khỏi `participantIds`), và xóa thành viên khác (chỉ khi `myUid` nằm trong `adminIds`).
+    - Mọi thao tác nhóm (tạo, xem chi tiết, đổi tên, thêm/xóa thành viên, cấp quyền admin `promote`, rời nhóm) đi qua Vercel `POST /api/groups` (tối đa 50 thành viên).
+    - Tạo nhóm: đặt tên nhóm (bắt buộc), chọn `>= 2` thành viên từ danh bạ, tùy chọn ảnh nhóm ở Phase 3 (`adminIds` khởi tạo chứa `myUid`).
+    - Trong phòng nhóm: tin nhắn đến hiển thị tên và avatar người gửi ở đầu cụm tin.
+    - Màn thông tin nhóm: xem danh sách thành viên, thêm thành viên mới, đổi tên/ảnh nhóm, cấp quyền admin, tự rời nhóm (nếu còn thành viên khác thì nhóm phải còn ít nhất 1 admin), và xóa thành viên khác (chỉ khi `myUid` nằm trong `adminIds`).
 
 ### 6.4 Tin nhắn Multimedia & File
   - **Ảnh (`IMAGE`) và tệp (`FILE`):** Android và backend giới hạn tối đa 3 MiB. Luồng ảnh nhận JPG, PNG và WebP. Tệp hoặc ảnh vượt giới hạn hiện Snackbar trước khi vào outbox.
@@ -456,12 +490,19 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
      - `allow delete`: chỉ chủ UID khi `getAfter(users/{uid}).data.phone != phone`; chỉ xóa index cũ trong transaction đổi SĐT.
      - Kiểm thử Rules Emulator cho tạo hồ sơ/index đồng thời, tiếp tục đăng ký dở dang, đổi SĐT hợp lệ, số đã có chủ, sửa `uid`/`email`, và các ghi riêng lẻ cố làm lệch hồ sơ với index. [Rules cho atomic operations](https://firebase.google.com/docs/firestore/security/rules-conditions), [giới hạn field](https://firebase.google.com/docs/firestore/security/rules-fields).
    - **`users/{uid}/contacts/{contactUid}`:**
-     - `allow read, write: if isSignedIn() && request.auth.uid == uid;`
-   - **`conversations/{convId}`:** Quyền theo thành viên và quản trị viên nhóm ở Phase 2.
-     - `allow get/list`: chỉ thành viên; query danh sách phải có `whereArrayContains("participantIds", myUid)` vì Rules không lọc kết quả hộ client.
-     - `allow create`: Android chỉ tạo `GROUP`, `adminIds` ban đầu chỉ chứa người tạo, `participantIds` chứa người tạo và tối thiểu 2 người khác; `DIRECT` đầu tiên do Vercel tạo khi gửi tin.
-     - `allow update`: thành viên chỉ được tiến cặp `lastReadAt`/`lastReadIds` của UID mình tới một tin thực trong phòng. Admin nhóm được đổi thông tin và thành viên, với ít nhất một admin thuộc tập thành viên. Thành viên có thể tự rời bằng cách xóa đúng UID mình khỏi danh sách và bản đồ thành viên. Không nhánh client nào được sửa `lastMessage*`, `type`, `id` hoặc `createdAt`.
-   - **`conversations/{convId}/messages/{clientId}`:** `allow get/list` khi user còn trong `participantIds` của phòng; `allow create/update/delete: if false` cho Android. Chỉ Firebase Admin SDK trên Vercel được ghi message; Admin SDK vượt qua Firestore Security Rules, nên API **bắt buộc** tự xác thực ID token, kiểm tra membership và validate payload trước khi ghi.
+     - `allow get, list, delete: if owner(uid);` và `allow create` chỉ cho chủ UID với `contactUid != uid`, `exists(users/{contactUid})`, đúng schema `contactUid`, `addedAt == request.time`.
+   - **`users/{uid}/conversationPrefs/{conversationId}` & `hidden/{clientId}`:**
+     - `conversationPrefs`: `allow get, list: if owner(uid);`
+     - `hidden/{clientId}`: `allow get, list: if owner(uid)` và `uid` còn trong `participantIds` của phòng.
+     - Mọi thao tác ghi (`pin`, `archive`, `mute`, `hide`, `hideHistory`) thực hiện qua Vercel Admin SDK (`POST /api/conversation-preferences`).
+   - **`conversations/{convId}`:**
+     - `allow get, list`: chỉ thành viên; query danh sách phải có `whereArrayContains("participantIds", myUid)` vì Rules không lọc kết quả hộ client.
+     - `allow update`: thành viên chỉ được tiến cặp `lastReadAt`/`lastReadIds` hoặc `lastDeliveredAt`/`lastDeliveredIds` của đúng UID mình tới một tin thực tồn tại trong phòng.
+     - Tạo/đổi tên/quản lý thành viên nhóm (`/api/groups`), đổi chủ đề/hình nền (`/api/appearance`), cập nhật `pinnedIds`, `lastMessage*`, `lastMutationAt` đều thực hiện qua Vercel Admin SDK; client không có quyền `create` hay sửa trực tiếp các field này.
+   - **`conversations/{convId}/typing/{uid}`:**
+     - `allow get, list`: thành viên của phòng.
+     - `allow create, update`: chủ UID là thành viên của phòng, chỉ ghi field `at == request.time` và giãn cách tối thiểu 2 giây giữa các lần ghi.
+   - **`conversations/{convId}/messages/{clientId}`:** `allow get, list` khi user còn trong `participantIds` của phòng; `allow create, update, delete: if false` cho Android. Chỉ Firebase Admin SDK trên Vercel được ghi/sửa/thu hồi/reaction/ghim message; Admin SDK vượt qua Firestore Security Rules, nên API **bắt buộc** tự xác thực ID token, kiểm tra membership/quyền admin và validate payload trước khi ghi.
 2. **Bảo mật phía Android & Fallback Cấu hình Chấm bài (OWASP Mobile Top 10 / Session 6):**
    - `android:allowBackup="false"` trong `AndroidManifest.xml`.
    - **Không** log mật khẩu, token hay nội dung nhạy cảm ra Logcat ở bản Release (`HttpLoggingInterceptor.Level.NONE` khi `!BuildConfig.DEBUG`).
