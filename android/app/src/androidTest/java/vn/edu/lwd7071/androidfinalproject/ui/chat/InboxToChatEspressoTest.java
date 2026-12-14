@@ -119,6 +119,17 @@ public final class InboxToChatEspressoTest {
                 org.junit.Assert.assertTrue(copied.contains("maps.google.com/?q=10.841100,106.809900"));
                 if (android.os.Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip();
             });
+            // Tap LOCATION bubble -> opens LocationMapFragment with coordinates and external Maps button.
+            onView(allOf(withId(R.id.chat_media_card), hasDescendant(withText("Khu Công nghệ cao TP.HCM"))))
+                    .perform(click());
+            eventually(() -> onView(withId(R.id.location_map_coords)).check(matches(withText("10.84110, 106.80990"))));
+            onView(withId(R.id.location_open_external)).check(matches(isDisplayed()));
+            pressBack();
+            // Tap demo VIDEO bubble (no remote URL) -> opens VideoPlayerFragment showing error + retry.
+            eventually(() -> onView(allOf(withId(R.id.chat_media_card), hasDescendant(withText("convo-demo.mp4"))))
+                    .perform(click()));
+            eventually(() -> onView(withId(R.id.video_player_retry)).check(matches(isDisplayed())));
+            pressBack();
         }
     }
 
