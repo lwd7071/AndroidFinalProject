@@ -1,5 +1,14 @@
 # Tiến độ TV4 — Media, Maps, Vercel API
 
+## 2026-12-14 — Phase 2 — Sửa nhóm thiếu adminIds, tách FCM waitUntil và chuẩn hóa hợp đồng API
+
+- **Trạng thái:** Chờ review (working tree trên `dev`).
+- **Đã làm:** Sửa [groups.js](../../backend/lib/groups.js) tương thích nhóm cũ thiếu `adminIds`/`title`; tách `notifyRecipients` khỏi đường chờ HTTP 200 bằng `@vercel/functions` `waitUntil` tại [messages.js](../../backend/lib/messages.js) và [api/messages.js](../../backend/api/messages.js); tách mã `403 PROFILE_REQUIRED` khi thành viên gửi thiếu hồ sơ; chuẩn hóa error body `{code, message}` ở `groups.js` và [conversation-preferences.js](../../backend/lib/conversation-preferences.js); bổ sung 4 ca hồi quy trong [messages-api.test.js](../../backend/test/messages-api.test.js); đồng bộ [CONTRACTS.md](../CONTRACTS.md) và [backend/README.md](../../backend/README.md).
+- **Bằng chứng:** [Nghiệm thu Phase 2](../phases/phase-2-core-chat.md#nghiệm-thu-sửa-lỗi-và-đồng-bộ-hợp-đồng-ngày-14122026).
+- **Kiểm thử:** `messages-api.test.js` đạt **27/27**, `wallpaper-api.test.js` đạt **2/2**, Firestore Rules qua **13/13** (tổng `npm test` **42/42**), kiểm tra hợp đồng `405 METHOD_NOT_ALLOWED` với [CONTRACTS.md](../CONTRACTS.md) đạt.
+- **Còn lại / vướng mắc:** Cần deploy bản `backend/` mới lên Vercel (đã thêm `@vercel/functions` vào `package.json`/`package-lock.json`) rồi chạy smoke HTTPS/FCM thật trên môi trường test dùng chung; tiếp tục các hạng mục media/Maps Phase 3.
+- **Bàn giao / cần phối hợp:** Thông báo TV1/TV2/TV3 khi bản Vercel mới lên Ready để chạy lại smoke HTTPS/FCM thật.
+
 ## 2026-12-09 — Phase 3 — API ảnh và tệp riêng tư qua Vercel và Cloudinary
 
 - **Trạng thái:** Đã merge vào `dev` qua [PR #20](https://github.com/lwd7071/AndroidFinalProject/pull/20) (`30b9ef9`) và [PR #23](https://github.com/lwd7071/AndroidFinalProject/pull/23) (`849a421`).

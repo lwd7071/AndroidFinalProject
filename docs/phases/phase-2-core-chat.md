@@ -77,3 +77,17 @@ Lượt chạy lại TV3 trên mốc `48adf8f` đã xác minh điều hướng t
 **Giới hạn quan sát được khi nối mạng lại.** Lượt gửi đầu cho phiên mới không hiện thông báo. Log Android ghi nhận lỗi phân giải DNS của Firestore và Convo không xác minh được tin đến. Tin đó vẫn xuất hiện trong Chat khi mở ứng dụng. Sau khi DNS ổn định, lượt gửi mới từ Z2467 hiện thông báo và mở đúng tin trên máy ảo.
 
 Đã xóa ba tài khoản QA khỏi Firebase Auth. Hồ sơ và tin mẫu có thể còn trong Firestore test vì lượt này dùng quyền client.
+
+## Nghiệm thu sửa lỗi và đồng bộ hợp đồng ngày 14/12/2026
+
+- **Các lỗi đã khắc phục:**
+  - `POST /api/groups`: xử lý an toàn nhóm cũ thiếu `adminIds` (chuẩn hóa thành `[]`, không còn trả `503`) và trả `name` mặc định chuỗi rỗng nếu thiếu `title`.
+  - `POST /api/messages`: tách `notifyRecipients` sang `@vercel/functions` `waitUntil` để trả HTTP `200` ngay sau khi Firestore commit; tách mã lỗi `403 PROFILE_REQUIRED` khi thành viên gửi tin chưa có hồ sơ; đồng bộ `backend/smoke/phase2-local-api.mjs` trả `createdAtEpochMs` kiểu số nguyên.
+  - Chuẩn hóa error body `{code, message}` (loại bỏ `status` dư thừa) ở `/api/groups` và `/api/conversation-preferences`; cập nhật `HttpMessageApi` kiểm tra chặt `createdAtEpochMs` số nguyên không âm, `created` kiểu boolean và đọc `errorCode`.
+  - Đồng bộ tài liệu `docs/CONTRACTS.md`, `docs/SPEC.md` và `backend/README.md` (gồm `405 METHOD_NOT_ALLOWED`, `replyToId`, `429 ATTACHMENT_RATE_LIMITED`, giới hạn 3 lượt outbox và schema `/api/groups`, `/api/conversation-preferences`).
+  - Xử lý overdraw trên Inbox và cấp quyền `POST_NOTIFICATIONS` trước khi chạy `ChatUiEmulatorTest` trên API 33+.
+- **Kết quả kiểm thử thực tế (14/12/2026):**
+  - Backend API (`messages-api.test.js`): **27/27** qua (gồm 4 ca hồi quy mới); `wallpaper-api.test.js`: **2/2** qua; Firestore Rules (`npm test`): **13/13** qua (tổng **42/42**); kiểm tra hợp đồng `405 METHOD_NOT_ALLOWED` đạt.
+  - Android build, unit test (`27/27`) và Lint (**0 lỗi, 56 cảnh báo**) đều qua.
+  - `Pixel_API_36`: `ChatSyncEmulatorTest` + `MessageNotifierEmulatorTest` (**7/7** qua), `ChatUiEmulatorTest` đơn thiết bị với API fixture cục bộ (**3/3** qua), demo điện thoại `DemoGroupTest` + `InboxToChatEspressoTest` + `InboxE2eTest` (**6/6** qua), demo tablet `TabletChatTest` ở `1600×1000` / `240 dpi` (**2/2** qua).
+- **Còn lại ngoài máy cục bộ:** Ca FCM thật trên 2 thiết bị đã đạt **4/4** ở mốc `eaf0156` ngày 10/12/2026; cần deploy bản `backend/` mới lên Vercel (để kích hoạt `waitUntil` và bản sửa `groups.js`) rồi chạy lại smoke HTTPS/FCM thật trên môi trường test dùng chung. Ca hai AVD song song (`secondEmulatorReceivesDirectAndRepliesInGroup`) chưa chạy trong lượt 14/12.

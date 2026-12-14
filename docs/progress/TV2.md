@@ -1,5 +1,14 @@
 # Tiến độ TV2 — Auth, Contacts, Profile
 
+## 2026-12-14 — Phase 1 — Xử lý NoCredentialException, đồng bộ SPEC và nghiệm thu Auth/Hồ sơ
+
+- **Trạng thái:** Chờ review (working tree trên `dev`).
+- **Đã làm:** Xử lý `NoCredentialException` tại [AccountFragment.java](../../android/app/src/main/java/vn/edu/lwd7071/androidfinalproject/ui/account/AccountFragment.java) (mã `GOOGLE_SIGN_IN_NO_CREDENTIAL` cùng chuỗi EN/VI trong `account_strings.xml`), đồng bộ [SPEC.md §6.1](../SPEC.md#61-tài-khoản--xác-thực) cho nhánh `ROLLBACK_INCOMPLETE` và bước preflight `Source.SERVER` trong `createProfile`.
+- **Bằng chứng:** [Nghiệm thu Phase 1](../phases/phase-1-foundation.md#nghiệm-thu-lại-ngày-14122026).
+- **Kiểm thử:** `backend/smoke/accounts.mjs` đạt **1/1**, Firestore Rules qua **13/13**, `AccountsSmokeTest` qua **8/8** (trong lượt 16/16 Phase 1 + Room trên `Pixel_API_36` với Firebase Emulators), Android Lint hết cảnh báo `CredentialManagerMisuse` (0 lỗi, 56 cảnh báo).
+- **Còn lại / vướng mắc:** Lượt 14/12 chạy trên Firebase Emulators cục bộ, chưa chạy lại đăng nhập Google trên Firebase thật; tiếp tục Phase 3 (Photo Picker và sửa avatar hồ sơ qua `MediaRepository`).
+- **Bàn giao / cần phối hợp:** Phối hợp TV4 cấu hình upload avatar và TV3 kiểm tra hiển thị avatar trên hai máy.
+
 ## 2026-12-10 — Phase 2 — Tương thích FCM API 26 và xác nhận FCM thật
 
 - **Trạng thái:** Đã merge vào `dev` qua [PR #24](https://github.com/lwd7071/AndroidFinalProject/pull/24) (`ee210ec`) và [PR #28](https://github.com/lwd7071/AndroidFinalProject/pull/28) (`75b8fa2`).

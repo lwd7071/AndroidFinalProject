@@ -1,5 +1,14 @@
 # Tiến độ TV1 — Core, Room, Sync
 
+## 2026-12-14 — Phase 2 — Siết kiểm tra biên nhận HttpMessageApi và nghiệm thu hồi quy Phase 1–2
+
+- **Trạng thái:** Chờ review (working tree trên `dev`).
+- **Đã làm:** Mở rộng `MessageApi.Reply` giữ `errorCode` (vẫn giữ constructor 2 tham số), siết `HttpMessageApi.validateReceipt` kiểm tra `created` kiểu `Boolean` và `createdAtEpochMs` số nguyên không âm, bổ sung 2 unit test ở [HttpMessageApiTest.java](../../android/app/src/test/java/vn/edu/lwd7071/androidfinalproject/data/remote/HttpMessageApiTest.java), làm tròn timestamp ở [phase2-local-api.mjs](../../backend/smoke/phase2-local-api.mjs) và cấp quyền `POST_NOTIFICATIONS` trong `ChatUiEmulatorTest.signIn()`.
+- **Bằng chứng:** [Nghiệm thu Phase 1](../phases/phase-1-foundation.md#nghiệm-thu-lại-ngày-14122026) · [Nghiệm thu Phase 2](../phases/phase-2-core-chat.md#nghiệm-thu-sửa-lỗi-và-đồng-bộ-hợp-đồng-ngày-14122026).
+- **Kiểm thử:** Qua **27/27** unit test Android, **16/16** bài Phase 1 + Room/Migration/Foundation (`-PuseFirebaseEmulators=true`), **7/7** bài Sync + Notifier (`phase2Fixture=true`) và **3/3** ca đơn thiết bị `ChatUiEmulatorTest` (`-Pphase2LocalApi=true`) trên `Pixel_API_36`.
+- **Còn lại / vướng mắc:** Chưa chạy lại ca hai AVD song song (`secondEmulatorReceivesDirectAndRepliesInGroup`); tiếp tục các hạng mục Phase 3 (mở rộng Room/outbox media offline, kiểm tra migration/schema, build release).
+- **Bàn giao / cần phối hợp:** Phối hợp TV4 đối chiếu `HttpMessageApi` với endpoint Vercel sau khi deploy bản backend mới và TV3 nối UI media với outbox Phase 3.
+
 ## 2026-12-09 — Phase 3 — Tích hợp tệp đính kèm cục bộ cho Chat qua Vercel
 
 - **Trạng thái:** Đã merge vào `dev` qua [PR #20](https://github.com/lwd7071/AndroidFinalProject/pull/20) (`30b9ef9`, tích hợp từ nhánh `codex/private-chat-media`).
