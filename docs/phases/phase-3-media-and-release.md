@@ -21,3 +21,24 @@
 2. Demo hai thiết bị: offline outbox, text/nhóm, đủ media, Maps, gọi điện, chia sẻ, EN/VI, dark mode, xoay màn hình, tablet; máy nhận đóng app vẫn nhận push và mở đúng phòng khi chạm.
 3. Nộp `.apk`, `screenshots/`, báo cáo `.docx`, mã nguồn Android + backend Vercel/Firestore và `.git/`; loại `build/`, `.gradle/`, keystore, `local.properties`, service account JSON và `TaiLieu/`.
 4. File ZIP cho nhóm 4 người: `GroupXX_MSSV1_MSSV2_MSSV3_MSSV4.zip`. README giải thích cấu hình Firebase Spark, Vercel environment variables, Cloudinary preset và phần dùng AI.
+
+## Kịch bản Demo 2 máy (6 phút + 4 phút vấn đáp)
+
+Chuẩn bị sẵn 2 thiết bị (Máy A — tài khoản 1, Máy B — tài khoản 2; có sẵn tài khoản 3 cho nhóm), bật kết nối mạng và cài bản APK debug/release cùng dự án Firebase & Vercel thật.
+
+| Mốc thời gian | Luồng trình diễn | Điểm cần chỉ rõ theo Rubric |
+|---|---|---|
+| **0:00 – 1:00** | **Tài khoản & Danh bạ:** Máy A đăng nhập (hoặc minh họa đăng ký trùng SĐT rollback chuẩn), tìm Máy B bằng SĐT, thêm liên hệ, mở Hồ sơ người khác bấm **Gọi điện (`ACTION_DIAL`)** rồi bấm **Nhắn tin**. | Auth/Firestore transaction `phone_index`, không xin quyền `CALL_PHONE`, tự tạo phòng DIRECT trong Room trước khi vào Chat. |
+| **1:00 – 2:15** | **Chat 1-1 Realtime & Offline Outbox:** Máy A bật chế độ máy bay, gửi 2 tin nhắn chữ (hiện `Đang chờ gửi`); tắt máy bay → tự gửi không trùng, Máy B nhận realtime kèm trạng thái `Đã chuyển đến / Đã đọc`. | Offline-first Room SSOT, WorkManager giữ `clientId` chống trùng. |
+| **2:15 – 3:15** | **Chat Nhóm & FCM khi đóng app:** Mở/tạo nhóm từ menu `+` trên Danh bạ, xem quyền Admin/Thành viên ở Thông tin nhóm; đóng hẳn app Máy B, Máy A gửi tin → Máy B hiện thông báo FCM, chạm mở đúng phòng. | Phân quyền nhóm qua Vercel API, `ChatMessagingService` + deep link. |
+| **3:15 – 4:45** | **Multimedia, Maps & Sáng tạo:** Mở Sheet đính kèm 1 tầng (6 mục), gửi ảnh/tệp riêng tư qua Vercel, xem toàn màn hình (`ImageViewerFragment`), phát video (`VideoPlayerFragment`), mở vị trí (`LocationMapFragment` → Mở bằng Bản đồ), nhấn giữ bong bóng để **Chia sẻ (`ACTION_SEND`) / Sao chép**. | Cloudinary `authenticated` ≤ 3 MiB, giữ tỷ lệ ảnh & vị trí phát video khi xoay, không xin quyền vị trí chỉ để xem. |
+| **4:45 – 6:00** | **EN/VI, Dark mode, Xoay màn hình & Tablet:** Vào Cá nhân đổi Tiếng Việt ↔ English và Sáng ↔ Tối; xoay ngang giữ nguyên bản nháp chữ; minh họa giao diện hai pane `sw600dp` trên tablet. | `AppCompatDelegate.setApplicationLocales`, `SavedStateHandle`, Material 3 DayNight. |
+
+## Nghiệm thu TV3 (Chặng 1–3) — 14/12/2026
+
+- **Đạt phần việc độc lập của TV3 trên `dev`:**
+  - Hoàn thiện Sheet đính kèm 1 tầng 6 mục (`ChatAttachmentSheet`), Bubble 6 loại media (`MessageAdapter`), long-press Chia sẻ/Sao chép cho media, `ImageViewerFragment`, `VideoPlayerFragment` + `VideoPlayerViewModel`, `LocationMapFragment`, nút Gọi điện `ACTION_DIAL` ở `UserProfileFragment` và điều hướng Safe Args.
+  - **i18n EN/VI:** Khớp 100% key dịch (`strings.xml` 193/193, `account_strings.xml` 66/66).
+  - **Espresso trên `Pixel_API_36` (`-PdemoInbox=true`):** Qua **8/8 ca** (`InboxToChatEspressoTest` 5/5 gồm Sheet 6 mục, giữ draft, chia sẻ link Maps, điều hướng `LocationMapFragment` & `VideoPlayerFragment`; `DemoGroupTest` 1/1; `InboxE2eTest` 2/2).
+  - **Fallback `local.properties`:** Tạm ẩn `android/local.properties` và chạy `./gradlew testDebugUnitTest lintDebug` đạt **100% (`BUILD SUCCESSFUL`)**, đã khôi phục `local.properties`.
+- **Còn chờ ghép trước khi đóng gói `.zip`:** TV4 hoàn thiện Camera `FileProvider`, `AudioRecorder`/`AudioPlayer`, Media3 `PlayerView`, `SupportMapFragment` và upload avatar; TV2 nối Photo Picker sửa avatar & tổng hợp báo cáo `.docx`; TV1 hoàn thiện media outbox offline, build release và đóng gói. [Nhật ký TV3](../progress/TV3.md)
