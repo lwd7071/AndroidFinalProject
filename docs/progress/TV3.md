@@ -1,5 +1,19 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-14 — Phase 3 — Sheet đính kèm 1 tầng và Bubble 6 loại media
+
+- **Trạng thái:** Đang tích hợp trên `dev` (Chặng 1 của Phase 3, chờ nối Camera/Audio/Video/Location từ TV4 ở Chặng 2).
+- **Đã làm:**
+  - Thay dialog 2 lựa chọn cũ bằng Material Bottom Sheet 1 tầng (`ChatAttachmentSheet`, `sheet_chat_attachments.xml`) gồm 6 mục **Ảnh, Camera, Ghi âm, Video, Tệp, Vị trí** với bộ 6 icon vector chuẩn Convo (`ic_attach_*.xml`), vùng chạm tối thiểu 48dp/tile 84dp, khoảng cách 8dp và giữ nguyên bản nháp chữ khi báo lỗi hoặc mục chưa tích hợp.
+  - Mở rộng `MessageRepository.Message`, `ChatRepository.observeMessages`, `ChatViewModel.Message` với các trường media (`mediaUrl`, `localMediaPath`, `fileName`, `fileSize`, `mimeType`, `durationMs`, `latitude`, `longitude`) và cập nhật [CONTRACTS.md](../CONTRACTS.md).
+  - Thêm `chat_media_card` trong `item_chat_message.xml` và `MessageAdapter` hiển thị đủ `IMAGE` (thumbnail local khi `SENDING`), `FILE` (tên 2 dòng + dung lượng + Mở/Lưu), `AUDIO` (thời lượng `mm:ss`), `VIDEO` (thời lượng + dung lượng) và `LOCATION` (mô tả + tọa độ, chạm mở `geo:` bọc `ActivityNotFoundException`).
+  - Mở rộng menu nhấn giữ **Chia sẻ (`ACTION_SEND`) / Sao chép** cho cả tin media (`shareContent()` ưu tiên link Maps cho `LOCATION`, `mediaUrl` cho media công khai, hoặc `fileName`/`text`).
+  - Đổi nút đính kèm trên composer (`fragment_chat.xml`) sang icon vector `ic_convo_add` và bổ sung đủ chuỗi EN/VI (`values/strings.xml`, `values-vi/strings.xml`).
+- **Bằng chứng:** Các commit Chặng 1 trên `dev` (sheet đính kèm, bubble media, tests, docs).
+- **Kiểm thử:** `testDebugUnitTest` (gồm ca mới `mediaShareContentHandlesLocationUrlAndFileName`), `lintDebug` và **5/5 ca `InboxToChatEspressoTest`** trên `Pixel_API_36` (`-PdemoInbox=true`, gồm `attachmentSheetShowsSixOptionsAndKeepsDraft` và `demoGroupMediaBubblesOfferShareAndCopy`) đều đạt (`BUILD SUCCESSFUL`).
+- **Còn lại / vướng mắc:** Chặng 2: `ImageViewerFragment`, `VideoPlayerFragment` (Media3), điều hướng Safe Args sang `LocationMapFragment` và nối Camera/Audio/Video/Location thật với TV4; chụp ảnh Light/Dark & EN/VI cho sheet/bubble khi hoàn thiện Chặng 2.
+- **Bàn giao / cần phối hợp:** TV4 cắm các callback `CAMERA`, `AUDIO`, `VIDEO`, `LOCATION` vào `ChatFragment.handleAttachmentAction` và `openChatAttachment`; TV1 đối chiếu các trường media trong `MessageRepository.Message`.
+
 ## 2026-12-14 — Phase 1–2 — Giảm overdraw Danh bạ/Inbox/Hồ sơ và nghiệm thu UI trên Pixel API 36
 
 - **Trạng thái:** Chờ review (working tree trên `dev`).

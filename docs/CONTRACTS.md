@@ -92,7 +92,9 @@ interface MessageRepository {
                    String status, boolean serverConfirmed, Integer rejectionHttpStatus,
                    long version, Long editedAt, Long unsentAt, String replyToId, long createdAt,
                    String quoteText, boolean quoteUnsent, String senderName, Long serverMicros,
-                   String recipientIds, String reactions, Long pinnedAt) {}
+                   String recipientIds, String reactions, Long pinnedAt,
+                   String mediaUrl, String localMediaPath, String fileName, Long fileSize,
+                   String mimeType, Long durationMs, Double latitude, Double longitude) {}
     LiveData<List<Message>> observeMessages(String conversationId, int limit);
     void sendText(String conversationId, String text, ResultCallback<String> callback);
     void retry(String clientId, ResultCallback<Void> callback);     // giữ nguyên clientId
