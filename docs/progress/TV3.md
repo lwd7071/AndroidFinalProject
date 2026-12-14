@@ -1,5 +1,19 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-14 — Phase 3 — Màn xem ảnh, phát video, bản đồ vị trí và nút Gọi điện
+
+- **Trạng thái:** Đang tích hợp trên `dev` (Chặng 2 của Phase 3; chờ TV4 nối Media3, Maps SDK và upload avatar/ảnh nhóm).
+- **Đã làm:**
+  - Tạo `ImageViewerFragment` (`ui/media/`, `fragment_image_viewer.xml`): nền tối `#000000`, `fitCenter` giữ tỷ lệ khi xoay, tap ẩn/hiện toolbar overlay (Quay lại, tiêu đề/thời gian, nút Chia sẻ), nạp ảnh từ `localMediaPath` hoặc `ChatRepository.downloadAttachment`, có trạng thái Loading và Lỗi + Thử lại.
+  - Tạo `VideoPlayerFragment` + `VideoPlayerViewModel` (`ui/media/`, `fragment_video_player.xml`): không tự phát khi mở, giữ vị trí phát `positionMs` qua xoay màn hình bằng `SavedStateHandle`, dừng/giải phóng theo `onPause()`/`onStop()`, có nút Play/Pause, `SeekBar`, trạng thái Loading và Lỗi + Thử lại.
+  - Tạo `LocationMapFragment` (`ui/map/`, `fragment_location_map.xml`): nhận `latitude`, `longitude`, `label` qua Safe Args, không xin quyền vị trí, có fallback hiển thị tọa độ rõ ràng khi chưa cấu hình Maps SDK và nút "Mở bằng Bản đồ" (`geo:` bọc `ActivityNotFoundException`).
+  - Bổ sung nút phụ **Gọi điện (`ACTION_DIAL`)** trong `UserProfileFragment` (`fragment_user_profile.xml`), không xin quyền `CALL_PHONE`, bọc `ActivityNotFoundException` và ẩn khi SĐT trống.
+  - Đăng ký 3 màn hình mới cùng Safe Args trong `main_nav.xml`, nối điều hướng từ `ChatFragment` khi chạm bubble `IMAGE`/`VIDEO`/`LOCATION` và bổ sung đủ chuỗi EN/VI (`values/strings.xml`, `values-vi/strings.xml`).
+- **Bằng chứng:** 5 commit Chặng 2 trên `dev` (`ImageViewerFragment`/`VideoPlayerFragment`, `LocationMapFragment`/`ACTION_DIAL`, điều hướng `ChatFragment`, tests, docs).
+- **Kiểm thử:** `testDebugUnitTest` (gồm `VideoPlayerViewModelTest` mới), `assembleDebugAndroidTest` và `lintDebug` đạt (`BUILD SUCCESSFUL`). Đã bổ sung Espresso test điều hướng `LOCATION` → `LocationMapFragment` và `VIDEO` → `VideoPlayerFragment` trong `InboxToChatEspressoTest` (chờ chạy trên emulator ở Chặng 3 cùng bộ hồi quy tổng thể).
+- **Còn lại / vướng mắc:** Chặng 3: chạy hồi quy tổng thể Espresso trên emulator/tablet, rà EN/VI & Dark/Light + font scale 1.3, chụp ảnh màn hình đầy đủ và chốt kịch bản demo 2 máy; ghép avatar thật & ảnh nhóm sau khi TV2/TV4 hoàn tất upload.
+- **Bàn giao / cần phối hợp:** TV4 có thể thay `VideoView` bằng Media3 `PlayerView` trong `VideoPlayerFragment` và nhúng `SupportMapFragment` vào `location_map_container` của `LocationMapFragment` mà không phải đổi Safe Args hay điều hướng.
+
 ## 2026-12-14 — Phase 3 — Sheet đính kèm 1 tầng và Bubble 6 loại media
 
 - **Trạng thái:** Đang tích hợp trên `dev` (Chặng 1 của Phase 3, chờ nối Camera/Audio/Video/Location từ TV4 ở Chặng 2).
