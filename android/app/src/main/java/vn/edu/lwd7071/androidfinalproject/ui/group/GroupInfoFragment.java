@@ -67,12 +67,40 @@ public final class GroupInfoFragment extends GroupScreen {
         }
         binding.groupAddMembers.setVisibility(group.admin() ? View.VISIBLE : View.GONE);
         binding.groupRename.setVisibility(group.admin() ? View.VISIBLE : View.GONE);
+        binding.groupInvite.setVisibility(group.admin() && !BuildConfig.DEMO_INBOX ? View.VISIBLE : View.GONE);
         binding.groupLeave.setVisibility(View.VISIBLE);
         binding.groupAddMembers.setOnClickListener(v -> nav().navigate(
                 R.id.addMemberFragment, GroupInfoFragmentArgs.fromBundle(requireArguments()).toBundle()));
         binding.groupRename.setOnClickListener(v -> rename(group.name()));
+        binding.groupInvite.setOnClickListener(v -> openInviteDialog(false));
         binding.groupLeave.setOnClickListener(v -> confirm(getString(R.string.group_leave_confirmation, group.name()),
                 store -> store.leave(id), () -> nav().popBackStack(R.id.inboxFragment, false)));
+    }
+
+    private void openInviteDialog(boolean rotate) {
+        run(store -> rotate ? store.revokeInvite(id) : store.inviteCode(id), code -> {
+            if (binding == null) return;
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.group_invite_code)
+                    .setMessage(getString(R.string.group_invite_code_message, code))
+                    .setPositiveButton(R.string.chat_copy, (d, w) -> {
+                        var clipboard = requireContext().getSystemService(android.content.ClipboardManager.class);
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                                getString(R.string.group_invite_code), code));
+                        com.google.android.material.snackbar.Snackbar.make(
+                                binding.getRoot(), R.string.chat_copied,
+                                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+                    })
+                    .setNeutralButton(R.string.group_invite_rotate, (d, w) -> openInviteDialog(true))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        }, () -> {
+            if (binding != null) {
+                com.google.android.material.snackbar.Snackbar.make(
+                        binding.getRoot(), R.string.chat_action_error,
+                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void rename(String current) {

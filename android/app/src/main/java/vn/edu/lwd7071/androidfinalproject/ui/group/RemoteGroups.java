@@ -59,6 +59,27 @@ final class RemoteGroups implements GroupActions {
     @Override public void leave(String id) { request(id, "leave", null, null, null); }
     @Override public void promote(String id, String member) { request(id, "promote", null, null, member); }
 
+    @Override public String inviteCode(String id) {
+        try { return request(id, "invite", null, null, null).getString("inviteCode"); }
+        catch (JSONException invalid) { throw new IllegalStateException(invalid); }
+    }
+
+    @Override public String revokeInvite(String id) {
+        try { return request(id, "revokeInvite", null, null, null).getString("inviteCode"); }
+        catch (JSONException invalid) { throw new IllegalStateException(invalid); }
+    }
+
+    public static String joinByCode(FirebaseAuth auth, String code) {
+        var api = new ConversationApi(auth, BuildConfig.MESSAGE_API_BASE_URL, BuildConfig.PHASE2_LOCAL_API, "groups");
+        try {
+            var body = new JSONObject().put("action", "join").put("code", code.trim().toUpperCase(java.util.Locale.US));
+            return api.post(body).getString("id");
+        } catch (Exception error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            throw new IllegalStateException(error);
+        }
+    }
+
     private JSONObject request(String id, String action, String title, Set<String> members, String member) {
         try {
             var body = new JSONObject().put("id", id).put("action", action).put("title", title).put("member", member);

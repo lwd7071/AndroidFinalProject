@@ -216,4 +216,11 @@
     <string name="poll_votes_count">%1$d votes</string>
     <string name="poll_option_row">%1$s · %2$d%%</string>
     <string name="poll_option_selected">✓ %1$s · %2$d%%</string>
+    <string name="group_invite_code">Group invite code</string>
+    <string name="group_invite_code_message">Share this 8-character code to invite others:\n\n%1$s</string>
+    <string name="group_invite_rotate">New code</string>
+    <string name="group_join_by_code">Join group by code</string>
+    <string name="group_join_code_hint">8-character invite code</string>
+    <string name="group_join_invalid">Enter a valid 8-character invite code.</string>
+    <string name="group_join_failed">Could not join this group. Check the code and try again.</string>
 </resources>

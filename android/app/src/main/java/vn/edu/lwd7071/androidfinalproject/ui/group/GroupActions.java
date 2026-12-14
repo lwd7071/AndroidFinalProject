@@ -15,4 +15,6 @@ interface GroupActions {
     void remove(String id, String member);
     void leave(String id);
     void promote(String id, String member);
+    default String inviteCode(String id) { throw new UnsupportedOperationException(); }
+    default String revokeInvite(String id) { throw new UnsupportedOperationException(); }
 }

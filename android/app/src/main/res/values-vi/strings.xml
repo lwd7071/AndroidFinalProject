@@ -214,4 +214,11 @@
     <string name="poll_votes_count">%1$d lượt bình chọn</string>
     <string name="poll_option_row">%1$s · %2$d%%</string>
     <string name="poll_option_selected">✓ %1$s · %2$d%%</string>
+    <string name="group_invite_code">Mã mời nhóm</string>
+    <string name="group_invite_code_message">Chia sẻ mã 8 ký tự sau để mời người khác tham gia nhóm:\n\n%1$s</string>
+    <string name="group_invite_rotate">Đổi mã mới</string>
+    <string name="group_join_by_code">Tham gia nhóm bằng mã</string>
+    <string name="group_join_code_hint">Mã mời 8 ký tự</string>
+    <string name="group_join_invalid">Nhập đúng mã mời gồm 8 ký tự.</string>
+    <string name="group_join_failed">Không thể tham gia nhóm. Hãy kiểm tra lại mã mời.</string>
 </resources>

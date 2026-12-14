@@ -104,6 +104,10 @@ public final class ContactsFragment extends Fragment {
         if (createGroupItem != null) {
             createGroupItem.setVisible(canCreateGroup);
         }
+        MenuItem joinGroupItem = popup.getMenu().findItem(R.id.action_join_group);
+        if (joinGroupItem != null) {
+            joinGroupItem.setVisible(!BuildConfig.DEMO_INBOX && !BuildConfig.MESSAGE_API_BASE_URL.trim().isEmpty());
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Ép hiện icon trong PopupMenu và tint theo theme sáng/tối.
             popup.setForceShowIcon(true);
@@ -131,9 +135,60 @@ public final class ContactsFragment extends Fragment {
                 NavHostFragment.findNavController(this).navigate(R.id.createGroupFragment);
                 return true;
             }
+            if (id == R.id.action_join_group) {
+                showJoinGroupDialog();
+                return true;
+            }
             return false;
         });
         popup.show();
+    }
+
+    private void showJoinGroupDialog() {
+        var field = new com.google.android.material.textfield.TextInputLayout(requireContext());
+        field.setHint(getString(R.string.group_join_code_hint));
+        int pad = getResources().getDimensionPixelSize(R.dimen.spacing_16);
+        field.setPadding(pad, pad / 2, pad, 0);
+        var input = new com.google.android.material.textfield.TextInputEditText(field.getContext());
+        input.setSingleLine(true);
+        field.addView(input);
+        var dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.group_join_by_code)
+                .setView(field)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String code = String.valueOf(input.getText()).trim().toUpperCase(java.util.Locale.US);
+                    if (!code.matches("[A-Z2-9]{8}")) {
+                        field.setError(getString(R.string.group_join_invalid));
+                        return;
+                    }
+                    field.setError(null);
+                    v.setEnabled(false);
+                    var container = ((ChatApplication) requireActivity().getApplication()).container();
+                    container.executors().networkIO().execute(() -> {
+                        try {
+                            String groupId = vn.edu.lwd7071.androidfinalproject.ui.group.RemoteGroups
+                                    .joinByCode(container.auth(), code);
+                            if (container.chat() != null) container.chat().syncAll(null);
+                            container.executors().mainThread().execute(() -> {
+                                dialog.dismiss();
+                                if (binding == null) return;
+                                var args = new vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragmentArgs.Builder(groupId)
+                                        .build().toBundle();
+                                NavHostFragment.findNavController(this).navigate(R.id.inboxChatFragment, args);
+                            });
+                        } catch (RuntimeException error) {
+                            container.executors().mainThread().execute(() -> {
+                                v.setEnabled(true);
+                                field.setError(getString(R.string.group_join_failed));
+                            });
+                        }
+                    });
+                }));
+        dialog.show();
     }
 
     @Override

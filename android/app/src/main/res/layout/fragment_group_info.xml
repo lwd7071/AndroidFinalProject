@@ -17,6 +17,11 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:minHeight="48dp" android:text="@string/group_rename"
             android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/group_invite"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/group_invite_code"
+            android:visibility="gone" />
         <com.google.android.material.button.MaterialButton android:id="@+id/group_leave"
             style="?attr/borderlessButtonStyle"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
