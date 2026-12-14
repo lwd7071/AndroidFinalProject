@@ -83,7 +83,7 @@ async function persist(uid, payload, incoming) {
 
 function receipt(payload, timestamp, created) {
   return { status: 200, body: { clientId: payload.clientId, conversationId: payload.conversationId,
-    createdAtEpochMs: timestamp.toMillis(), created } };
+    createdAtEpochMs: Math.floor(timestamp.toMillis()), created } };
 }
 
 const server = createServer(async (request, response) => {
