@@ -62,6 +62,51 @@ Triển khai Vercel từ `backend/` với Firebase Admin của đúng môi trư�
 | `POST /api/wallpaper` | Upload JPEG đã nén. Server trả ID asset dùng khi áp dụng giao diện. |
 | `GET /api/wallpaper?id=…&assetId=…` | Tải ảnh nền đang áp dụng qua xác thực Firebase của thành viên. |
 
+### API Nhóm (`POST /api/groups`)
+
+Yêu cầu `Content-Type: application/json` và `Authorization: Bearer <Firebase ID token>`. Nhóm tối đa 50 thành viên; nhóm cũ thiếu `adminIds` được chuẩn hóa coi như `[]` (`admin: false`).
+
+| `action` | Trường bắt buộc | Quyền & ràng buộc | Response `200` |
+|---|---|---|---|
+| `create` | `id`, `title`, `members` | `id` dạng `group_*`; `title` 1–100 ký tự; `members` 2–49 UID thuộc danh bạ và có hồ sơ hợp lệ (không gồm caller). Trùng `id` cùng `createdBy` và còn là thành viên là idempotent. | `{ "id": "group_..." }` |
+| `get` | `id` | Thành viên hiện tại của nhóm. | `{ "id": "group_...", "name": "...", "members": [{ "id": "...", "name": "...", "admin": true, "self": true }], "admin": true }` |
+| `rename` | `id`, `title` | Admin nhóm; `title` 1–100 ký tự. | `{ "id": "group_..." }` |
+| `add` | `id`, `members` | Admin nhóm; `members` 1–49 UID duy nhất thuộc danh bạ và có hồ sơ; tổng thành viên `<= 50`. | `{ "id": "group_..." }` |
+| `promote` | `id`, `member` | Admin nhóm; `member` phải đang ở trong nhóm. | `{ "id": "group_..." }` |
+| `remove` | `id`, `member` | Admin nhóm; `member` khác caller; nhóm vẫn còn ít nhất 1 admin nếu còn thành viên. | `{ "id": "group_..." }` |
+| `leave` | `id` | Thành viên hiện tại; không được rời nếu là admin cuối cùng khi nhóm còn người khác. | `{ "id": "group_..." }` |
+
+Lỗi trả về định dạng chuẩn `{ "code": "...", "message": "..." }`:
+- `400 INVALID_PAYLOAD`: Sai schema, `title` hoặc `members` không hợp lệ.
+- `401 UNAUTHENTICATED`: Thiếu hoặc sai Firebase ID token.
+- `403 GROUP_FORBIDDEN`: Không phải thành viên/admin, thiếu liên hệ trong danh bạ hoặc thiếu hồ sơ hợp lệ.
+- `405 METHOD_NOT_ALLOWED` (kèm header `Allow: POST`): Không dùng `POST`.
+- `409 GROUP_ID_CONFLICT`: `id` đã thuộc phòng hoặc người tạo khác khi `create`.
+- `409 GROUP_CAPACITY`: Vượt giới hạn 50 thành viên khi `add`.
+- `409 GROUP_NEEDS_ADMIN`: Rời hoặc xóa admin cuối cùng khi nhóm vẫn còn thành viên.
+- `503 TEMPORARY_UNAVAILABLE`: Lỗi kết nối Auth/Firestore tạm thời.
+
+### API Tùy chọn hội thoại (`POST /api/conversation-preferences`)
+
+Yêu cầu `Content-Type: application/json`, `Authorization: Bearer <Firebase ID token>`, caller phải là thành viên của phòng `id`. Mọi request gửi `{ "id": "<conversationId>", "action": "...", "value": ..., "operationId": "<documentId>" }`. Lặp lại cùng `operationId` và cùng `(action, value)` trả `200 { "id": "..." }` không ghi thêm.
+
+| `action` | Kiểu & miền giá trị của `value` | Hành vi |
+|---|---|---|
+| `pin` | `boolean` | Ghim hoặc bỏ ghim hội thoại cho riêng caller. |
+| `archive` | `boolean` | Lưu trữ hoặc bỏ lưu trữ hội thoại cho riêng caller. |
+| `hideHistory` | `boolean` | Đặt mốc ẩn lịch sử trước thời điểm hiện tại cho riêng caller. |
+| `mute` | `0`, `1`, `8`, `24`, hoặc `-1` | Tắt thông báo theo số giờ (`-1` là vô thời hạn, `0` là bật lại). |
+| `hide` | Mảng `string[]` 1–50 `clientId` duy nhất | Ẩn phía caller các tin nhắn đã tồn tại trong phòng. |
+
+Lỗi trả về định dạng chuẩn `{ "code": "...", "message": "..." }`:
+- `400 INVALID_PAYLOAD`: Sai `id`, `operationId`, `action` hoặc `value`.
+- `401 UNAUTHENTICATED`: Thiếu hoặc sai Firebase ID token.
+- `403 NOT_PARTICIPANT`: Người gọi không phải thành viên phòng.
+- `405 METHOD_NOT_ALLOWED` (kèm header `Allow: POST`): Không dùng `POST`.
+- `409 PREFERENCE_CONFLICT`: Trùng `operationId` nhưng khác `action` hoặc `value`.
+- `409 MESSAGE_UNAVAILABLE`: Một hoặc nhiều tin nhắn trong `hide` không tồn tại.
+- `503 TEMPORARY_UNAVAILABLE`: Lỗi kết nối Auth/Firestore tạm thời.
+
 ### Ảnh và tệp riêng tư trong Chat
 
 Android đặt `MESSAGE_API_BASE_URL` theo URL Vercel của môi trường test. Vercel dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` để upload kiểu `authenticated`. Hai thuộc tính Cloudinary cũ trong `android/local.properties` có thể bỏ. Luồng Chat dùng chữ ký do server tạo.
