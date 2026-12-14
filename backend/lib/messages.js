@@ -70,8 +70,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       }
     } else {
       if (!peerUserId) return { error: errors.forbidden };
-      participantIds = [senderId, peerUserId].sort();
-      if (conversationId !== `direct_${participantIds.join('_')}`) return { error: errors.invalid };
+      const sortedPair = [senderId, peerUserId].sort();
+      if (conversationId !== `direct_${sortedPair.join('_')}`) return { error: errors.invalid };
+      participantIds = peerUserId === senderId ? [senderId] : sortedPair;
     }
 
     const existing = await tx.get(message);
@@ -133,8 +134,11 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     if (currentRoom.exists) {
       tx.update(room, preview);
     } else {
+      const memberNames = peerUserId === senderId
+        ? { [senderId]: senderName }
+        : { [senderId]: senderName, [peerUserId]: peerName };
       tx.create(room, { id: conversationId, type: 'DIRECT', participantIds, adminIds: [],
-        memberNames: { [senderId]: senderName, [peerUserId]: peerName }, createdAt: stamp, ...preview });
+        memberNames, createdAt: stamp, ...preview });
     }
     tx.create(message, { clientId, conversationId, senderId, senderName, type, text, createdAt: stamp, version: 0, recipientIds: recipients,
       ...(media ? { fileName: media.fileName, fileSize: media.bytes.length } : {}),
@@ -215,7 +219,9 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
 
       const allowMedia = request.headers['x-convo-media'] === '1';
       const payload = messagePayload(await readJson(request, allowMedia ? 4_220_000 : undefined), allowMedia);
-      if (!payload || payload.peerUserId === senderId) return fail(response, errors.invalid);
+      const isSelfSaved = payload && payload.peerUserId === senderId
+        && payload.conversationId === `direct_${senderId}_${senderId}`;
+      if (!payload || (payload.peerUserId === senderId && !isSelfSaved)) return fail(response, errors.invalid);
 
       let result;
       if (payload.media) {

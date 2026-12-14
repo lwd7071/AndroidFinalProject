@@ -639,3 +639,21 @@ test('200: stores forwardedFrom metadata and enforces it on retry', async () => 
   expectError(await f.post({ body: { ...draft, forwardedFrom: 'Carol' } }), 409, 'CLIENT_ID_CONFLICT');
   expectError(await f.post({ body: { ...draft, clientId: '22222222-2222-4222-8222-222222222222', forwardedFrom: 'x'.repeat(81) } }), 400, 'INVALID_PAYLOAD');
 });
+
+test('200: supports Saved Messages self-direct conversation without FCM push', async () => {
+  const f = fixture();
+  const savedDraft = {
+    clientId: '33333333-3333-4333-8333-333333333333',
+    conversationId: 'direct_alice_alice',
+    peerUserId: 'alice',
+    type: 'TEXT',
+    text: 'My personal note',
+  };
+  const first = await f.post({ token: 'alice', body: savedDraft });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.created, true);
+  assert.deepEqual(f.documents.get('conversations/direct_alice_alice').participantIds, ['alice']);
+  assert.equal(f.push.length, 0);
+
+  expectError(await f.post({ token: 'bob', body: { ...savedDraft, clientId: '44444444-4444-4444-8444-444444444444' } }), 403, 'NOT_PARTICIPANT');
+});
