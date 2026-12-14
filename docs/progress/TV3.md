@@ -1,5 +1,25 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-14 — Bổ sung 8 tính năng kiểu Telegram (Nhóm 1 & Nhóm 2) theo TDD + UI/UX Pro Max
+
+- **Trạng thái:** Hoàn thành toàn bộ 8 tính năng trên `dev`, đã kiểm thử hồi quy và đồng bộ `SPEC.md`, `CONTRACTS.md`, `UI_SPEC.md`.
+- **Đã làm:**
+  - **Room v4 → v5 Migration:** thêm `forwardedFrom`, `pollData` (`MessageEntity`) và `inviteCode` (`ConversationEntity`), đăng ký `MIGRATION_4_5` (`ChatDatabase`, `AppContainer`, `ChatMigrationTest`) và xuất schema `5.json`.
+  - **1. Swipe-to-Reply:** `SwipeToReplyCallback` + `ItemTouchHelper` trên `ChatFragment` (gỡ trong `onDestroyView`), rung nhẹ khi chạm ngưỡng, bỏ qua tin hệ thống/thu hồi/chưa gửi.
+  - **2. Forward (`forwardedFrom`):** mở rộng `POST /api/messages` (validate & giữ nguyên khi retry), `ForwardTargetSheet` (Bottom Sheet `ListAdapter`), nhãn `"Chuyển tiếp từ …"` trên `item_chat_message.xml`.
+  - **3. Saved Messages:** hỗ trợ `direct_{uid}_{uid}` không đẩy FCM ở backend và lối tắt **Tin nhắn đã lưu** trong `ProfileFragment`.
+  - **4. Mention `@tên`:** `MentionFormatter` (tách query, lọc thành viên, highlight `ForegroundColorSpan` + `StyleSpan`), popup gợi ý `chat_mention_list` trong `ChatFragment` cho nhóm.
+  - **5. Chat Folders (4 chip Inbox):** mở rộng `InboxItem.type` và `InboxViewModel.Folder` (`ALL`, `DIRECT`, `GROUP`, `UNREAD`) cùng 4 chip trên `inbox_content.xml`.
+  - **6. Group Polls (`type: "POLL"`):** backend `POST /api/messages` + `POST /api/message-actions` (`action: "vote"`), `PollParser`, `CreatePollDialog`, thẻ bình chọn tương tác trong `MessageAdapter`.
+  - **7. Group Invite Link:** backend `POST /api/groups` (`invite`, `revokeInvite`, `join` qua `groupInvites/{code}` 8 ký tự), nút quản lý mã mời trong `GroupInfoFragment` và mục **Tham gia nhóm bằng mã** trong `ContactsFragment`.
+  - **8. Online / Last seen:** Firestore Rules `presence/{uid}`, `PresenceRepository`, `PresenceFormatter`, cập nhật `setOnline(true/false)` theo `MainActivity` và hiển thị phụ đề `MaterialToolbar` trong chat 1-1.
+- **Bằng chứng:** Chuỗi commit chia nhỏ theo từng tính năng trên `dev` (`9554bd5` → `a29dd57`).
+- **Kiểm thử:**
+  - Backend: `node --test backend/test/messages-api.test.js backend/test/wallpaper-api.test.js` — **33/33 PASS**.
+  - Android JVM Unit Tests: `./gradlew.bat testDebugUnitTest` — **39/39 PASS** (bao gồm `SwipeToReplyPolicyTest`, `MentionFormatterTest`, `InboxViewModelTest`, `PollParserTest`, `PresenceFormatterTest`).
+  - Android Lint & AndroidTest build: `./gradlew.bat lintDebug assembleDebugAndroidTest` — **BUILD SUCCESSFUL (0 error)**.
+  - i18n EN/VI: khớp 100% chuỗi dịch (`values/strings.xml` 223 key / `values-vi/strings.xml` 222 key, trừ `app_name`).
+
 ## 2026-12-14 — Phase 3 — Kiểm thử hồi quy tổng thể, fallback local.properties và kịch bản demo 2 máy
 
 - **Trạng thái:** Hoàn thành các phần việc độc lập của TV3 ở Phase 3 (Chặng 0–3); sẵn sàng ghép khi TV1/TV2/TV4 hoàn thiện media capture/avatar/Maps SDK.
