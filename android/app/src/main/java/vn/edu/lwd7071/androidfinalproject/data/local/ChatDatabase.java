@@ -20,7 +20,7 @@ import vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatSyncState;
         ConversationMemberEntity.class, MessageEntity.class, ChatSyncState.class,
         vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatDraft.class,
         vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationPreference.class,
-        vn.edu.lwd7071.androidfinalproject.data.local.entity.HiddenMessage.class}, version = 4, exportSchema = true)
+        vn.edu.lwd7071.androidfinalproject.data.local.entity.HiddenMessage.class}, version = 5, exportSchema = true)
 public abstract class ChatDatabase extends RoomDatabase {
     public static final Migration MIGRATION_1_2 = new Migration(1, 2) {
         @Override public void migrate(SupportSQLiteDatabase db) {
@@ -69,6 +69,14 @@ public abstract class ChatDatabase extends RoomDatabase {
             db.execSQL("CREATE TABLE chat_drafts (conversationId TEXT NOT NULL, uid TEXT NOT NULL, "
                     + "body TEXT NOT NULL, replyToId TEXT, PRIMARY KEY(conversationId, uid), "
                     + "FOREIGN KEY(conversationId) REFERENCES conversations(id) ON UPDATE NO ACTION ON DELETE CASCADE)");
+        }
+    };
+
+    public static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override public void migrate(SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE messages ADD COLUMN forwardedFrom TEXT");
+            db.execSQL("ALTER TABLE messages ADD COLUMN pollData TEXT");
+            db.execSQL("ALTER TABLE conversations ADD COLUMN inviteCode TEXT");
         }
     };
 
