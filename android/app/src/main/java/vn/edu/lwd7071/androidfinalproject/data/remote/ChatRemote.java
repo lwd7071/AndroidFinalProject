@@ -282,7 +282,9 @@ public final class ChatRemote {
                 doc.getString("replyToId"),
                 doc.get("recipientIds") instanceof List<?> recipients ? new org.json.JSONArray(recipients).toString() : null,
                 doc.get("reactions") instanceof Map<?, ?> reactions ? new org.json.JSONObject(reactions).toString() : null,
-                millis(doc.getTimestamp("pinnedAt")));
+                millis(doc.getTimestamp("pinnedAt")),
+                doc.getString("forwardedFrom"),
+                doc.get("poll") instanceof Map<?, ?> poll ? new org.json.JSONObject(poll).toString() : null);
     }
 
     private static Long millis(Timestamp time) {

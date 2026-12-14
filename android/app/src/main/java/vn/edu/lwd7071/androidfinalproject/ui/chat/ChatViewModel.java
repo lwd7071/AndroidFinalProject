@@ -28,12 +28,13 @@ public final class ChatViewModel extends ViewModel {
                           Long serverMicros, String recipientIds, int expectedReaders, List<String> readers,
                           String reactions, Long pinnedAt, String senderName, String type,
                           String mediaUrl, String localMediaPath, String fileName, Long fileSize,
-                          String mimeType, Long durationMs, Double latitude, Double longitude) {
+                          String mimeType, Long durationMs, Double latitude, Double longitude,
+                          String forwardedFrom, String pollData) {
         Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
                 Integer rejectionHttpStatus, DemoAttachment attachment) {
             this(id, text, outgoing, status, confirmed, rejectionHttpStatus, attachment, 0, null, null, null, 0,
                     null, false, null, null, null, 0, Collections.emptyList(), null, null, null, "TEXT",
-                    null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null);
         }
         Message(String id, String text, boolean outgoing, Status status) {
             this(id, text, outgoing, status, false, null, null);
@@ -43,7 +44,7 @@ public final class ChatViewModel extends ViewModel {
                 Double latitude, Double longitude) {
             this(id, text, outgoing, status, true, null, null, 0, null, null, null, 0,
                     null, false, null, null, null, 0, Collections.emptyList(), null, null, null, type,
-                    mediaUrl, null, fileName, fileSize, null, durationMs, latitude, longitude);
+                    mediaUrl, null, fileName, fileSize, null, durationMs, latitude, longitude, null, null);
         }
 
         boolean hasAttachment() { return unsentAt == null && ("IMAGE".equals(type) || "FILE".equals(type)); }
@@ -140,7 +141,8 @@ public final class ChatViewModel extends ViewModel {
                         "SYSTEM".equals(row.type()) ? row.senderName() : null,
                         row.serverMicros(), row.recipientIds(), 0, Collections.emptyList(), row.reactions(), row.pinnedAt(),
                         row.senderName(), row.type(), row.mediaUrl(), row.localMediaPath(), row.fileName(),
-                        row.fileSize(), row.mimeType(), row.durationMs(), row.latitude(), row.longitude()));
+                        row.fileSize(), row.mimeType(), row.durationMs(), row.latitude(), row.longitude(),
+                        row.forwardedFrom(), row.pollData()));
             }
             render();
         });
@@ -347,7 +349,8 @@ public final class ChatViewModel extends ViewModel {
                 message.systemActor(), message.serverMicros(), message.recipientIds(), eligible, Collections.unmodifiableList(readers),
                 message.reactions(), message.pinnedAt(), message.senderName(), message.type(),
                 message.mediaUrl(), message.localMediaPath(), message.fileName(), message.fileSize(),
-                message.mimeType(), message.durationMs(), message.latitude(), message.longitude());
+                message.mimeType(), message.durationMs(), message.latitude(), message.longitude(),
+                message.forwardedFrom(), message.pollData());
     }
 
     static List<Message> demoMessages(String id, boolean demo) {

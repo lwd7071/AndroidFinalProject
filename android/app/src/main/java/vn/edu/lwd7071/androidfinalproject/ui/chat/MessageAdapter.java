@@ -122,6 +122,10 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
                 && message.senderName() != null && !message.senderName().isEmpty();
         b.chatSender.setVisibility(showName ? View.VISIBLE : View.GONE);
         if (showName) b.chatSender.setText(message.senderName());
+        boolean forwarded = !system && message.unsentAt() == null
+                && message.forwardedFrom() != null && !message.forwardedFrom().trim().isEmpty();
+        b.chatForwarded.setVisibility(forwarded ? View.VISIBLE : View.GONE);
+        if (forwarded) b.chatForwarded.setText(context.getString(R.string.chat_forwarded_from, message.forwardedFrom().trim()));
         b.getRoot().setPadding(0, startsGroup ? vertical / 2 : 0, 0, vertical / 3);
         var attachment = message.attachment();
         boolean mediaCard = attachment == null && !system && message.isMedia();

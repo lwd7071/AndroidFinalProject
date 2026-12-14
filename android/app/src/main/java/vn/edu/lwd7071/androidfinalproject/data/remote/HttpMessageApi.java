@@ -72,6 +72,7 @@ public final class HttpMessageApi implements MessageApi {
                 json.put("content", android.util.Base64.encodeToString(Files.readAllBytes(path), android.util.Base64.NO_WRAP));
             } else json.put("text", message.text());
             if (message.replyToId() != null) json.put("replyToId", message.replyToId());
+            if (message.forwardedFrom() != null) json.put("forwardedFrom", message.forwardedFrom());
             if (peerUserId != null) json.put("peerUserId", peerUserId);
             byte[] body = json.toString().getBytes(StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(body.length);

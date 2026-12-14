@@ -182,7 +182,8 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                         entry.quoteText(), entry.quoteUnsentAt() != null, row.senderName(), row.serverOrderMicros(),
                         row.recipientIds(), row.reactions(), row.pinnedAt(),
                         row.mediaUrl(), row.localMediaPath(), row.fileName(), row.fileSize(),
-                        row.mimeType(), row.durationMs(), row.latitude(), row.longitude()));
+                        row.mimeType(), row.durationMs(), row.latitude(), row.longitude(),
+                        row.forwardedFrom(), row.pollData()));
             }
             return messages;
         });
@@ -448,21 +449,33 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
     }
 
     public void sendText(String conversationId, String text, String replyToId, ResultCallback<String> callback) {
+        sendText(conversationId, text, replyToId, null, callback);
+    }
+
+    public void forwardText(String conversationId, String text, String forwardedFrom, ResultCallback<String> callback) {
+        String source = forwardedFrom == null ? null : forwardedFrom.trim();
+        if (source != null && source.isEmpty()) source = null;
+        if (source != null && source.length() > 80) source = source.substring(0, 80);
+        sendText(conversationId, text, null, source, callback);
+    }
+
+    private void sendText(String conversationId, String text, String replyToId, String forwardedFrom,
+            ResultCallback<String> callback) {
         String body = text == null ? "" : text.trim();
         if (body.isEmpty() || body.length() > 4000) {
             reply(callback, failure("INVALID_PAYLOAD"));
             return;
         }
-        enqueueMessage(conversationId, body, "TEXT", replyToId, null, null, callback);
+        enqueueMessage(conversationId, body, "TEXT", replyToId, forwardedFrom, null, null, callback);
     }
 
     public void sendAttachment(Context context, String conversationId, Uri uri, boolean image, String replyToId,
             ResultCallback<String> callback) {
-        enqueueMessage(conversationId, null, image ? "IMAGE" : "FILE", replyToId, context, uri, callback);
+        enqueueMessage(conversationId, null, image ? "IMAGE" : "FILE", replyToId, null, context, uri, callback);
     }
 
-    private void enqueueMessage(String conversationId, String text, String type, String replyToId, Context context,
-            Uri source, ResultCallback<String> callback) {
+    private void enqueueMessage(String conversationId, String text, String type, String replyToId,
+            String forwardedFrom, Context context, Uri source, ResultCallback<String> callback) {
         if (!api.configured()) {
             reply(callback, failure("API_UNCONFIGURED"));
             return;
@@ -495,7 +508,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 db.runInTransaction(() -> {
                     db.messages().insertIfAbsent(new MessageEntity(id, conversationId, owner.uid(),
                             sender.displayName(), type, body, null, path, source == null ? null : body, size, null, null, null, null,
-                            now, null, "SENDING", 0, null, null, 0, null, null, replyToId));
+                            now, null, "SENDING", 0, null, null, 0, null, null, replyToId, null, null, null, forwardedFrom, null));
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });
                 saved = true;

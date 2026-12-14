@@ -198,4 +198,8 @@
     <string name="media_time_zero">0:00 / 0:00</string>
     <string name="location_map_title">Location</string>
     <string name="location_map_fallback_hint">Map tiles require Google Maps configuration. You can still view coordinates and open in Maps below.</string>
+    <string name="chat_forward">Forward</string>
+    <string name="chat_forward_to">Forward to…</string>
+    <string name="chat_forwarded_from">Forwarded from %1$s</string>
+    <string name="chat_forwarded_to">Forwarded to %1$s</string>
 </resources>

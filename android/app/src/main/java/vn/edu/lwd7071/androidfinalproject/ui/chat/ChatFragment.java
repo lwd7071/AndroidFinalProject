@@ -49,6 +49,8 @@ public final class ChatFragment extends Fragment {
     private int wallpaperRequest;
     private String requestedAsset;
     private String attachmentToSave;
+    private String pendingForwardText;
+    private String pendingForwardAuthor;
     private androidx.recyclerview.widget.ItemTouchHelper swipeHelper;
     private final androidx.activity.result.ActivityResultLauncher<String[]> imagePicker =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> queueAttachment(uri, true));
@@ -182,6 +184,34 @@ public final class ChatFragment extends Fragment {
         if (binding != null) Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_SHORT).show();
     }
 
+    private void startForward(ChatViewModel.Message message, String text) {
+        pendingForwardText = text;
+        pendingForwardAuthor = message.senderName() != null && !message.senderName().trim().isEmpty()
+                ? message.senderName().trim() : getString(R.string.app_name);
+        var manager = getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(ForwardTargetSheet.TAG) == null) {
+            new ForwardTargetSheet().show(manager, ForwardTargetSheet.TAG);
+        }
+    }
+
+    private void completeForward(String targetConversationId, String targetTitle) {
+        String text = pendingForwardText;
+        String author = pendingForwardAuthor;
+        pendingForwardText = null;
+        pendingForwardAuthor = null;
+        if (binding == null || text == null || text.isEmpty() || targetConversationId == null) return;
+        if (model.repository() == null || !model.repository().canDeliver()) {
+            Snackbar.make(binding.getRoot(), getString(R.string.chat_forwarded_to, targetTitle), Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+        model.repository().forwardText(targetConversationId, text, author, result -> {
+            if (binding == null) return;
+            if (result instanceof ApiResult.Success<?>) {
+                Snackbar.make(binding.getRoot(), getString(R.string.chat_forwarded_to, targetTitle), Snackbar.LENGTH_SHORT).show();
+            } else Snackbar.make(binding.getRoot(), R.string.chat_action_error, Snackbar.LENGTH_SHORT).show();
+        });
+    }
+
     private void showMessageActions(ChatViewModel.Message message) {
         var labels = new java.util.ArrayList<CharSequence>();
         var actions = new java.util.ArrayList<Runnable>();
@@ -191,6 +221,10 @@ public final class ChatFragment extends Fragment {
             actions.add(() -> copyMessage(shareText));
             labels.add(getText(R.string.chat_share));
             actions.add(() -> shareMessage(shareText));
+            if (message.unsentAt() == null && message.systemActor() == null) {
+                labels.add(getText(R.string.chat_forward));
+                actions.add(() -> startForward(message, shareText));
+            }
         }
         if (model.repository() != null && message.confirmed() && message.unsentAt() == null) {
             labels.add(getText(R.string.chat_hide));
@@ -498,6 +532,10 @@ public final class ChatFragment extends Fragment {
                     String name = bundle.getString(ChatAttachmentSheet.RESULT_ACTION);
                     if (name != null) handleAttachmentAction(ChatAttachmentSheet.Action.valueOf(name));
                 });
+        getChildFragmentManager().setFragmentResultListener(ForwardTargetSheet.REQUEST_KEY, getViewLifecycleOwner(),
+                (key, bundle) -> completeForward(
+                        bundle.getString(ForwardTargetSheet.RESULT_CONVERSATION_ID),
+                        bundle.getString(ForwardTargetSheet.RESULT_CONVERSATION_TITLE)));
         binding.chatAttach.setOnClickListener(v -> chooseChatAttachment());
         binding.chatSend.setOnClickListener(v -> {
             model.send(binding.chatInput.getText() == null ? "" : binding.chatInput.getText().toString(), () -> {

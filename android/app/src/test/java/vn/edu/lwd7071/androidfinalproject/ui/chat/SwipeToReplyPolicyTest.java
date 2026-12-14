@@ -18,12 +18,12 @@ public final class SwipeToReplyPolicyTest {
 
         var unsent = new ChatViewModel.Message("m3", null, true, ChatViewModel.Status.SENT, true, null, null,
                 1, null, 1_000L, null, 1_000L, null, false, null, 1_000L, null, 0, Collections.emptyList(),
-                null, null, "An", "TEXT", null, null, null, null, null, null, null, null);
+                null, null, "An", "TEXT", null, null, null, null, null, null, null, null, null, null);
         assertFalse(SwipeToReplyCallback.canReply(unsent));
 
         var system = new ChatViewModel.Message("m4", null, false, ChatViewModel.Status.SENT, true, null, null,
                 0, null, null, null, 1_000L, null, false, "An", 1_000L, null, 0, Collections.emptyList(),
-                null, null, "An", "SYSTEM", null, null, null, null, null, null, null, null);
+                null, null, "An", "SYSTEM", null, null, null, null, null, null, null, null, null, null);
         assertFalse(SwipeToReplyCallback.canReply(system));
 
         assertFalse(SwipeToReplyCallback.canReply(null));
