@@ -123,8 +123,10 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         if (showName) b.chatSender.setText(message.senderName());
         b.getRoot().setPadding(0, startsGroup ? vertical / 2 : 0, 0, vertical / 3);
         var attachment = message.attachment();
-        b.chatBubble.setVisibility(attachment == null ? View.VISIBLE : View.GONE);
-        boolean hasText = attachment == null && message.text() != null && !message.text().trim().isEmpty();
+        boolean mediaCard = attachment == null && !system && message.isMedia();
+        b.chatBubble.setVisibility(attachment == null && !mediaCard ? View.VISIBLE : View.GONE);
+        b.chatMediaCard.setVisibility(mediaCard ? View.VISIBLE : View.GONE);
+        boolean hasText = attachment == null && !mediaCard && message.text() != null && !message.text().trim().isEmpty();
         b.chatBubble.setOnLongClickListener(hasText ? v -> {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             textActions.accept(message);
@@ -134,8 +136,24 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         boolean active = selected.contains(message.id());
         b.getRoot().setAlpha(active ? 0.62f : 1f);
         b.getRoot().setSelected(active);
-        b.chatBubble.setOnClickListener(!selected.isEmpty() ? v -> toggleSelected.accept(message)
-                : message.hasAttachment() && message.confirmed() ? v -> openChatAttachment.accept(message) : null);
+        b.chatBubble.setOnClickListener(!selected.isEmpty() ? v -> toggleSelected.accept(message) : null);
+        if (mediaCard) {
+            bindMediaCard(b, message, context);
+            b.chatMediaCard.setOnClickListener(!selected.isEmpty() ? v -> toggleSelected.accept(message)
+                    : v -> openChatAttachment.accept(message));
+            b.chatMediaCard.setOnLongClickListener(v -> {
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                textActions.accept(message);
+                return true;
+            });
+            b.chatMediaCard.setClickable(true);
+            b.chatMediaCard.setLongClickable(true);
+        } else {
+            b.chatMediaCard.setOnClickListener(null);
+            b.chatMediaCard.setOnLongClickListener(null);
+            b.chatMediaThumb.setImageDrawable(null);
+            b.chatMediaThumb.setVisibility(View.GONE);
+        }
         b.chatAttachment.setVisibility(attachment == null ? View.GONE : View.VISIBLE);
         b.chatAttachment.setOnClickListener(attachment == null ? null : v -> openAttachment.accept(attachment));
         b.chatAttachment.setClickable(attachment != null);
@@ -211,6 +229,84 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
                 ? deliveryLabel : null);
     }
 
+    private void bindMediaCard(ItemChatMessageBinding b, ChatViewModel.Message message,
+            android.content.Context context) {
+        b.chatMediaCard.setBackgroundResource(message.outgoing()
+                ? R.drawable.bg_message_outgoing : R.drawable.bg_message_incoming);
+        b.chatMediaCard.setBackgroundTintList(colors == null ? null
+                : android.content.res.ColorStateList.valueOf(message.outgoing() ? colors.outgoing() : colors.incoming()));
+        int primaryText = colors != null ? colors.text() : MaterialColors.getColor(b.chatMediaCard, message.outgoing()
+                ? com.google.android.material.R.attr.colorOnPrimaryContainer
+                : com.google.android.material.R.attr.colorOnSurfaceVariant);
+        int secondaryText = colors != null ? colors.text() : MaterialColors.getColor(b.chatMediaCard,
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        b.chatMediaTitle.setTextColor(primaryText);
+        b.chatMediaSubtitle.setTextColor(secondaryText);
+        b.chatMediaAction.setTextColor(primaryText);
+        int iconTint = MaterialColors.getColor(b.chatMediaIcon,
+                com.google.android.material.R.attr.colorOnPrimaryContainer);
+        b.chatMediaIcon.setImageTintList(android.content.res.ColorStateList.valueOf(iconTint));
+        b.chatMediaThumb.setImageDrawable(null);
+        b.chatMediaThumb.setVisibility(View.GONE);
+        String type = message.type();
+        int iconRes = switch (type) {
+            case "IMAGE" -> R.drawable.ic_attach_image;
+            case "AUDIO" -> R.drawable.ic_attach_audio;
+            case "VIDEO" -> R.drawable.ic_attach_video;
+            case "LOCATION" -> R.drawable.ic_attach_location;
+            default -> R.drawable.ic_attach_file;
+        };
+        b.chatMediaIcon.setImageResource(iconRes);
+        String name = message.fileName() != null && !message.fileName().trim().isEmpty()
+                ? message.fileName().trim() : message.text() == null ? "" : message.text().trim();
+        String title = switch (type) {
+            case "AUDIO" -> name.isEmpty() ? context.getString(R.string.chat_audio_bubble) : name;
+            case "VIDEO" -> name.isEmpty() ? context.getString(R.string.chat_video_bubble) : name;
+            case "LOCATION" -> name.isEmpty() ? context.getString(R.string.chat_location_bubble) : name;
+            case "IMAGE" -> name.isEmpty() ? context.getString(R.string.chat_attach_image) : name;
+            default -> name.isEmpty() ? context.getString(R.string.chat_attach_file) : name;
+        };
+        b.chatMediaTitle.setText(title);
+        String subtitle = formatMediaMeta(context, message);
+        b.chatMediaSubtitle.setText(subtitle);
+        b.chatMediaSubtitle.setVisibility(subtitle.isEmpty() ? View.GONE : View.VISIBLE);
+        int actionRes = switch (type) {
+            case "IMAGE" -> R.string.chat_media_open_image;
+            case "AUDIO" -> R.string.chat_media_play_audio;
+            case "VIDEO" -> R.string.chat_media_open_video;
+            case "LOCATION" -> R.string.chat_media_open_map;
+            default -> R.string.chat_media_open_file;
+        };
+        b.chatMediaAction.setText(actionRes);
+        if ("IMAGE".equals(type) && message.localMediaPath() != null) {
+            var file = new java.io.File(message.localMediaPath());
+            if (file.isFile()) {
+                var options = new android.graphics.BitmapFactory.Options();
+                options.inSampleSize = 4;
+                var bitmap = android.graphics.BitmapFactory.decodeFile(file.getPath(), options);
+                if (bitmap != null) {
+                    b.chatMediaThumb.setImageBitmap(bitmap);
+                    b.chatMediaThumb.setVisibility(View.VISIBLE);
+                }
+            }
+        }
+    }
+
+    private static String formatMediaMeta(android.content.Context context, ChatViewModel.Message message) {
+        if ("LOCATION".equals(message.type()) && message.latitude() != null && message.longitude() != null) {
+            return String.format(java.util.Locale.US, "%.4f, %.4f", message.latitude(), message.longitude());
+        }
+        var parts = new java.util.ArrayList<String>();
+        if (message.durationMs() != null && message.durationMs() > 0) {
+            long totalSeconds = message.durationMs() / 1000L;
+            parts.add(String.format(java.util.Locale.US, "%d:%02d", totalSeconds / 60L, totalSeconds % 60L));
+        }
+        if (message.fileSize() != null && message.fileSize() > 0) {
+            parts.add(android.text.format.Formatter.formatShortFileSize(context, message.fileSize()));
+        }
+        return String.join(" · ", parts);
+    }
+
     private static boolean sameDay(long left, long right) {
         var zone = java.time.ZoneId.systemDefault();
         return java.time.Instant.ofEpochMilli(left).atZone(zone).toLocalDate()
@@ -236,6 +332,11 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
             if (params.width != cardWidth) {
                 params.width = cardWidth;
                 binding.chatAttachment.setLayoutParams(params);
+            }
+            var mediaParams = binding.chatMediaCard.getLayoutParams();
+            if (mediaParams.width != cardWidth) {
+                mediaParams.width = cardWidth;
+                binding.chatMediaCard.setLayoutParams(mediaParams);
             }
         }
     }
