@@ -200,4 +200,5 @@
     <string name="chat_forward_to">Chuyển tiếp tới…</string>
     <string name="chat_forwarded_from">Đã chuyển tiếp từ %1$s</string>
     <string name="chat_forwarded_to">Đã chuyển tiếp tới %1$s</string>
+    <string name="saved_messages">Tin nhắn đã lưu</string>
 </resources>

@@ -139,6 +139,25 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         return first.compareTo(second) < 0 ? "direct_" + first + "_" + second : "direct_" + second + "_" + first;
     }
 
+    public void getOrCreateSavedMessages(String title, ResultCallback<String> callback) {
+        Session owner = session;
+        disk.execute(() -> {
+            if (!current(owner)) {
+                reply(callback, failure("SESSION_CHANGED"));
+                return;
+            }
+            try {
+                String uid = owner.uid();
+                String id = directId(uid, uid);
+                db.conversations().insertIfAbsent(new ConversationEntity(id, "DIRECT", title,
+                        null, uid, null, null, null, 0, null, 0, false));
+                replyFor(owner, callback, new ApiResult.Success<>(id));
+            } catch (RuntimeException storage) {
+                reply(callback, failure("STORAGE_ERROR"));
+            }
+        });
+    }
+
     @Override public void getOrCreateDirectConversation(User peer, ResultCallback<String> callback) {
         Session owner = session;
         disk.execute(() -> {

@@ -33,6 +33,25 @@ public final class ProfileFragment extends Fragment {
         }
         FirebaseAccounts accounts = repo;
 
+        var chat = container.chat();
+        binding.accountSavedMessages.setVisibility(chat != null ? View.VISIBLE : View.GONE);
+        binding.accountSavedMessages.setOnClickListener(v -> {
+            if (chat == null) return;
+            binding.accountSavedMessages.setEnabled(false);
+            chat.getOrCreateSavedMessages(getString(R.string.saved_messages), result -> {
+                if (binding == null) return;
+                binding.accountSavedMessages.setEnabled(true);
+                if (result instanceof vn.edu.lwd7071.androidfinalproject.core.ApiResult.Success<String> success) {
+                    var args = new vn.edu.lwd7071.androidfinalproject.ui.chat.ChatFragmentArgs.Builder(success.value())
+                            .build().toBundle();
+                    NavHostFragment.findNavController(this).navigate(R.id.inboxChatFragment, args);
+                } else {
+                    com.google.android.material.snackbar.Snackbar.make(
+                            binding.getRoot(), R.string.chat_action_error,
+                            com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+                }
+            });
+        });
         binding.accountSecondary.setVisibility(accounts.canChangePassword() ? View.VISIBLE : View.GONE);
         binding.accountPrimary.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.editProfileFragment));
