@@ -148,4 +148,4 @@ adb -s emulator-5554 shell am instrument -w -e phase2TwoDevices true -e class 'v
 
 ## Sử dụng công cụ AI
 
-Codex hỗ trợ phần nền Phase 1 và triển khai Room, outbox, đồng bộ, Firestore Rules, kiểm thử và bàn giao Firebase test của TV1 trong Phase 2. Các thay đổi đi qua review của nhóm theo [SPEC §11.3](docs/SPEC.md#113-quy-chuẩn-git--khai-báo-ai).
+Codex hỗ trợ phần nền Phase 1 và triển khai Room, outbox, đồng bộ, Firestore Rules, kiểm thử và bàn giao Firebase test của TV1 trong Phase 2. Trong Phase 3, Codex hỗ trợ khai báo thư viện và kiểm thử outbox ảnh/tệp, migration Room và build. Các thay đổi đi qua review của nhóm theo [SPEC §11.3](docs/SPEC.md#113-quy-chuẩn-git--khai-báo-ai).

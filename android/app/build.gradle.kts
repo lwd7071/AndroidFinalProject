@@ -90,6 +90,11 @@ dependencies {
     implementation(libs.androidx.credentials.core)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
+    implementation(libs.glide)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.google.play.services.location)
+    implementation(libs.google.play.services.maps)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))

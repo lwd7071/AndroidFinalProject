@@ -1,5 +1,14 @@
 # Tiến độ TV1 — Core, Room, Sync
 
+## 2026-12-14 — Phase 3 — Thư viện Android và kiểm thử outbox ảnh/tệp
+
+- **Trạng thái** Đã kiểm thử cục bộ trên nhánh `feat/tv1-phase3-media-outbox` từ `dev` tại `d595c55`.
+- **Đã làm** Khai báo Glide, Media3 ExoPlayer và UI, Google Play services Location và Maps. Kiểm tra `MESSAGE_API_BASE_URL` và giá trị Maps API key sinh ra là chuỗi rỗng khi thiếu `local.properties`.
+- **Outbox** Kiểm thử `IMAGE` và `FILE` với Firebase Emulator và API mô phỏng. Bài test giữ công việc trong hàng đợi khi offline, mô phỏng mã `503`, đóng và mở lại Room cùng repository, rồi đối chiếu `clientId`, nội dung tệp và việc dọn bản tạm sau `SENT`. [ChatSyncEmulatorTest](../../android/app/src/androidTest/java/vn/edu/lwd7071/androidfinalproject/data/repository/ChatSyncEmulatorTest.java)
+- **Migration** Rà migration v1/v2/v3 lên v4 và xác nhận ảnh đang chờ vẫn giữ hội thoại, trạng thái, đường dẫn nội bộ, tên và kích thước tệp. [ChatMigrationTest](../../android/app/src/androidTest/java/vn/edu/lwd7071/androidfinalproject/data/local/ChatMigrationTest.java)
+- **Kiểm thử** Qua 31/31 unit test Android, 11/11 bài Room/outbox trên AVD API 37 với `phase2Fixture=true` và 29/29 bài backend API. Ca outbox mới qua thêm hai lượt chạy riêng. `lintDebug` có 0 lỗi và 64 cảnh báo. `assembleRelease` với R8 tạo APK chưa ký khi thiếu `local.properties`.
+- **Còn lại / bàn giao** Chạy nghiệm thu gửi media qua Vercel và Cloudinary test. Phối hợp TV4 nối nguồn ảnh camera, chốt payload `LOCATION` và hợp đồng upload cho `AUDIO`/`VIDEO`. APK ký và ZIP nộp bài chốt sau khi tích hợp các luồng này.
+
 ## 2026-12-14 — Phase 2 — Siết kiểm tra biên nhận HttpMessageApi và nghiệm thu hồi quy Phase 1–2
 
 - **Trạng thái:** Chờ review (working tree trên `dev`).
