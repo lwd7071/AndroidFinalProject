@@ -10,8 +10,8 @@
   - Soạn **Kịch bản Demo 2 máy (6 phút + 4 phút vấn đáp)** và chốt trạng thái nghiệm thu TV3 trong [phase-3-media-and-release.md](../phases/phase-3-media-and-release.md#kịch-bản-demo-2-máy-6-phút--4-phút-vấn-đáp).
 - **Bằng chứng:** Các commit Chặng 3 trên `dev` và [phase-3-media-and-release.md](../phases/phase-3-media-and-release.md#nghiệm-thu-tv3-chặng-13--14122026).
 - **Kiểm thử:**
-  - `connectedDebugAndroidTest -PdemoInbox=true` trên `Pixel_API_36`: **8/8 ca PASS** (`InboxToChatEspressoTest` 5/5 gồm Sheet 6 mục, giữ draft, long-press chia sẻ media, điều hướng `LocationMapFragment` & `VideoPlayerFragment`; `DemoGroupTest` 1/1; `InboxE2eTest` 2/2).
-  - `testDebugUnitTest` + `lintDebug` (kể cả khi không có `android/local.properties`): **PASS (`BUILD SUCCESSFUL`)**.
+  - `connectedDebugAndroidTest -PdemoInbox=true` trên `Pixel_API_36`: **11/11 ca PASS** (`InboxToChatEspressoTest` 5/5 gồm Sheet 6 mục, giữ draft, long-press chia sẻ media, điều hướng `LocationMapFragment` & `VideoPlayerFragment`; `DemoGroupTest` 1/1; `InboxE2eTest` 2/2; `ImageViewerEspressoTest` 2/2 gồm ẩn/hiện toolbar qua `recreate()` & màn lỗi/Thử lại; `UserProfileEspressoTest` 1/1 kiểm tra nút Gọi điện).
+  - `testDebugUnitTest` (kèm `LocationMapFragmentTest` dưới locale `vi-VN`), `lintDebug` (kể cả khi không có `android/local.properties`) và `assembleRelease` (R8 minify + shrinkResources): **PASS (`BUILD SUCCESSFUL`)**.
 - **Còn lại / vướng mắc:** Chờ ghép Camera/Audio/Media3/Maps SDK từ TV4, avatar hồ sơ từ TV2 và media outbox offline từ TV1 để chụp nốt ảnh media thật và chạy thử kịch bản demo 2 máy trên thiết bị thật trước khi đóng gói `.zip`.
 - **Bàn giao / cần phối hợp:** Cả nhóm dùng kịch bản demo 6 phút ở [phase-3-media-and-release.md](../phases/phase-3-media-and-release.md#kịch-bản-demo-2-máy-6-phút--4-phút-vấn-đáp) để tập chạy trước buổi chấm.
 
