@@ -79,21 +79,47 @@ public final class HttpMessageApi implements MessageApi {
                 stream.write(body);
             }
             int status = connection.getResponseCode();
-            if (status < 200 || status >= 300) return new Reply(status, null);
+            if (status < 200 || status >= 300) {
+                return new Reply(status, null, readErrorCode(connection.getErrorStream()));
+            }
             try (InputStream stream = connection.getInputStream()) {
                 JSONObject receipt = new JSONObject(readReceipt(stream));
-                Object created = receipt.get("createdAtEpochMs");
-                if (!message.clientId().equals(receipt.optString("clientId"))
-                        || !message.conversationId().equals(receipt.optString("conversationId"))
-                        || !(created instanceof Number) || ((Number) created).longValue() < 0) {
-                    throw new IOException("Invalid message receipt");
-                }
-                return new Reply(status, ((Number) created).longValue());
+                long epochMs = validateReceipt(message.clientId(), message.conversationId(),
+                        receipt.opt("clientId"), receipt.opt("conversationId"),
+                        receipt.opt("createdAtEpochMs"), receipt.opt("created"));
+                return new Reply(status, epochMs, null);
             }
         } catch (JSONException invalid) {
             throw new IOException("Invalid message API response", invalid);
         } finally {
             connection.disconnect();
+        }
+    }
+
+    static long validateReceipt(String expectedClientId, String expectedConversationId,
+            Object clientId, Object conversationId, Object createdAtEpochMs, Object created) throws IOException {
+        if (expectedClientId == null || !expectedClientId.equals(clientId)
+                || expectedConversationId == null || !expectedConversationId.equals(conversationId)
+                || !(created instanceof Boolean)
+                || !(createdAtEpochMs instanceof Integer || createdAtEpochMs instanceof Long)) {
+            throw new IOException("Invalid message receipt");
+        }
+        long epochMs = ((Number) createdAtEpochMs).longValue();
+        if (epochMs < 0) throw new IOException("Invalid message receipt");
+        return epochMs;
+    }
+
+    private static String readErrorCode(InputStream stream) {
+        if (stream == null) return null;
+        try (InputStream in = stream) {
+            Object raw = new JSONObject(readReceipt(in)).opt("code");
+            if (raw instanceof String text) {
+                String code = text.trim();
+                if (!code.isEmpty()) return code;
+            }
+            return null;
+        } catch (IOException | JSONException ignored) {
+            return null;
         }
     }
 
