@@ -13,6 +13,8 @@ import vn.edu.lwd7071.androidfinalproject.data.repository.InboxRepository;
 import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 
 public final class InboxViewModel extends ViewModel {
+    enum Folder { ALL, DIRECT, GROUP, UNREAD }
+
     record Screen(List<InboxItem> items, boolean loading, boolean hasCache, boolean failed,
                   boolean filtered, boolean refreshing, boolean archived) {}
 
@@ -41,7 +43,14 @@ public final class InboxViewModel extends ViewModel {
     boolean canRefresh() { return repository.canRefresh(); }
     void refresh() { repository.refresh(); }
     String query() { return saved.contains("query") ? saved.get("query") : ""; }
-    boolean unreadOnly() { return Boolean.TRUE.equals(saved.get("unreadOnly")); }
+    Folder folder() {
+        String raw = saved.get("folder");
+        if (raw != null) {
+            try { return Folder.valueOf(raw); } catch (IllegalArgumentException ignored) {}
+        }
+        return Boolean.TRUE.equals(saved.get("unreadOnly")) ? Folder.UNREAD : Folder.ALL;
+    }
+    boolean unreadOnly() { return folder() == Folder.UNREAD; }
     LiveData<String> selectedConversation() { return saved.getLiveData("selectedConversation"); }
     void selectConversation(String id) { saved.set("selectedConversation", id); }
 
@@ -76,9 +85,15 @@ public final class InboxViewModel extends ViewModel {
         render();
     }
 
-    void setUnreadOnly(boolean unreadOnly) {
-        saved.set("unreadOnly", unreadOnly);
+    void setFolder(Folder folder) {
+        Folder target = folder == null ? Folder.ALL : folder;
+        saved.set("folder", target.name());
+        saved.set("unreadOnly", target == Folder.UNREAD);
         render();
+    }
+
+    void setUnreadOnly(boolean unreadOnly) {
+        setFolder(unreadOnly ? Folder.UNREAD : Folder.ALL);
     }
 
     private void render() {
@@ -88,17 +103,32 @@ public final class InboxViewModel extends ViewModel {
         if (snapshot instanceof UiState.Refreshing<List<InboxItem>> refreshing) rows = refreshing.data();
         if (rows != null) rows = rows.stream().filter(row -> row.archived() == archived()).collect(Collectors.toList());
         String query = query();
+        Folder active = folder();
         screen.setValue(new Screen(rows == null ? java.util.Collections.emptyList()
-                : filter(rows, query, unreadOnly()), snapshot instanceof UiState.Loading<?>,
+                : filter(rows, query, active), snapshot instanceof UiState.Loading<?>,
                 rows != null, snapshot instanceof UiState.Error<?> || snapshot instanceof UiState.Stale<?>,
-                unreadOnly() || !query.trim().isEmpty(), snapshot instanceof UiState.Refreshing<?>, archived()));
+                active != Folder.ALL || !query.trim().isEmpty(), snapshot instanceof UiState.Refreshing<?>, archived()));
     }
 
     static List<InboxItem> filter(List<InboxItem> items, String query, boolean unreadOnly) {
+        return filter(items, query, unreadOnly ? Folder.UNREAD : Folder.ALL);
+    }
+
+    static List<InboxItem> filter(List<InboxItem> items, String query, Folder folder) {
         String needle = normalize(query.trim());
-        return items.stream().filter(row -> (!unreadOnly || row.unreadCount() > 0)
+        Folder target = folder == null ? Folder.ALL : folder;
+        return items.stream().filter(row -> matchesFolder(row, target)
                 && (normalize(row.title()).contains(needle) || normalize(row.preview()).contains(needle)))
                 .collect(Collectors.toList());
+    }
+
+    private static boolean matchesFolder(InboxItem row, Folder folder) {
+        return switch (folder) {
+            case ALL -> true;
+            case DIRECT -> !row.isGroup();
+            case GROUP -> row.isGroup();
+            case UNREAD -> row.unreadCount() > 0;
+        };
     }
 
     private static String normalize(String value) {

@@ -201,4 +201,6 @@
     <string name="chat_forwarded_from">Đã chuyển tiếp từ %1$s</string>
     <string name="chat_forwarded_to">Đã chuyển tiếp tới %1$s</string>
     <string name="saved_messages">Tin nhắn đã lưu</string>
+    <string name="inbox_folder_direct">Cá nhân</string>
+    <string name="inbox_folder_group">Nhóm</string>
 </resources>

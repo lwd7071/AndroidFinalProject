@@ -26,4 +26,11 @@ public final class InboxViewModelTest {
         assertEquals(List.of(unread), InboxViewModel.filter(ordered, "LỊCH", true));
         assertEquals(List.of(), InboxViewModel.filter(ordered, "Mai", true));
     }
+
+    @Test public void filtersByDirectAndGroupChatFolders() {
+        assertEquals(List.of(unread), InboxViewModel.filter(ordered, "", InboxViewModel.Folder.GROUP));
+        assertEquals(List.of(read, untitled), InboxViewModel.filter(ordered, "", InboxViewModel.Folder.DIRECT));
+        assertEquals(List.of(read), InboxViewModel.filter(ordered, "Mai", InboxViewModel.Folder.DIRECT));
+        assertEquals(List.of(), InboxViewModel.filter(ordered, "Mai", InboxViewModel.Folder.GROUP));
+    }
 }

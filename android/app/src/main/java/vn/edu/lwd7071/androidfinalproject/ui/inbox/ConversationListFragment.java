@@ -109,9 +109,18 @@ public final class ConversationListFragment extends Fragment {
             }
             @Override public void afterTextChanged(android.text.Editable s) {}
         });
-        binding.inboxFilters.check(model.unreadOnly() ? R.id.inbox_unread : R.id.inbox_all);
-        binding.inboxFilters.setOnCheckedStateChangeListener((group, ids) ->
-                model.setUnreadOnly(ids.contains(R.id.inbox_unread)));
+        binding.inboxFilters.check(switch (model.folder()) {
+            case DIRECT -> R.id.inbox_direct;
+            case GROUP -> R.id.inbox_group;
+            case UNREAD -> R.id.inbox_unread;
+            default -> R.id.inbox_all;
+        });
+        binding.inboxFilters.setOnCheckedStateChangeListener((group, ids) -> {
+            if (ids.contains(R.id.inbox_direct)) model.setFolder(InboxViewModel.Folder.DIRECT);
+            else if (ids.contains(R.id.inbox_group)) model.setFolder(InboxViewModel.Folder.GROUP);
+            else if (ids.contains(R.id.inbox_unread)) model.setFolder(InboxViewModel.Folder.UNREAD);
+            else model.setFolder(InboxViewModel.Folder.ALL);
+        });
         binding.inboxNewMessage.setOnClickListener(v -> {
             BottomNavigationView bottom = requireActivity().findViewById(R.id.bottom_navigation);
             bottom.setSelectedItemId(R.id.contactsFragment);

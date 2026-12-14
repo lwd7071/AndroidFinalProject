@@ -203,4 +203,6 @@
     <string name="chat_forwarded_from">Forwarded from %1$s</string>
     <string name="chat_forwarded_to">Forwarded to %1$s</string>
     <string name="saved_messages">Saved Messages</string>
+    <string name="inbox_folder_direct">Personal</string>
+    <string name="inbox_folder_group">Groups</string>
 </resources>
