@@ -17,6 +17,7 @@ import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.local.InboxDemoData;
 import vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote;
 import vn.edu.lwd7071.androidfinalproject.data.remote.HttpMessageApi;
+import vn.edu.lwd7071.androidfinalproject.data.remote.PresenceRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.AuthRepository.SessionState;
 import vn.edu.lwd7071.androidfinalproject.data.repository.CachedInboxRepository;
 import vn.edu.lwd7071.androidfinalproject.data.repository.CachedUserRepository;
@@ -36,6 +37,7 @@ public final class AppContainer {
     private FirebaseAccounts accounts;
     private final CachedInboxRepository inboxRepository;
     private ChatRepository chat;
+    private PresenceRepository presence;
 
     public AppContainer(Context context) {
         this.context = context.getApplicationContext();
@@ -89,6 +91,12 @@ public final class AppContainer {
             inboxRepository.setChat(chat);
         }
         return chat;
+    }
+
+    public synchronized PresenceRepository presence() {
+        if (BuildConfig.DEMO_INBOX || !isFirebaseConfigured()) return null;
+        if (presence == null) presence = new PresenceRepository(auth(), firestore());
+        return presence;
     }
 
     private vn.edu.lwd7071.androidfinalproject.data.remote.PushRegistration push;

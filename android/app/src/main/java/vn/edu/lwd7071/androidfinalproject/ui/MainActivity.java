@@ -114,8 +114,17 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override protected void onStart() {
         super.onStart();
-        var chat = ((ChatApplication) getApplication()).container().chat();
+        var container = ((ChatApplication) getApplication()).container();
+        var chat = container.chat();
         if (chat != null && chat.hasSession()) chat.syncAll(null);
+        var presence = container.presence();
+        if (presence != null) presence.setOnline(true);
+    }
+
+    @Override protected void onStop() {
+        var presence = ((ChatApplication) getApplication()).container().presence();
+        if (presence != null) presence.setOnline(false);
+        super.onStop();
     }
     private static void reset(NavController nav, int destination) {
         nav.navigate(destination, null, new NavOptions.Builder()

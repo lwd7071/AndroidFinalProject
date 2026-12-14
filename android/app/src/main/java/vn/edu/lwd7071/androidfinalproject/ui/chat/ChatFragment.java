@@ -37,6 +37,8 @@ public final class ChatFragment extends Fragment {
     private boolean groupAdmin;
     private vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationPreference preference;
     private Runnable stopTyping;
+    private Runnable stopPresence;
+    private String presencePeerUid;
     private long lastTyping;
     private int newMessages;
     private boolean capturedReadMarker;
@@ -434,6 +436,7 @@ public final class ChatFragment extends Fragment {
             repository.observeConversation(id).observe(getViewLifecycleOwner(), row -> {
                 room = row;
                 adapter.setGroup(row != null && "GROUP".equals(row.type()));
+                watchPeerPresence(app, row, currentUid, embedded);
                 refreshTyping();
                 var appearance = row == null ? vn.edu.lwd7071.androidfinalproject.model.ConversationAppearance.DEFAULT
                         : row.appearance();
@@ -838,7 +841,46 @@ public final class ChatFragment extends Fragment {
         binding.chatSend.setAlpha(enabled ? 1f : .4f);
     }
 
+    private void watchPeerPresence(
+            ChatApplication app,
+            vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity row,
+            String currentUid,
+            boolean embedded) {
+        if (embedded) return;
+        String peerUid = row != null && "DIRECT".equals(row.type()) ? row.peerUserId() : null;
+        if (peerUid == null || peerUid.isEmpty() || peerUid.equals(currentUid)) {
+            clearPresence();
+            return;
+        }
+        if (peerUid.equals(presencePeerUid)) return;
+        clearPresence();
+        var presence = app.container().presence();
+        if (presence == null) return;
+        presencePeerUid = peerUid;
+        stopPresence = presence.watchPeer(peerUid, snap -> {
+            if (binding == null || !isAdded()) return;
+            setToolbarSubtitle(PresenceFormatter.label(requireContext(), snap.online(), snap.lastSeenMs()));
+        });
+    }
+
+    private void clearPresence() {
+        if (stopPresence != null) {
+            stopPresence.run();
+            stopPresence = null;
+        }
+        presencePeerUid = null;
+        setToolbarSubtitle(null);
+    }
+
+    private void setToolbarSubtitle(CharSequence subtitle) {
+        if (getActivity() != null && getActivity().findViewById(R.id.toolbar)
+                instanceof com.google.android.material.appbar.MaterialToolbar bar) {
+            bar.setSubtitle(subtitle);
+        }
+    }
+
     @Override public void onDestroyView() {
+        clearPresence();
         photoResult = null;
         if (swipeHelper != null) swipeHelper.attachToRecyclerView(null);
         swipeHelper = null;

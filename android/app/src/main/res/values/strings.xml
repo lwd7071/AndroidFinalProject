@@ -223,4 +223,9 @@
     <string name="group_join_code_hint">8-character invite code</string>
     <string name="group_join_invalid">Enter a valid 8-character invite code.</string>
     <string name="group_join_failed">Could not join this group. Check the code and try again.</string>
+    <string name="presence_online">Online</string>
+    <string name="presence_just_now">Last seen just now</string>
+    <string name="presence_minutes_ago">Last seen %1$d min ago</string>
+    <string name="presence_hours_ago">Last seen %1$d hr ago</string>
+    <string name="presence_days_ago">Last seen %1$d d ago</string>
 </resources>
