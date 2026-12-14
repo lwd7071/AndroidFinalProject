@@ -623,3 +623,19 @@ test('groups and conversation preferences return standard {code, message} error 
   expectError(conflictPin, 409, 'PREFERENCE_CONFLICT');
   assert.equal('status' in conflictPin.body, false);
 });
+
+test('200: stores forwardedFrom metadata and enforces it on retry', async () => {
+  const f = fixture();
+  const forwarded = { ...draft, forwardedFrom: '  Bob  ' };
+  const first = await f.post({ body: forwarded });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.created, true);
+  assert.equal(f.documents.get(`conversations/${draft.conversationId}/messages/${draft.clientId}`).forwardedFrom, 'Bob');
+
+  const retry = await f.post({ body: forwarded });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.created, false);
+
+  expectError(await f.post({ body: { ...draft, forwardedFrom: 'Carol' } }), 409, 'CLIENT_ID_CONFLICT');
+  expectError(await f.post({ body: { ...draft, clientId: '22222222-2222-4222-8222-222222222222', forwardedFrom: 'x'.repeat(81) } }), 400, 'INVALID_PAYLOAD');
+});

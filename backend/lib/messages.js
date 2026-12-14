@@ -4,7 +4,7 @@ import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './htt
 import { mediaAssetId, parseMedia, uuidV4 } from './chat-media.js';
 
 const optionalMedia = ['mediaUrl', 'fileName', 'fileSize', 'mimeType', 'durationMs', 'latitude', 'longitude'];
-const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', 'content', ...optionalMedia]);
+const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', 'forwardedFrom', 'content', ...optionalMedia]);
 const errors = {
   invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid message payload.'],
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
@@ -24,17 +24,26 @@ function messagePayload(body, allowMedia) {
       || (body.peerUserId != null && (!isDocumentId(body.peerUserId) || body.peerUserId.length > 128))
       || (body.replyToId != null && (!isDocumentId(body.replyToId) || body.replyToId === body.clientId))) return null;
 
+  let forwardedFrom = null;
+  if (body.forwardedFrom != null) {
+    if (typeof body.forwardedFrom !== 'string') return null;
+    forwardedFrom = body.forwardedFrom.trim();
+    if (!forwardedFrom || forwardedFrom.length > 80) return null;
+  }
+
   const common = { clientId: body.clientId, conversationId: body.conversationId, peerUserId: body.peerUserId,
-    type: body.type, replyToId: body.replyToId ?? null };
+    type: body.type, replyToId: body.replyToId ?? null, forwardedFrom };
   if (body.type === 'TEXT') {
     if (body.content != null || typeof body.text !== 'string' || optionalMedia.some(field => body[field] != null)) return null;
     const text = body.text.trim();
-    return text && text.length <= 4000 ? { ...common, text, fingerprint: originalPayload(text, common.replyToId) } : null;
+    if (!text || text.length > 4000) return null;
+    const fpInput = forwardedFrom == null ? text : [text, forwardedFrom];
+    return { ...common, text, fingerprint: originalPayload(fpInput, common.replyToId) };
   }
   if (!allowMedia || body.text != null || optionalMedia.some(field => field !== 'fileName' && body[field] != null)) return null;
   const media = parseMedia(body);
   return media ? { ...common, text: media.fileName, media,
-    fingerprint: originalPayload([body.type, media.fileName, media.digest], common.replyToId) } : null;
+    fingerprint: originalPayload([body.type, media.fileName, media.digest, forwardedFrom], common.replyToId) } : null;
 }
 
 function profileName(snapshot) {
@@ -43,7 +52,7 @@ function profileName(snapshot) {
 }
 
 async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false) {
-  const { conversationId, clientId, peerUserId, type, text, replyToId, media, fingerprint } = payload;
+  const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, media, fingerprint } = payload;
   const conversations = db.collection('conversations');
   const users = db.collection('users');
   const room = conversations.doc(conversationId);
@@ -71,8 +80,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
         return { error: errors.conflict };
       }
       const original = await tx.get(request);
+      const existingFwd = existing.get('forwardedFrom') ?? null;
       const originalFingerprint = original.exists ? original.get('fingerprint')
-        : originalPayload(existing.get('text'), existing.get('replyToId'));
+        : originalPayload(existingFwd == null ? existing.get('text') : [existing.get('text'), existingFwd], existing.get('replyToId'));
       if (originalFingerprint !== fingerprint) return { error: errors.conflict };
       return { created: false, timestamp: existing.get('createdAt') };
     }
@@ -128,7 +138,8 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     }
     tx.create(message, { clientId, conversationId, senderId, senderName, type, text, createdAt: stamp, version: 0, recipientIds: recipients,
       ...(media ? { fileName: media.fileName, fileSize: media.bytes.length } : {}),
-      ...(replyToId == null ? {} : { replyToId }) });
+      ...(replyToId == null ? {} : { replyToId }),
+      ...(forwardedFrom == null ? {} : { forwardedFrom }) });
     for (const { ref, row } of notify) {
       if (row.get('archived') === true) tx.update(ref, { archived: false });
     }
