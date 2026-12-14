@@ -1,5 +1,14 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-14 — Phase 1–2 — Giảm overdraw Danh bạ/Inbox/Hồ sơ và nghiệm thu UI trên Pixel API 36
+
+- **Trạng thái:** Chờ review (working tree trên `dev`).
+- **Đã làm:** Đổi `?attr/selectableItemBackground` sang `android:foreground` ở `item_contact.xml`, `item_inbox.xml` và bỏ nền `@color/convo_canvas` trùng lặp ở `inbox_content.xml`, `fragment_profile.xml`, `fragment_contacts.xml`.
+- **Bằng chứng:** [Nghiệm thu Phase 1](../phases/phase-1-foundation.md#nghiệm-thu-lại-ngày-14122026) · [Nghiệm thu Phase 2](../phases/phase-2-core-chat.md#nghiệm-thu-sửa-lỗi-và-đồng-bộ-hợp-đồng-ngày-14122026).
+- **Kiểm thử:** Android Lint đạt **0 lỗi / 56 cảnh báo** (hết toàn bộ cảnh báo `Overdraw` trên Danh bạ, Inbox, Hồ sơ). Trên `Pixel_API_36` với `-PdemoInbox=true`, qua **6/6** ca điện thoại (`DemoGroupTest` 1, `InboxToChatEspressoTest` 3, `InboxE2eTest` 2) và **2/2** ca tablet (`TabletChatTest` ở `1600×1000`, `240 dpi`).
+- **Còn lại / vướng mắc:** Chạy lại nghiệm thu UI nhóm thật và nút Hội thoại lưu trữ trên môi trường thật; hoàn thiện UI media thật cho Phase 3.
+- **Bàn giao / cần phối hợp:** Phối hợp TV4/TV1 hoàn thiện bubble media và kịch bản demo hai máy Phase 3.
+
 ## 2026-12-10 — Phase 3 — Làm mới Danh bạ, Đăng nhập/Đăng ký và đồng bộ nghiệm thu Phase 1–2
 
 - **Trạng thái:** Đã commit trên `dev` (`9d3541a`, `4742634`, `0ca21fa`, `e7654c7`); các gói sửa bố cục và nghiệm thu trước đó đã merge qua [PR #25](https://github.com/lwd7071/AndroidFinalProject/pull/25) (`bfa603b`), [PR #27](https://github.com/lwd7071/AndroidFinalProject/pull/27) (`eaf0156`), [PR #28](https://github.com/lwd7071/AndroidFinalProject/pull/28) (`75b8fa2`).
@@ -8,9 +17,9 @@
   - Thiết kế lại màn Đăng nhập và Đăng ký (`AccountFragment.java`, `AccountViewModel.java`, `fragment_account.xml`, bộ màu `convo_login_*`) đồng bộ phong cách Convo và cập nhật [UI_SPEC.md](../UI_SPEC.md).
   - Giữ các điểm vào hội thoại dễ tiếp cận ở màn hồ sơ người dùng, thông tin nhóm và bố cục tablet ([PR #25](https://github.com/lwd7071/AndroidFinalProject/pull/25)).
   - Đồng bộ bài test UI cho menu toolbar Danh bạ, luồng Auth và nghiệm thu Phase 1–2 (`AccountsSmokeTest`, `DemoGroupTest`, `TabletChatTest`, `InboxE2eTest`).
-- **Bằng chứng:** Commits `9d3541a`, `4742634`, `0ca21fa`, `e7654c7`; [PR #25](https://github.com/lwd7071/AndroidFinalProject/pull/25), [PR #27](https://github.com/lwd7071/AndroidFinalProject/pull/27), [PR #28](https://github.com/lwd7071/AndroidFinalProject/pull/28). Bộ ảnh đối chiếu cục bộ đặt tại `screenshots/convo-login-contacts/` (chưa commit).
-- **Kiểm thử:** Đợt nghiệm thu ngày 10/12 qua 12/12 bài Phase 1, 18/18 bài Phase 2 trên Pixel API 36, 25/25 unit test Android, 38/38 bài backend và 4/4 ca FCM thật trên Z2467 (API 35) + Pixel Emulator (API 36). Xem [Phase 1](../phases/phase-1-foundation.md#nghiệm-thu-lại-trên-dev-ngày-10122026) và [Phase 2](../phases/phase-2-core-chat.md#nghiệm-thu-lại-trên-dev-ngày-10122026).
-- **Còn lại / vướng mắc:** Chạy lại nghiệm thu UI nhóm thật và nút Hội thoại lưu trữ; hoàn thiện bubble media thật (voice, video, location) và kịch bản demo hai máy cho Phase 3. Thư mục ảnh `screenshots/convo-login-contacts/` chưa commit.
+- **Bằng chứng:** Commits `9d3541a`, `4742634`, `0ca21fa`, `e7654c7`; [PR #25](https://github.com/lwd7071/AndroidFinalProject/pull/25), [PR #27](https://github.com/lwd7071/AndroidFinalProject/pull/27), [PR #28](https://github.com/lwd7071/AndroidFinalProject/pull/28). [Bộ ảnh Đăng nhập và Danh bạ (9 ảnh)](../../screenshots/convo-login-contacts/README.md).
+- **Kiểm thử:** Đợt nghiệm thu ngày 10/12 qua 12/12 bài Phase 1, 18/18 bài Phase 2 trên Pixel API 36, 25/25 unit test Android, 38/38 bài backend và 4/4 ca FCM thật trên Z2467 (API 35) + Pixel Emulator (API 36). Ngày 14/12 chạy lại `testDebugUnitTest` và `lintDebug` đạt (`BUILD SUCCESSFUL`). Xem [Phase 1](../phases/phase-1-foundation.md#nghiệm-thu-lại-trên-dev-ngày-10122026) và [Phase 2](../phases/phase-2-core-chat.md#nghiệm-thu-lại-trên-dev-ngày-10122026).
+- **Còn lại / vướng mắc:** Chạy lại nghiệm thu UI nhóm thật và nút Hội thoại lưu trữ trên thiết bị/emulator có Firebase + Vercel thật; hoàn thiện bubble media thật (voice, video, location) và kịch bản demo hai máy cho Phase 3.
 - **Bàn giao / cần phối hợp:** Cả nhóm đối chiếu [UI_SPEC.md](../UI_SPEC.md) mới cho màn Đăng nhập/Đăng ký/Danh bạ; TV4 bàn giao các luồng camera/audio/video/location ở Phase 3.
 
 ## 2026-12-10 — Phase 3 — Xem trước ảnh và tệp mẫu trong Chat
