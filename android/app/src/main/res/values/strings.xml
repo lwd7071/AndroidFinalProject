@@ -185,4 +185,17 @@
     <string name="chat_file_saved">File saved</string>
     <string name="chat_media_pick_error">Could not attach this item. Choose an accessible file up to 3 MiB.</string>
     <string name="chat_media_error">This attachment could not be opened or saved.</string>
+    <string name="call_contact">Call</string>
+    <string name="call_unavailable">No phone dialer app is available on this device.</string>
+    <string name="media_image_title">Photo</string>
+    <string name="media_image_content_desc">Full screen photo</string>
+    <string name="media_image_load_error">Could not load this photo. Check your connection and try again.</string>
+    <string name="media_video_title">Video</string>
+    <string name="media_video_load_error">This video cannot be played right now.</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_retry">Retry</string>
+    <string name="media_time_zero">0:00 / 0:00</string>
+    <string name="location_map_title">Location</string>
+    <string name="location_map_fallback_hint">Map tiles require Google Maps configuration. You can still view coordinates and open in Maps below.</string>
 </resources>

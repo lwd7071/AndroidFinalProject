@@ -5,7 +5,6 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,7 +12,6 @@ import android.os.PersistableBundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
-import android.widget.ImageView;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -51,7 +49,6 @@ public final class ChatFragment extends Fragment {
     private int wallpaperRequest;
     private String requestedAsset;
     private String attachmentToSave;
-    private androidx.appcompat.app.AlertDialog attachmentPreview;
     private final androidx.activity.result.ActivityResultLauncher<String[]> imagePicker =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> queueAttachment(uri, true));
     private final androidx.activity.result.ActivityResultLauncher<String[]> attachmentPicker =
@@ -128,22 +125,46 @@ public final class ChatFragment extends Fragment {
     private void openChatAttachment(ChatViewModel.Message message) {
         if ("LOCATION".equals(message.type())) {
             if (message.latitude() != null && message.longitude() != null) {
-                Uri geo = Uri.parse(String.format(java.util.Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f",
-                        message.latitude(), message.longitude(), message.latitude(), message.longitude()));
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, geo));
-                } catch (ActivityNotFoundException missing) {
-                    attachmentFeedback(R.string.chat_map_unavailable);
-                }
+                var args = new vn.edu.lwd7071.androidfinalproject.ui.map.LocationMapFragmentArgs.Builder(
+                        message.latitude().floatValue(), message.longitude().floatValue())
+                        .setLabel(message.text())
+                        .build().toBundle();
+                androidx.navigation.fragment.NavHostFragment.findNavController(this)
+                        .navigate(R.id.locationMapFragment, args);
             } else attachmentFeedback(R.string.chat_media_error);
             return;
         }
-        if ("AUDIO".equals(message.type()) || "VIDEO".equals(message.type())) {
+        if ("VIDEO".equals(message.type())) {
+            String source = message.localMediaPath() != null && !message.localMediaPath().isEmpty()
+                    ? message.localMediaPath() : message.mediaUrl();
+            var args = new vn.edu.lwd7071.androidfinalproject.ui.media.VideoPlayerFragmentArgs.Builder()
+                    .setVideoUri(source)
+                    .setTitle(message.fileName() != null ? message.fileName() : message.text())
+                    .build().toBundle();
+            androidx.navigation.fragment.NavHostFragment.findNavController(this)
+                    .navigate(R.id.videoPlayerFragment, args);
+            return;
+        }
+        if ("AUDIO".equals(message.type())) {
             attachmentFeedback(R.string.chat_attach_pending_integration);
             return;
         }
-        if ("IMAGE".equals(message.type()) && message.localMediaPath() != null && !message.confirmed()) {
-            showLocalImagePreview(message.text(), message.localMediaPath());
+        if ("IMAGE".equals(message.type())) {
+            String subtitle = message.createdAt() > 0
+                    ? android.text.format.DateFormat.getTimeFormat(requireContext()).format(message.createdAt()) : null;
+            if (message.senderName() != null && !message.senderName().isEmpty()) {
+                subtitle = subtitle == null ? message.senderName() : message.senderName() + " · " + subtitle;
+            }
+            var args = new vn.edu.lwd7071.androidfinalproject.ui.media.ImageViewerFragmentArgs.Builder()
+                    .setConversationId(conversationId())
+                    .setClientId(message.id())
+                    .setLocalPath(message.localMediaPath())
+                    .setTitle(message.fileName() != null ? message.fileName() : message.text())
+                    .setSubtitle(subtitle)
+                    .setShareText(message.shareContent())
+                    .build().toBundle();
+            androidx.navigation.fragment.NavHostFragment.findNavController(this)
+                    .navigate(R.id.imageViewerFragment, args);
             return;
         }
         if (model.repository() == null || !message.confirmed()) {
@@ -153,57 +174,7 @@ public final class ChatFragment extends Fragment {
         if ("FILE".equals(message.type())) {
             attachmentToSave = message.id();
             attachmentDestination.launch(message.fileName() != null ? message.fileName() : message.text());
-            return;
         }
-        var view = binding;
-        var app = (ChatApplication) requireActivity().getApplication();
-        var account = app.container().auth().getCurrentUser();
-        model.repository().downloadAttachment(conversationId(), message.id(), true, app, null, result -> {
-            if (binding == null || binding != view) return;
-            if (!(result instanceof ApiResult.Success<byte[]> loaded)) {
-                attachmentFeedback(R.string.chat_media_error);
-                return;
-            }
-            app.container().executors().diskIO().execute(() -> {
-                byte[] bytes = loaded.value();
-                var options = new BitmapFactory.Options();
-                options.inJustDecodeBounds = true;
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-                options.inJustDecodeBounds = false;
-                options.inSampleSize = 1;
-                while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2;
-                var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-                app.container().executors().mainThread().execute(() -> {
-                    if (binding == null || binding != view || app.container().auth().getCurrentUser() != account) return;
-                    if (bitmap == null) {
-                        attachmentFeedback(R.string.chat_media_error);
-                        return;
-                    }
-                    showImageDialog(message.text(), bitmap);
-                });
-            });
-        });
-    }
-
-    private void showLocalImagePreview(String title, String path) {
-        var file = new java.io.File(path);
-        if (!file.isFile()) {
-            attachmentFeedback(R.string.chat_media_error);
-            return;
-        }
-        var bitmap = BitmapFactory.decodeFile(file.getPath());
-        if (bitmap == null) attachmentFeedback(R.string.chat_media_error);
-        else showImageDialog(title, bitmap);
-    }
-
-    private void showImageDialog(String title, android.graphics.Bitmap bitmap) {
-        var preview = new ImageView(requireContext());
-        preview.setAdjustViewBounds(true);
-        preview.setContentDescription(title);
-        preview.setImageBitmap(bitmap);
-        if (attachmentPreview != null) attachmentPreview.dismiss();
-        attachmentPreview = new MaterialAlertDialogBuilder(requireContext()).setTitle(title)
-                .setView(preview).setPositiveButton(android.R.string.ok, null).show();
     }
 
     private void attachmentFeedback(int message) {
@@ -786,8 +757,6 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onDestroyView() {
-        if (attachmentPreview != null) attachmentPreview.dismiss();
-        attachmentPreview = null;
         photoResult = null;
         binding.chatMessages.setAdapter(null);
         binding = null;

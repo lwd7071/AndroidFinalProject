@@ -1,5 +1,8 @@
 package vn.edu.lwd7071.androidfinalproject.ui.contacts;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -72,9 +75,23 @@ public final class UserProfileFragment extends Fragment {
         if (state instanceof UiState.Content<?> content) {
             User user = (User) content.data();
             String name = user.displayName();
+            String phone = user.phone() == null ? "" : user.phone().trim();
             binding.textProfileAvatar.setText(name.isEmpty() ? "?" : name.substring(0, 1));
             binding.textProfileName.setText(name);
-            binding.textProfilePhone.setText(user.phone());
+            binding.textProfilePhone.setText(phone);
+            binding.textProfilePhone.setVisibility(phone.isEmpty() ? View.GONE : View.VISIBLE);
+            binding.buttonCall.setVisibility(phone.isEmpty() ? View.GONE : View.VISIBLE);
+            binding.buttonCall.setOnClickListener(phone.isEmpty() ? null : v -> dial(phone));
+        }
+    }
+
+    private void dial(String phone) {
+        try {
+            startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone)));
+        } catch (ActivityNotFoundException missing) {
+            if (binding != null) {
+                Snackbar.make(binding.getRoot(), R.string.call_unavailable, Snackbar.LENGTH_SHORT).show();
+            }
         }
     }
 

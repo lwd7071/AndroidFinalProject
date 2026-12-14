@@ -74,4 +74,28 @@
         <argument android:name="conversationId" app:argType="string" />
         <argument android:name="recipientUid" app:argType="string" />
     </fragment>
+    <fragment android:id="@+id/imageViewerFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.media.ImageViewerFragment"
+        android:label="@string/media_image_title">
+        <argument android:name="conversationId" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="clientId" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="localPath" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="drawableRes" app:argType="integer" android:defaultValue="0" />
+        <argument android:name="title" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="subtitle" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="shareText" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+    </fragment>
+    <fragment android:id="@+id/videoPlayerFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.media.VideoPlayerFragment"
+        android:label="@string/media_video_title">
+        <argument android:name="videoUri" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+        <argument android:name="title" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+    </fragment>
+    <fragment android:id="@+id/locationMapFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.map.LocationMapFragment"
+        android:label="@string/location_map_title">
+        <argument android:name="latitude" app:argType="float" />
+        <argument android:name="longitude" app:argType="float" />
+        <argument android:name="label" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+    </fragment>
 </navigation>
