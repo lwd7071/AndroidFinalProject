@@ -167,6 +167,17 @@ Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. B�
 - **Hành vi:** tải/mở bằng app phù hợp qua `ACTION_VIEW` + `FileProvider`; không có app xử lý thì báo rõ. Long-press vẫn có Chia sẻ/Sao chép URL khi phù hợp.
 - **Trạng thái:** tệp còn trong outbox hiện “Đang gửi”; mở/tải thất bại có Thử lại. Không tự tải tệp khi chỉ cuộn qua bubble.
 
+### 6.7 Các tương tác mở rộng kiểu Telegram (Chat, Inbox, Nhóm, Hồ sơ)
+
+- **Vuốt trả lời (Swipe-to-Reply):** vuốt ngang bubble hợp lệ (không bị thu hồi, không phải tin hệ thống, trạng thái đã gửi) trong `ChatFragment` hiện icon mũi tên trả lời, rung nhẹ và mở thanh reply composer.
+- **Chuyển tiếp (Forward):** mục "Chuyển tiếp" trong menu nhấn giữ tin nhắn mở `ForwardTargetSheet` (Bottom Sheet chọn phòng đích); tin được chuyển tiếp hiển thị nhãn `"Chuyển tiếp từ <tên>"` trên bubble.
+- **Tin nhắn đã lưu (Saved Messages):** mục lối tắt trong `ProfileFragment` mở trực tiếp phòng tự nhắn `direct_{uid}_{uid}` để lưu ghi chú cá nhân.
+- **Nhắc tên `@tên` (Mention):** trong phòng nhóm, gõ `@` mở danh sách gợi ý thành viên (`chat_mention_list`, vùng chạm ≥ 48dp); chuỗi `@tên` trong bubble được tô đậm màu `colorPrimary`.
+- **Thư mục hội thoại (Chat Folders):** dải chip trên `ConversationListFragment` gồm 4 mục **Tất cả / Cá nhân / Nhóm / Chưa đọc**, lọc kết hợp AND với ô tìm kiếm.
+- **Bình chọn nhóm (Group Polls):** mục "Tạo bình chọn" trong menu thông tin phòng nhóm mở `CreatePollDialog` (câu hỏi + 2–4 lựa chọn); bubble `POLL` hiển thị thẻ bình chọn có % lượt chọn, nút bấm bỏ phiếu/hủy chọn và tổng số phiếu.
+- **Mã mời nhóm (Group Invite Code):** admin trong `GroupInfoFragment` xem/sao chép/đổi mã mời 8 ký tự; người dùng chọn "Tham gia nhóm bằng mã" trong menu toolbar `ContactsFragment` để vào nhóm ngay.
+- **Trạng thái hoạt động (Online / Last seen):** ở chat 1-1 (không phải Saved Messages), `MaterialToolbar` hiển thị phụ đề `"Đang hoạt động"` hoặc `"Truy cập ... trước"` từ `presence/{uid}` và tự giải phóng listener khi rời màn.
+
 ## 7. Kiểm tra trước khi coi là thiết kế hoàn tất
 
 1. Có màn/biến thể cho toàn bộ mục 2–6; token chính thức nằm ở `CONTRACTS.md` §5.

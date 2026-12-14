@@ -284,8 +284,13 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
 | `lastReadAt` / `lastReadIds` | `Map<String, Timestamp>` / `Map<String, String>` | Cặp mốc đã đọc theo từng `uid`, dùng tính chưa đọc và trạng thái `READ` |
 | `lastDeliveredAt` / `lastDeliveredIds` | `Map<String, Timestamp>` / `Map<String, String>` | Cặp mốc đã chuyển đến theo từng `uid`, dùng hiển thị trạng thái `DELIVERED` |
 | `pinnedIds` | `List<String>?` | Danh sách `clientId` tin nhắn đang ghim trong phòng (tối đa 5 tin) |
+| `inviteCode` | `String?` | Mã mời nhóm 8 ký tự `[A-Z2-9]` đang hoạt động (chỉ nhóm, quản lý bởi admin) |
 | `appearance` | `Map?` | Giao diện phòng dùng chung: `themePresetId` (`DEFAULT`/`OCEAN`/`PLUM`), `wallpaper` (`DEFAULT`/`SOLID`/`PATTERN`/`PHOTO`), `policy` (`MEMBERS`/`ADMINS`), `assetId`, `version`, `updatedAt`, `updatedBy` |
 | `createdAt` | `Timestamp` | `FieldValue.serverTimestamp()` thời điểm tạo phòng |
+
+- Collection gốc `groupInvites/{code}` (chỉ server đọc/ghi): ánh xạ mã mời 8 ký tự sang `{ groupId, updatedAt }` để tham gia nhóm qua `POST /api/groups` (`action: "join"`).
+- Collection gốc `presence/{uid}` (người đăng nhập được `get`, chỉ chủ tài khoản được `create`/`update` với đúng 2 trường `online: bool` và `lastSeenAt == request.time`): phục vụ hiển thị trạng thái **Đang hoạt động / Truy cập ... trước** ở header chat 1-1.
+- Saved Messages dùng `direct_{uid}_{uid}` với `participantIds: [uid]` và không gửi FCM push.
 
 - Subcollection `conversations/{convId}/typing/{uid}`: chỉ báo đang nhập (`{ at: Timestamp }`, giãn cách ghi tối thiểu 2 giây theo Rules).
 - Subcollections nội bộ server: `messageRequests/{clientId}` (idempotency & metadata ảnh/tệp riêng tư), `messageOperations/{operationId}` (idempotency cho action tin nhắn), `wallpaperThrottle/{uid}` (giới hạn tần suất tải ảnh nền), và collection gốc `wallpaperAssets/{assetId}` (vòng đời ảnh nền Cloudinary cho cron dọn).
@@ -302,9 +307,11 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
 | `conversationId` | `String` | ID phòng chat |
 | `senderId` | `String` | UID người gửi |
 | `senderName` | `String` | Tên người gửi tại thời điểm gửi |
-| `type` | `String` | `TEXT`, `IMAGE`, `VIDEO`, `AUDIO`, `FILE`, `LOCATION`, `SYSTEM` |
+| `type` | `String` | `TEXT`, `IMAGE`, `VIDEO`, `AUDIO`, `FILE`, `LOCATION`, `POLL`, `SYSTEM` |
 | `systemEvent` | `String?` | Mã sự kiện cho tin `SYSTEM` (VD: `"APPEARANCE_CHANGED"`) |
-| `text` | `String?` | Nội dung văn bản, tên tệp hoặc chú thích/địa chỉ vị trí (`null` khi đã thu hồi) |
+| `text` | `String?` | Nội dung văn bản, câu hỏi poll, tên tệp hoặc chú thích/địa chỉ vị trí (`null` khi đã thu hồi) |
+| `forwardedFrom` | `String?` | Tên nguồn chuyển tiếp (`1..80` ký tự) khi chuyển tiếp tin nhắn |
+| `pollData` | `Map?` | Dữ liệu bình chọn nhóm (`{ options: string[2..5], votes: { [uid]: number } }`, lưu JSON string ở Room v5) |
 | `mediaUrl` | `String?` | `secure_url` (cho media Phase 3 không qua proxy riêng tư) |
 | `fileName` | `String?` | Tên file gốc (cho `IMAGE`/`FILE`) |
 | `fileSize` | `long?` | Kích thước file (bytes) |
