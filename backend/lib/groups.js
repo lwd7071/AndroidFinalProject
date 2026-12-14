@@ -1,4 +1,4 @@
-import { authenticatedUid, isDocumentId, readJson, writeJson } from './http.js';
+import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
 
 const MAX_MEMBERS = 50;
 const nameOf = profile => typeof profile.get('displayName') === 'string'
@@ -20,7 +20,16 @@ function requestBody(body) {
   return { id, action, title, members: body.members };
 }
 
-const forbidden = { status: 403, code: 'GROUP_FORBIDDEN' };
+const errors = {
+  method: [405, 'METHOD_NOT_ALLOWED', 'Use POST for group operations.'],
+  unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
+  invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid group request payload.'],
+  forbidden: [403, 'GROUP_FORBIDDEN', 'You do not have permission for this group action.'],
+  conflict: [409, 'GROUP_ID_CONFLICT', 'This group ID already exists.'],
+  capacity: [409, 'GROUP_CAPACITY', 'Group member limit reached.'],
+  needsAdmin: [409, 'GROUP_NEEDS_ADMIN', 'Assign another admin before leaving the group.'],
+  unavailable: [503, 'TEMPORARY_UNAVAILABLE', 'Group service is temporarily unavailable.'],
+};
 
 async function changeGroup({ db, serverTimestamp }, uid, input) {
   const room = db.collection('conversations').doc(input.id);
@@ -29,14 +38,15 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
     const stored = snapshot.data();
     if (input.action === 'create') {
       if (stored) {
-        return stored.type === 'GROUP' && stored.createdBy === uid && stored.participantIds.includes(uid)
-          ? { id: input.id } : { status: 409, code: 'GROUP_ID_CONFLICT' };
+        const existingParticipants = Array.isArray(stored.participantIds) ? stored.participantIds : [];
+        return stored.type === 'GROUP' && stored.createdBy === uid && existingParticipants.includes(uid)
+          ? { id: input.id } : { error: errors.conflict };
       }
-      if (input.members.includes(uid)) return forbidden;
+      if (input.members.includes(uid)) return { error: errors.forbidden };
       const people = await readPeople(db, tx, uid, input.members);
-      if (!people) return forbidden;
+      if (!people) return { error: errors.forbidden };
       const self = await tx.get(db.collection('users').doc(uid));
-      if (!nameOf(self)) return forbidden;
+      if (!nameOf(self)) return { error: errors.forbidden };
       const [memberNames, memberAvatars] = memberFields([self, ...people]);
       tx.create(room, {
         id: input.id, type: 'GROUP', title: input.title, participantIds: [uid, ...input.members],
@@ -44,38 +54,41 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
       });
       return { id: input.id };
     }
-    if (stored?.type !== 'GROUP' || !stored.participantIds.includes(uid)) return forbidden;
+    // Chuẩn hóa schema nhóm cũ có thể thiếu adminIds.
+    const participants = Array.isArray(stored?.participantIds) ? stored.participantIds : [];
+    const admins = Array.isArray(stored?.adminIds) ? stored.adminIds : [];
+    if (stored?.type !== 'GROUP' || !participants.includes(uid)) return { error: errors.forbidden };
     if (input.action === 'get') {
-      const members = stored.participantIds.map(id => ({
-        id, name: stored.memberNames?.[id] ?? '', admin: stored.adminIds.includes(id), self: id === uid,
+      const members = participants.map(id => ({
+        id, name: stored.memberNames?.[id] ?? '', admin: admins.includes(id), self: id === uid,
       }));
-      return { id: input.id, name: stored.title, members, admin: stored.adminIds.includes(uid) };
+      return { id: input.id, name: typeof stored.title === 'string' ? stored.title : '', members, admin: admins.includes(uid) };
     }
-    if (input.action !== 'leave' && !stored.adminIds.includes(uid)) return forbidden;
+    if (input.action !== 'leave' && !admins.includes(uid)) return { error: errors.forbidden };
     if (input.action === 'rename') {
       tx.update(room, { title: input.title });
     } else if (input.action === 'add') {
-      const newIds = input.members.filter(id => !stored.participantIds.includes(id));
-      if (stored.participantIds.length + newIds.length > MAX_MEMBERS) {
-        return { status: 409, code: 'GROUP_CAPACITY' };
+      const newIds = input.members.filter(id => !participants.includes(id));
+      if (participants.length + newIds.length > MAX_MEMBERS) {
+        return { error: errors.capacity };
       }
       const profiles = await readPeople(db, tx, uid, newIds);
-      if (!profiles) return forbidden;
+      if (!profiles) return { error: errors.forbidden };
       const [names, avatars] = memberFields(profiles);
       tx.update(room, {
-        participantIds: [...stored.participantIds, ...newIds],
+        participantIds: [...participants, ...newIds],
         memberNames: { ...stored.memberNames, ...names },
         memberAvatars: { ...stored.memberAvatars, ...avatars },
       });
     } else if (input.action === 'promote') {
-      if (!stored.participantIds.includes(input.member)) return forbidden;
-      if (!stored.adminIds.includes(input.member)) tx.update(room, { adminIds: [...stored.adminIds, input.member] });
+      if (!participants.includes(input.member)) return { error: errors.forbidden };
+      if (!admins.includes(input.member)) tx.update(room, { adminIds: [...admins, input.member] });
     } else {
       const removed = input.action === 'leave' ? uid : input.member;
-      if (input.action === 'remove' && removed === uid) return forbidden;
-      const participantIds = stored.participantIds.filter(id => id !== removed);
-      const adminIds = stored.adminIds.filter(id => id !== removed);
-      if (participantIds.length && !adminIds.length) return { status: 409, code: 'GROUP_NEEDS_ADMIN' };
+      if (input.action === 'remove' && removed === uid) return { error: errors.forbidden };
+      const participantIds = participants.filter(id => id !== removed);
+      const adminIds = admins.filter(id => id !== removed);
+      if (participantIds.length && !adminIds.length) return { error: errors.needsAdmin };
       const memberNames = { ...stored.memberNames };
       const memberAvatars = { ...stored.memberAvatars };
       delete memberNames[removed];
@@ -106,18 +119,19 @@ export function createGroupsHandler(getFirebase) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
-      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED' });
+      return fail(response, errors.method);
     }
     try {
       const firebase = getFirebase();
       const uid = await authenticatedUid(request, firebase.auth);
-      if (!uid) return writeJson(response, 401, { code: 'UNAUTHENTICATED' });
+      if (!uid) return fail(response, errors.unauthorized);
       const input = requestBody(await readJson(request));
-      if (!input) return writeJson(response, 400, { code: 'INVALID_PAYLOAD' });
+      if (!input) return fail(response, errors.invalid);
       const result = await changeGroup(firebase, uid, input);
-      return writeJson(response, result.status ?? 200, result);
+      if (result.error) return fail(response, result.error);
+      return writeJson(response, 200, result);
     } catch {
-      return writeJson(response, 503, { code: 'TEMPORARY_UNAVAILABLE' });
+      return fail(response, errors.unavailable);
     }
   };
 }

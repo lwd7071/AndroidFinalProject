@@ -5,7 +5,7 @@
     android:minHeight="@dimen/compact_inbox_row"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:background="?attr/selectableItemBackground"
+    android:foreground="?attr/selectableItemBackground"
     android:focusable="true"
     android:screenReaderFocusable="true"
     android:paddingVertical="@dimen/spacing_4"

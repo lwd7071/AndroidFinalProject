@@ -25,16 +25,46 @@ public final class ChatViewModel extends ViewModel {
                           Integer rejectionHttpStatus, DemoAttachment attachment, long version,
                           Long editedAt, Long unsentAt, String replyToId, long createdAt,
                           String quoteText, boolean quoteUnsent, String systemActor,
-                          Long serverMicros, String recipientIds, int expectedReaders, List<String> readers, String reactions, Long pinnedAt, String senderName, String type) {
+                          Long serverMicros, String recipientIds, int expectedReaders, List<String> readers,
+                          String reactions, Long pinnedAt, String senderName, String type,
+                          String mediaUrl, String localMediaPath, String fileName, Long fileSize,
+                          String mimeType, Long durationMs, Double latitude, Double longitude) {
         Message(String id, String text, boolean outgoing, Status status, boolean confirmed,
                 Integer rejectionHttpStatus, DemoAttachment attachment) {
-            this(id, text, outgoing, status, confirmed, rejectionHttpStatus, attachment, 0, null, null, null, 0, null, false, null, null, null, 0, Collections.emptyList(), null, null, null, "TEXT");
+            this(id, text, outgoing, status, confirmed, rejectionHttpStatus, attachment, 0, null, null, null, 0,
+                    null, false, null, null, null, 0, Collections.emptyList(), null, null, null, "TEXT",
+                    null, null, null, null, null, null, null, null);
         }
         Message(String id, String text, boolean outgoing, Status status) {
             this(id, text, outgoing, status, false, null, null);
         }
+        Message(String id, String text, boolean outgoing, Status status, String type,
+                String mediaUrl, String fileName, Long fileSize, Long durationMs,
+                Double latitude, Double longitude) {
+            this(id, text, outgoing, status, true, null, null, 0, null, null, null, 0,
+                    null, false, null, null, null, 0, Collections.emptyList(), null, null, null, type,
+                    mediaUrl, null, fileName, fileSize, null, durationMs, latitude, longitude);
+        }
 
         boolean hasAttachment() { return unsentAt == null && ("IMAGE".equals(type) || "FILE".equals(type)); }
+
+        boolean isMedia() {
+            return unsentAt == null && ("IMAGE".equals(type) || "FILE".equals(type)
+                    || "AUDIO".equals(type) || "VIDEO".equals(type) || "LOCATION".equals(type));
+        }
+
+        String shareContent() {
+            if ("LOCATION".equals(type) && latitude != null && longitude != null) {
+                String mapLink = String.format(java.util.Locale.US,
+                        "https://maps.google.com/?q=%.6f,%.6f", latitude, longitude);
+                return text != null && !text.trim().isEmpty() ? text.trim() + " — " + mapLink : mapLink;
+            }
+            if (mediaUrl != null && (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://"))) {
+                return mediaUrl;
+            }
+            if (fileName != null && !fileName.trim().isEmpty()) return fileName.trim();
+            return text == null ? "" : text.trim();
+        }
     }
     public record Screen(String title, boolean found, boolean demo, List<Message> messages) {}
 
@@ -108,7 +138,9 @@ public final class ChatViewModel extends ViewModel {
                         row.serverConfirmed(), row.rejectionHttpStatus(), null, row.version(),
                         row.editedAt(), row.unsentAt(), row.replyToId(), row.createdAt(), row.quoteText(), row.quoteUnsent(),
                         "SYSTEM".equals(row.type()) ? row.senderName() : null,
-                        row.serverMicros(), row.recipientIds(), 0, Collections.emptyList(), row.reactions(), row.pinnedAt(), row.senderName(), row.type()));
+                        row.serverMicros(), row.recipientIds(), 0, Collections.emptyList(), row.reactions(), row.pinnedAt(),
+                        row.senderName(), row.type(), row.mediaUrl(), row.localMediaPath(), row.fileName(),
+                        row.fileSize(), row.mimeType(), row.durationMs(), row.latitude(), row.longitude()));
             }
             render();
         });
@@ -312,13 +344,23 @@ public final class ChatViewModel extends ViewModel {
         return new Message(message.id(), message.text(), message.outgoing(), status, message.confirmed(),
                 message.rejectionHttpStatus(), message.attachment(), message.version(), message.editedAt(),
                 message.unsentAt(), message.replyToId(), message.createdAt(), message.quoteText(), message.quoteUnsent(),
-                message.systemActor(), message.serverMicros(), message.recipientIds(), eligible, Collections.unmodifiableList(readers), message.reactions(), message.pinnedAt(), message.senderName(), message.type());
+                message.systemActor(), message.serverMicros(), message.recipientIds(), eligible, Collections.unmodifiableList(readers),
+                message.reactions(), message.pinnedAt(), message.senderName(), message.type(),
+                message.mediaUrl(), message.localMediaPath(), message.fileName(), message.fileSize(),
+                message.mimeType(), message.durationMs(), message.latitude(), message.longitude());
     }
 
     static List<Message> demoMessages(String id, boolean demo) {
         List<Message> rows = new ArrayList<>();
         if (!demo) return rows;
         if ("demo-group".equals(id)) {
+            // Demo Phase 3 media bubbles placed before demo attachments so existing bottom-stacked tests stay intact.
+            rows.add(new Message("demo-media-audio", "Ghi âm cuộc họp", false, Status.SENT,
+                    "AUDIO", null, "meeting-note.m4a", 96_000L, 14_000L, null, null));
+            rows.add(new Message("demo-media-video", "Demo giao diện", true, Status.SENT,
+                    "VIDEO", null, "convo-demo.mp4", 2_400_000L, 42_000L, null, null));
+            rows.add(new Message("demo-media-location", "Khu Công nghệ cao TP.HCM", false, Status.SENT,
+                    "LOCATION", null, null, null, null, 10.8411, 106.8099));
             for (DemoAttachment attachment : DemoAttachment.values()) {
                 rows.add(new Message("demo-attachment-" + attachment.name(), null, false,
                         Status.SENT, false, null, attachment));

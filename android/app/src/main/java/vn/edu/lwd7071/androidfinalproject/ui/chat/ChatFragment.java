@@ -106,19 +106,53 @@ public final class ChatFragment extends Fragment {
     }
 
     private void chooseChatAttachment() {
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.chat_attach)
-                .setItems(new CharSequence[]{getText(R.string.chat_send_image), getText(R.string.chat_send_file)},
-                        (dialog, selected) -> {
-                            if (selected == 0) imagePicker.launch(new String[]{"image/jpeg", "image/png", "image/webp"});
-                            else attachmentPicker.launch(new String[]{"*/*"});
-                        }).show();
+        var manager = getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(ChatAttachmentSheet.TAG) == null) {
+            new ChatAttachmentSheet().show(manager, ChatAttachmentSheet.TAG);
+        }
+    }
+
+    private void handleAttachmentAction(ChatAttachmentSheet.Action action) {
+        if (binding == null) return;
+        if (model.repository() == null || !model.repository().canDeliver()) {
+            attachmentFeedback(R.string.chat_attach_demo_unavailable);
+            return;
+        }
+        switch (action) {
+            case IMAGE -> imagePicker.launch(new String[]{"image/jpeg", "image/png", "image/webp"});
+            case FILE -> attachmentPicker.launch(new String[]{"*/*"});
+            case CAMERA, AUDIO, VIDEO, LOCATION -> attachmentFeedback(R.string.chat_attach_pending_integration);
+        }
     }
 
     private void openChatAttachment(ChatViewModel.Message message) {
-        if (model.repository() == null) return;
+        if ("LOCATION".equals(message.type())) {
+            if (message.latitude() != null && message.longitude() != null) {
+                Uri geo = Uri.parse(String.format(java.util.Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f",
+                        message.latitude(), message.longitude(), message.latitude(), message.longitude()));
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, geo));
+                } catch (ActivityNotFoundException missing) {
+                    attachmentFeedback(R.string.chat_map_unavailable);
+                }
+            } else attachmentFeedback(R.string.chat_media_error);
+            return;
+        }
+        if ("AUDIO".equals(message.type()) || "VIDEO".equals(message.type())) {
+            attachmentFeedback(R.string.chat_attach_pending_integration);
+            return;
+        }
+        if ("IMAGE".equals(message.type()) && message.localMediaPath() != null && !message.confirmed()) {
+            showLocalImagePreview(message.text(), message.localMediaPath());
+            return;
+        }
+        if (model.repository() == null || !message.confirmed()) {
+            attachmentFeedback(R.string.chat_media_error);
+            return;
+        }
         if ("FILE".equals(message.type())) {
             attachmentToSave = message.id();
-            attachmentDestination.launch(message.text());
+            attachmentDestination.launch(message.fileName() != null ? message.fileName() : message.text());
             return;
         }
         var view = binding;
@@ -145,16 +179,31 @@ public final class ChatFragment extends Fragment {
                         attachmentFeedback(R.string.chat_media_error);
                         return;
                     }
-                    var preview = new ImageView(requireContext());
-                    preview.setAdjustViewBounds(true);
-                    preview.setContentDescription(message.text());
-                    preview.setImageBitmap(bitmap);
-                    if (attachmentPreview != null) attachmentPreview.dismiss();
-                    attachmentPreview = new MaterialAlertDialogBuilder(requireContext()).setTitle(message.text())
-                            .setView(preview).setPositiveButton(android.R.string.ok, null).show();
+                    showImageDialog(message.text(), bitmap);
                 });
             });
         });
+    }
+
+    private void showLocalImagePreview(String title, String path) {
+        var file = new java.io.File(path);
+        if (!file.isFile()) {
+            attachmentFeedback(R.string.chat_media_error);
+            return;
+        }
+        var bitmap = BitmapFactory.decodeFile(file.getPath());
+        if (bitmap == null) attachmentFeedback(R.string.chat_media_error);
+        else showImageDialog(title, bitmap);
+    }
+
+    private void showImageDialog(String title, android.graphics.Bitmap bitmap) {
+        var preview = new ImageView(requireContext());
+        preview.setAdjustViewBounds(true);
+        preview.setContentDescription(title);
+        preview.setImageBitmap(bitmap);
+        if (attachmentPreview != null) attachmentPreview.dismiss();
+        attachmentPreview = new MaterialAlertDialogBuilder(requireContext()).setTitle(title)
+                .setView(preview).setPositiveButton(android.R.string.ok, null).show();
     }
 
     private void attachmentFeedback(int message) {
@@ -164,11 +213,14 @@ public final class ChatFragment extends Fragment {
     private void showMessageActions(ChatViewModel.Message message) {
         var labels = new java.util.ArrayList<CharSequence>();
         var actions = new java.util.ArrayList<Runnable>();
-        labels.add(getText(R.string.chat_copy));
-        actions.add(() -> copyMessage(message.text()));
-        labels.add(getText(R.string.chat_share));
-        actions.add(() -> shareMessage(message.text()));
-        if (message.confirmed() && message.unsentAt() == null) {
+        String shareText = message.shareContent();
+        if (!shareText.isEmpty()) {
+            labels.add(getText(R.string.chat_copy));
+            actions.add(() -> copyMessage(shareText));
+            labels.add(getText(R.string.chat_share));
+            actions.add(() -> shareMessage(shareText));
+        }
+        if (model.repository() != null && message.confirmed() && message.unsentAt() == null) {
             labels.add(getText(R.string.chat_hide));
             actions.add(() -> confirmHide(java.util.Collections.singletonList(message.id())));
             labels.add(getText(R.string.chat_select));
@@ -464,6 +516,11 @@ public final class ChatFragment extends Fragment {
                 binding.chatInput.setSelection(text.length());
             }
         });
+        getChildFragmentManager().setFragmentResultListener(ChatAttachmentSheet.REQUEST_KEY, getViewLifecycleOwner(),
+                (key, bundle) -> {
+                    String name = bundle.getString(ChatAttachmentSheet.RESULT_ACTION);
+                    if (name != null) handleAttachmentAction(ChatAttachmentSheet.Action.valueOf(name));
+                });
         binding.chatAttach.setOnClickListener(v -> chooseChatAttachment());
         binding.chatSend.setOnClickListener(v -> {
             model.send(binding.chatInput.getText() == null ? "" : binding.chatInput.getText().toString(), () -> {
@@ -485,7 +542,7 @@ public final class ChatFragment extends Fragment {
                     : screen.demo() && id.startsWith("demo-direct-") ? R.string.chat_demo_notice
                     : R.string.chat_unavailable);
             boolean enabled = model.composerAvailable();
-            binding.chatAttach.setVisibility(enabled && !screen.demo() && !BuildConfig.PHASE2_LOCAL_API
+            binding.chatAttach.setVisibility(enabled && !BuildConfig.PHASE2_LOCAL_API
                     ? View.VISIBLE : View.GONE);
             binding.chatNotice.setVisibility(enabled && !screen.demo() ? View.GONE : View.VISIBLE);
             binding.chatInput.setEnabled(enabled);

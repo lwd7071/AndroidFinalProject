@@ -57,6 +57,7 @@
     <string name="account_contact_info">%1$s\n%2$s</string>
     <string name="account_google">Continue with Google</string>
     <string name="account_google_configuration">Google sign-in is not configured for this build.</string>
+    <string name="account_google_no_credential">No Google account is available on this device. Sign in with email or add one in Settings.</string>
     <string name="account_google_failed">Could not sign in with Google. Try again or use email.</string>
     <string name="account_google_conflict">This email already has an account. Sign in with the method you used before.</string>
     <string name="auth_login_subtitle">Sign in to continue messaging</string>

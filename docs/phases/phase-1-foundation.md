@@ -23,3 +23,9 @@ Không đưa Firebase Admin private key vào Android/repo. Firebase Spark dùng 
 - **Đạt các ca Phase 1 đã chạy** trên mã ứng dụng `8afbee9`. Pixel API 36 với Firebase Auth và Firestore Emulator qua 12/12 bài, gồm 7 ca tài khoản, 4 ca Room và 1 ca kết nối Firebase. Smoke Auth/Firestore qua 1/1. Build APK debug và APK kiểm thử, 25 unit test Android và lint đều qua, lint còn 46 cảnh báo.
 - Hai ca Hồ sơ ban đầu vấp assertion của layout cũ. Đã cập nhật bài test để đo hàng thao tác tối thiểu 52 dp theo UI_SPEC và xác nhận tên, SĐT trực tiếp trên Hồ sơ sau khi lưu. Chạy lại cả nhóm Phase 1 qua 12/12.
 - TV3 đã ghi nhận luồng hai tài khoản trên Firebase dùng chung trước lượt này. Đợt 10/12 dùng tài khoản mẫu cục bộ và không chạy lại đăng nhập Google trên Firebase thật. [Nhật ký TV3](../progress/TV3.md#2026-12-07--kết-quả-chạy-lại-phase-1-và-phase-2)
+
+## Nghiệm thu lại ngày 14/12/2026
+
+- **Đạt các ca Phase 1 đã chạy** trên working tree hiện tại sau đồng bộ đặc tả `ROLLBACK_INCOMPLETE` / preflight `Source.SERVER` trong `SPEC.md`, xử lý `NoCredentialException` tại `AccountFragment` và giảm overdraw ở Danh bạ/Hồ sơ.
+- **Kết quả kiểm thử:** Smoke `backend/smoke/accounts.mjs` đạt **1/1**, Firestore Rules qua **13/13** (tổng `npm test` **42/42**), Android unit test qua **27/27**, Android Lint đạt **0 lỗi / 56 cảnh báo** (hết `CredentialManagerMisuse` và overdraw màn Danh bạ/Hồ sơ). Trên `Pixel_API_36` với Firebase Auth & Firestore Emulator (`-PuseFirebaseEmulators=true`), nhóm `AccountsSmokeTest` (8), `ChatDatabaseTest` (4), `ChatMigrationTest` (3) và `FirebaseFoundationTest` (1) qua **16/16**.
+- **Giới hạn môi trường:** Lượt 14/12 chạy hoàn toàn trên Firebase Emulators cục bộ, chưa chạy lại đăng nhập Google và luồng hai tài khoản trên Firebase thật.

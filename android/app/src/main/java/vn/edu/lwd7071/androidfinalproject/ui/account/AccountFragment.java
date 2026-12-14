@@ -18,6 +18,7 @@ import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
@@ -368,6 +369,7 @@ public final class AccountFragment extends Fragment {
             case "CONTACT_EXISTS" -> status(R.string.account_contact_exists);
             case "ROLLBACK_INCOMPLETE" -> status(R.string.account_rollback);
             case "GOOGLE_SIGN_IN_CONFIGURATION" -> status(R.string.account_google_configuration);
+            case "GOOGLE_SIGN_IN_NO_CREDENTIAL" -> status(R.string.account_google_no_credential);
             case "GOOGLE_SIGN_IN_FAILED" -> status(R.string.account_google_failed);
             case "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL", "ERROR_CREDENTIAL_ALREADY_IN_USE" ->
                     status(R.string.account_google_conflict);
@@ -429,6 +431,8 @@ public final class AccountFragment extends Fragment {
                         cancelGooglePicker = null;
                         if (error instanceof GetCredentialCancellationException) {
                             callback.onResult(new ApiResult.Success<>(null));
+                        } else if (error instanceof NoCredentialException) {
+                            callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_NO_CREDENTIAL", null));
                         } else callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
                     }
                 });

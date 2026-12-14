@@ -9,6 +9,7 @@ const errors = {
   invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid message payload.'],
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
   forbidden: [403, 'NOT_PARTICIPANT', 'You cannot send messages to this conversation.'],
+  profileRequired: [403, 'PROFILE_REQUIRED', 'Complete your profile before sending messages.'],
   conflict: [409, 'CLIENT_ID_CONFLICT', 'This clientId already belongs to a different message.'],
   mediaThrottle: [429, 'ATTACHMENT_RATE_LIMITED', 'Please wait before sending another attachment.'],
   unavailable: [503, 'TEMPORARY_UNAVAILABLE', 'Message service is temporarily unavailable.'],
@@ -82,7 +83,7 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       if (!target.exists || target.get('unsentAt') || target.get('type') === 'SYSTEM') return { error: errors.invalid };
     }
     const senderName = profileName(await tx.get(users.doc(senderId)));
-    if (!senderName) return { error: errors.forbidden };
+    if (!senderName) return { error: errors.profileRequired };
 
     const stamp = serverTimestamp();
     const preview = { lastMessageText: text, lastMessageType: type, lastMessageSenderId: senderId, lastMessageAt: stamp, lastMessageId: clientId };
@@ -186,7 +187,7 @@ async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
   if (failed) logger.warn('Message push partially or fully failed', { failed });
 }
 
-export function createMessageHandler(getFirebase, logger = console, getCloud = () => null) {
+export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {}) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
@@ -219,11 +220,13 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
       const data = { conversationId: payload.conversationId, clientId: payload.clientId };
       let timestamp = result.timestamp;
       if (result.created) {
-        const [saved] = await Promise.all([
-          result.message.get(),
-          notifyRecipients(firebase, result.recipientIds, data, logger).catch(() => logger.warn('Message push failed')),
-        ]);
+        const saved = await result.message.get();
         timestamp = saved.get('createdAt');
+        if (result.recipientIds.length) {
+          // Đẩy FCM nền qua waitUntil trên Vercel, không chặn HTTP 200 sau khi Firestore đã commit.
+          schedule(notifyRecipients(firebase, result.recipientIds, data, logger)
+            .catch(() => logger.warn('Message push failed')));
+        }
       }
       writeJson(response, 200, { ...data, createdAtEpochMs: Math.floor(timestamp.toMillis()), created: result.created });
     } catch (error) {

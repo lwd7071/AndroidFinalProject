@@ -57,6 +57,7 @@
     <string name="account_contact_info">%1$s\n%2$s</string>
     <string name="account_google">Tiếp tục với Google</string>
     <string name="account_google_configuration">Bản cài đặt này chưa có cấu hình đăng nhập Google.</string>
+    <string name="account_google_no_credential">Không tìm thấy tài khoản Google khả dụng trên thiết bị. Hãy đăng nhập bằng email hoặc thêm trong Cài đặt.</string>
     <string name="account_google_failed">Không thể đăng nhập bằng Google. Hãy thử lại hoặc dùng email.</string>
     <string name="account_google_conflict">Email này đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.</string>
     <string name="auth_login_subtitle">Đăng nhập để tiếp tục trò chuyện</string>

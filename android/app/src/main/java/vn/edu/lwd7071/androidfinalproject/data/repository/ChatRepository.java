@@ -179,7 +179,10 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                         "SENDING".equals(row.status()) && row.retryCount() == 0 ? "PENDING" : row.status(),
                         row.serverOrderMicros() != null,
                         row.rejectionHttpStatus(), row.version(), row.editedAt(), row.unsentAt(), row.replyToId(), row.createdAt(),
-                        entry.quoteText(), entry.quoteUnsentAt() != null, row.senderName(), row.serverOrderMicros(), row.recipientIds(), row.reactions(), row.pinnedAt()));
+                        entry.quoteText(), entry.quoteUnsentAt() != null, row.senderName(), row.serverOrderMicros(),
+                        row.recipientIds(), row.reactions(), row.pinnedAt(),
+                        row.mediaUrl(), row.localMediaPath(), row.fileName(), row.fileSize(),
+                        row.mimeType(), row.durationMs(), row.latitude(), row.longitude()));
             }
             return messages;
         });
