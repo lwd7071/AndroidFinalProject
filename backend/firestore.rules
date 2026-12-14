@@ -90,6 +90,14 @@ service cloud.firestore {
         && getAfter(userPath(resource.data.uid)).data.phone != phone;
     }
 
+    match /presence/{uid} {
+      allow get: if signedIn();
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['online', 'lastSeenAt'])
+        && request.resource.data.online is bool
+        && request.resource.data.lastSeenAt == request.time;
+    }
+
     match /conversations/{conversationId} {
       allow get, list: if signedIn() && request.auth.uid in resource.data.participantIds;
       allow update: if signedIn() && request.auth.uid in resource.data.participantIds
