@@ -1,7 +1,18 @@
 # Tiến độ TV4 — Media, Maps, Vercel API
 
-## 2026-12-09 - Phase 2 - Nghiệm thu backend sau PR #17
+## 2026-12-09 — Phase 3 — API ảnh và tệp riêng tư qua Vercel và Cloudinary
 
+- **Trạng thái:** Đã merge vào `dev` qua [PR #20](https://github.com/lwd7071/AndroidFinalProject/pull/20) (`30b9ef9`) và [PR #23](https://github.com/lwd7071/AndroidFinalProject/pull/23) (`849a421`).
+- **Đã làm:** Bổ sung `backend/api/chat-media.js` và `backend/lib/chat-media.js` xử lý upload và kiểm tra quyền tải ảnh/tệp riêng tư trong Chat qua Vercel với Cloudinary `authenticated` (giới hạn 3 MiB), cập nhật `backend/lib/messages.js` và `backend/lib/message-actions.js`. Sửa bảo toàn phần mở rộng tên tệp trên Cloudinary ở [PR #23](https://github.com/lwd7071/AndroidFinalProject/pull/23).
+- **Bằng chứng:** [PR #20](https://github.com/lwd7071/AndroidFinalProject/pull/20) (`116b32c`), [PR #23](https://github.com/lwd7071/AndroidFinalProject/pull/23) (`bcc8e0a`), [hợp đồng ảnh/tệp riêng tư](../../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat).
+- **Kiểm thử:** Mở rộng `backend/test/messages-api.test.js` cho luồng ảnh/tệp riêng tư và đuôi tệp Cloudinary; đợt hồi quy ngày 10/12 đạt 38/38 bài backend (13 Firestore Rules và 25 API).
+- **Còn lại / vướng mắc:** Camera `FileProvider`, `AudioRecorder`/`AudioPlayer`, Media3, `LocationMapFragment`, `ACTION_DIAL` và kiểm thử biên (file quá dung lượng, URI bị thu hồi, audio <1s, quyền camera/location bị từ chối) theo [Phase 3](../phases/phase-3-media-and-release.md).
+- **Bàn giao / cần phối hợp:** TV1/TV3 tích hợp endpoint `chat-media` cho outbox và UI bubble; TV2 phối hợp cấu hình upload avatar.
+
+## 2026-12-09 — Phase 2 — Nghiệm thu backend sau PR #17
+
+- **Trạng thái:** Đã merge vào `dev` qua [PR #19](https://github.com/lwd7071/AndroidFinalProject/pull/19) (`b52f031`).
+- **Bằng chứng:** [PR #19](https://github.com/lwd7071/AndroidFinalProject/pull/19), commits `cfb48a5`..`a0efb60`.
 - **Mã đối chiếu** [PR #17 đã merge](https://github.com/lwd7071/AndroidFinalProject/pull/17) tại `4ae65ad`. `dev` tại `44cebff` có cùng Firestore Rules. [Rules theo commit](https://github.com/lwd7071/AndroidFinalProject/blob/4ae65ad7be18c194fa2683303ccdc2a2c722c0c2/backend/firestore.rules) có SHA-256 `0a6fd708e29c4d828df33df92e0f9e6061f7a8599e06aa3880c615fcfa5ae988`.
 - **Đã kiểm tra** Chạy `node --test backend/test/messages-api.test.js backend/test/wallpaper-api.test.js` trên commit merge. 19/19 test mô phỏng đạt, gồm gửi lại cùng `clientId`, chặn người ngoài nhóm, cấm thành viên đã rời gửi lại và chỉ chọn token người nhận.
 - **URL bàn giao cho TV1** [`https://convo-api-delta.vercel.app`](https://convo-api-delta.vercel.app). `POST /api/messages` đã chạy lại sau khi xử lý lỗi runtime `ERR_REQUIRE_ESM`. Request thiếu hoặc dùng ID token không hợp lệ trả `401`.
@@ -11,7 +22,9 @@
 - **FCM trên máy ảo API 37** Đạt ca DIRECT với bản APK debug gốc. Đưa Convo xuống nền, gửi tin mới qua API Vercel bằng tài khoản thử. Android đăng thông báo Convo có tag trùng `clientId` `3158a1c3-598b-4dfa-9dc8-d34e77e97e5c`. Chạm thông báo mở đúng cuộc trò chuyện và thấy tin vừa gửi. Lần này sử dụng một máy ảo làm thiết bị nhận và API làm thiết bị gửi.
 - **Chạy lại smoke test** Dùng GROUP thử có A và B là thành viên, C ở ngoài. Để B chạy nền và cho phép thông báo. Đặt `TV4_API_BASE_URL` thành origin đã xác nhận, `TV4_GROUP_ID` thành ID của nhóm, đặt các Firebase ID token ngắn hạn của A/B/C lần lượt vào `TV4_SENDER_ID_TOKEN`, `TV4_RECIPIENT_ID_TOKEN`, `TV4_OUTSIDER_ID_TOKEN` trên phiên chạy cục bộ. Chạy `node backend/smoke/phase2-https.mjs` từ gốc repo. Script kiểm tra 401 thiếu token, 403 với C, một tin sau hai lần gửi, B đọc được tin và C bị Rules từ chối. Ghi bằng chứng thiết bị B nhận đúng một thông báo và A/C không nhận. Không đưa token vào PR hoặc log.
 
-## 2026-12-07 - Phase 2 - API gửi TEXT
+## 2026-12-07 — Phase 2 — API gửi TEXT
+
+- **Trạng thái:** Đã merge vào `dev` qua [PR #15](https://github.com/lwd7071/AndroidFinalProject/pull/15) (`7283275`).
 
 - **Đã làm:** Thêm `POST /api/messages` bằng Firebase Admin SDK. Xác thực ID token và quyền thành viên, tạo DIRECT cùng tin đầu trong transaction, cập nhật `lastMessage*` theo thời gian Firestore và giữ nguyên biên nhận khi retry cùng `clientId`.
 - **FCM:** Sau commit, gửi `{conversationId, clientId}` đến token thiết bị của các thành viên còn lại. Lỗi đọc thiết bị hoặc gửi FCM được ghi log, tin đã lưu vẫn thành công.
