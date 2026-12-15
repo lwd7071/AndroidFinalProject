@@ -5,12 +5,14 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.CustomCredential;
@@ -26,6 +28,7 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputLayout;
@@ -56,6 +59,8 @@ public final class AccountFragment extends Fragment {
         vm = new ViewModelProvider(this).get(AccountViewModel.class);
         if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
             applyAuthAppearance(screen == R.id.registerFragment);
+        } else if (screen == R.id.editProfileFragment || screen == R.id.completeProfileFragment) {
+            applyProfileAppearance(screen == R.id.completeProfileFragment);
         }
         var container = ((ChatApplication) requireActivity().getApplication()).container();
         FirebaseAccounts accounts;
@@ -243,6 +248,122 @@ public final class AccountFragment extends Fragment {
         setTopMargin(binding.accountStatus, gap4);
         setTopMargin(binding.accountPrimary, gap20);
         setTopMargin(binding.accountSecondary, gap12);
+    }
+
+    // Thiết kế lại màn Edit Profile / Complete Profile theo Convo Design System & UI/UX Pro Max.
+    private void applyProfileAppearance(boolean complete) {
+        var context = requireContext();
+        var resources = getResources();
+        var dm = resources.getDisplayMetrics();
+
+        // Nền canvas liền mạch với Toolbar ở cả Light và Dark mode.
+        binding.getRoot().setBackgroundColor(ContextCompat.getColor(context, R.color.convo_canvas));
+
+        // Header căn giữa gồm avatar 72dp (đồng bộ ProfileFragment) và email badge.
+        binding.profileHeader.setGravity(Gravity.CENTER_HORIZONTAL);
+        binding.profileHeader.setPadding(0, dp(8), 0, dp(4));
+
+        int avatarSize = resources.getDimensionPixelSize(R.dimen.compact_profile_avatar);
+        var avatarParams = binding.accountAvatar.getLayoutParams();
+        avatarParams.width = avatarSize;
+        avatarParams.height = avatarSize;
+        binding.accountAvatar.setLayoutParams(avatarParams);
+        binding.accountAvatar.setBackgroundResource(R.drawable.avatar_default);
+        binding.accountAvatar.setImageResource(R.drawable.ic_profile);
+        int avatarPad = dp(20);
+        binding.accountAvatar.setPadding(avatarPad, avatarPad, avatarPad, avatarPad);
+        int onPrimaryContainer = MaterialColors.getColor(
+                binding.accountAvatar, com.google.android.material.R.attr.colorOnPrimaryContainer);
+        ImageViewCompat.setImageTintList(binding.accountAvatar, ColorStateList.valueOf(onPrimaryContainer));
+
+        // Email hiển thị dạng pill gọn gàng, vẫn giữ nguyên text email cho accessibility & smoke tests.
+        var infoParams = (ViewGroup.MarginLayoutParams) binding.accountInfo.getLayoutParams();
+        infoParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        infoParams.topMargin = complete ? 0 : dp(12);
+        binding.accountInfo.setLayoutParams(infoParams);
+        binding.accountInfo.setGravity(Gravity.CENTER);
+        binding.accountInfo.setBackgroundResource(R.drawable.bg_profile_email_pill);
+        binding.accountInfo.setPadding(dp(14), dp(6), dp(14), dp(6));
+        binding.accountInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        binding.accountInfo.setTextColor(ContextCompat.getColor(context, R.color.convo_secondary));
+
+        // Nhóm các trường thông tin vào card bề mặt nổi (@drawable/bg_convo_settings).
+        show(binding.profileSectionLabel, true);
+        binding.profileFormCard.setBackgroundResource(R.drawable.bg_convo_settings);
+        int cardPad = resources.getDimensionPixelSize(R.dimen.spacing_16);
+        binding.profileFormCard.setPadding(cardPad, cardPad, cardPad, cardPad);
+        setTopMargin(binding.profileFormCard, resources.getDimensionPixelSize(R.dimen.spacing_8));
+
+        var outline = AppCompatResources.getColorStateList(context, R.color.convo_login_outline);
+        var hint = AppCompatResources.getColorStateList(context, R.color.convo_login_hint);
+        var secondary = ContextCompat.getColorStateList(context, R.color.convo_secondary);
+        int radius = resources.getDimensionPixelSize(R.dimen.login_input_radius);
+        int textColor = ContextCompat.getColor(context, R.color.convo_text);
+        int mutedColor = ContextCompat.getColor(context, R.color.convo_muted);
+
+        for (TextInputLayout field : new TextInputLayout[]{binding.fieldName, binding.fieldPhone}) {
+            field.setBoxBackgroundColor(mutedColor);
+            field.setBoxStrokeColorStateList(outline);
+            field.setBoxStrokeWidthResource(R.dimen.login_input_outline);
+            field.setBoxStrokeWidthFocusedResource(R.dimen.login_input_outline_focused);
+            field.setBoxCornerRadii(radius, radius, radius, radius);
+            field.setDefaultHintTextColor(hint);
+            field.setHintTextColor(hint);
+            field.setHelperTextColor(secondary);
+            if (field.getEditText() != null) field.getEditText().setTextColor(textColor);
+        }
+        setTopMargin(binding.fieldName, 0);
+        setTopMargin(binding.fieldPhone, resources.getDimensionPixelSize(R.dimen.spacing_16));
+
+        // Gắn autofill, luồng Next -> Done trên bàn phím và inline validation khi blur.
+        binding.inputName.setAutofillHints(View.AUTOFILL_HINT_NAME);
+        binding.inputName.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        binding.inputName.setNextFocusForwardId(R.id.input_phone);
+        binding.inputName.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus && binding != null && binding.inputName.length() > 0) {
+                validate(binding.fieldName, !text(binding.fieldName).trim().isEmpty(), R.string.account_invalid_name);
+            }
+        });
+
+        binding.inputPhone.setAutofillHints(View.AUTOFILL_HINT_PHONE);
+        binding.inputPhone.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        binding.inputPhone.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus && binding != null && !text(binding.fieldPhone).trim().isEmpty()) {
+                validate(binding.fieldPhone, Validators.normalizePhone(text(binding.fieldPhone)) != null,
+                        R.string.account_invalid_phone);
+            }
+        });
+        binding.inputPhone.setOnEditorActionListener((v, id, event) -> {
+            if (id != EditorInfo.IME_ACTION_DONE) return false;
+            if (binding.accountPrimary.isEnabled()) binding.accountPrimary.performClick();
+            return true;
+        });
+
+        // Nút Save / Continue chuẩn touch target 52dp, bo góc 14dp đồng bộ Convo.
+        int primaryHeight = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 52, dm));
+        binding.accountPrimary.setCornerRadius(radius);
+        binding.accountPrimary.setMinHeight(primaryHeight);
+        binding.accountPrimary.setBackgroundTintList(
+                AppCompatResources.getColorStateList(context, R.color.convo_login_button_background));
+        binding.accountPrimary.setTextColor(
+                AppCompatResources.getColorStateList(context, R.color.convo_login_button_text));
+
+        setTopMargin(binding.accountStatus, resources.getDimensionPixelSize(R.dimen.spacing_8));
+        setTopMargin(binding.accountPrimary, resources.getDimensionPixelSize(R.dimen.spacing_20));
+
+        if (complete) {
+            binding.accountSecondary.setStrokeWidth(0);
+            binding.accountSecondary.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+            int errorColor = MaterialColors.getColor(
+                    binding.accountSecondary, androidx.appcompat.R.attr.colorError);
+            binding.accountSecondary.setTextColor(errorColor);
+            setTopMargin(binding.accountSecondary, resources.getDimensionPixelSize(R.dimen.spacing_8));
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
     }
 
     private static void setTopMargin(View view, int topMargin) {

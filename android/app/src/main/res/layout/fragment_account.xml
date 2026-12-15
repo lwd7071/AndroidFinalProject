@@ -18,41 +18,55 @@
                 android:layout_marginBottom="@dimen/spacing_24"
                 android:textColor="@color/convo_secondary" android:textSize="@dimen/compact_body"
                 android:visibility="gone" />
-            <ImageView android:id="@+id/account_avatar" android:layout_width="64dp" android:layout_height="64dp"
-                android:src="@drawable/avatar_default" android:importantForAccessibility="no" android:visibility="gone" />
-            <TextView android:id="@+id/account_info" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:paddingVertical="12dp" android:visibility="gone" />
+            <LinearLayout android:id="@+id/profile_header"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <ImageView android:id="@+id/account_avatar" android:layout_width="64dp" android:layout_height="64dp"
+                    android:src="@drawable/avatar_default" android:importantForAccessibility="no" android:visibility="gone" />
+                <TextView android:id="@+id/account_info" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:paddingVertical="12dp" android:visibility="gone" />
+            </LinearLayout>
+            <TextView android:id="@+id/profile_section_label"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_20" android:paddingStart="12dp" android:paddingEnd="12dp"
+                android:text="@string/profile_info_section" android:accessibilityHeading="true"
+                android:fontFamily="sans-serif-medium" android:textSize="@dimen/compact_title"
+                android:textColor="@color/convo_text" android:visibility="gone" />
             <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/search_by_name"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:minHeight="48dp" android:text="@string/account_search_name" android:visibility="gone" />
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_name"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_name" android:visibility="gone">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_name"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPersonName" />
-            </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_email"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_email" android:visibility="gone">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_email"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textEmailAddress" />
-            </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_phone"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_phone"
-                android:visibility="gone" app:helperText="@string/account_phone_example">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_phone"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="phone" />
-            </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_password"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_password"
-                android:visibility="gone" app:endIconMode="password_toggle">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_password" android:saveEnabled="false"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" />
-            </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_new_password"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_new_password"
-                android:visibility="gone" app:endIconMode="password_toggle">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_new_password" android:saveEnabled="false"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" />
-            </com.google.android.material.textfield.TextInputLayout>
+            <LinearLayout android:id="@+id/profile_form_card"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_name"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_name" android:visibility="gone">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_name"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPersonName" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_email"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_email" android:visibility="gone">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_email"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textEmailAddress" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_phone"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_phone"
+                    android:visibility="gone" app:helperText="@string/account_phone_example">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_phone"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="phone" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_password"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_password"
+                    android:visibility="gone" app:endIconMode="password_toggle">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_password" android:saveEnabled="false"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/field_new_password"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/account_new_password"
+                    android:visibility="gone" app:endIconMode="password_toggle">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_new_password" android:saveEnabled="false"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
             <TextView android:id="@+id/account_status" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite" android:textColor="?attr/colorError" android:visibility="gone" />
             <ProgressBar android:id="@+id/account_progress" style="?android:attr/progressBarStyleSmall"
