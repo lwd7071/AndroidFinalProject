@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bóng mềm phía dưới bé bong bóng tạo độ nổi -->
+    <path
+        android:fillColor="#261B2A4A"
+        android:pathData="M37,71.5 A16,3.2 0 1,0 69,71.5 A16,3.2 0 1,0 37,71.5 Z" />
+
+    <!-- Ngôi sao lấp lánh nhỏ góc trên trái -->
+    <path
+        android:fillColor="#FFF3B0"
+        android:pathData="M33,31.5 Q33.4,35.1 37,35.5 Q33.4,35.9 33,39.5 Q32.6,35.9 29,35.5 Q32.6,35.1 33,31.5 Z" />
+    <path
+        android:fillColor="#CCFFFFFF"
+        android:pathData="M40.5,31 A1.4,1.4 0 1,0 40.5,33.8 A1.4,1.4 0 1,0 40.5,31 Z" />
+
+    <!-- Bong bóng mini vàng phô mai nổi ở góc trên phải -->
+    <path
+        android:fillColor="#FFD93D"
+        android:pathData="M69.5,30 A8.5,8.5 0 1,0 69.5,47 A8.5,8.5 0 1,0 69.5,30 Z" />
+    <!-- Ngôi sao 4 cánh trắng trong bong bóng vàng phô mai -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M69.5,33.6 Q70.1,37.9 74.4,38.5 Q70.1,39.1 69.5,43.4 Q68.9,39.1 64.6,38.5 Q68.9,37.9 69.5,33.6 Z" />
+
+    <!-- Bé bong bóng chat mũm mĩm (nằm gọn trong safe zone 66dp) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45,39 L58,39 C66.28,39 73,45.72 73,54 L73,55 C73,63.28 66.28,70 58,70 L44.5,70 L33.2,74.7 C31.7,75.3 30.3,73.9 30.9,72.4 L33.6,65.9 C31.3,63.1 30,59.2 30,55 L30,54 C30,45.72 36.72,39 45,39 Z" />
+
+    <!-- Đôi má hồng đào phúng phính -->
+    <path
+        android:fillColor="#FF9EB5"
+        android:pathData="M36.2,58.2 A3.4,2.1 0 1,0 43.0,58.2 A3.4,2.1 0 1,0 36.2,58.2 Z" />
+    <path
+        android:fillColor="#FF9EB5"
+        android:pathData="M60.0,58.2 A3.4,2.1 0 1,0 66.8,58.2 A3.4,2.1 0 1,0 60.0,58.2 Z" />
+
+    <!-- Đôi mắt tròn long lanh -->
+    <path
+        android:fillColor="#1B2A4A"
+        android:pathData="M43.5,49.8 A3.2,3.2 0 1,0 43.5,56.2 A3.2,3.2 0 1,0 43.5,49.8 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44.6,50.8 A1.1,1.1 0 1,0 44.6,53.0 A1.1,1.1 0 1,0 44.6,50.8 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42.2,53.8 A0.55,0.55 0 1,0 42.2,54.9 A0.55,0.55 0 1,0 42.2,53.8 Z" />
+
+    <path
+        android:fillColor="#1B2A4A"
+        android:pathData="M59.5,49.8 A3.2,3.2 0 1,0 59.5,56.2 A3.2,3.2 0 1,0 59.5,49.8 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60.6,50.8 A1.1,1.1 0 1,0 60.6,53.0 A1.1,1.1 0 1,0 60.6,50.8 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58.2,53.8 A0.55,0.55 0 1,0 58.2,54.9 A0.55,0.55 0 1,0 58.2,53.8 Z" />
+
+    <!-- Nụ cười cute bo tròn -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48.2,57.4 Q51.5,61.6 54.8,57.4"
+        android:strokeColor="#1B2A4A"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+</vector>
