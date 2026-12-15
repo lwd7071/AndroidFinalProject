@@ -25,7 +25,7 @@ public final class DemoAttachmentDialog extends DialogFragment {
                 .setPositiveButton(android.R.string.ok, null);
         if (attachment == DemoAttachment.MISSING_PHOTO) return builder.setMessage(attachment.detail).create();
 
-        var preview = DialogDemoAttachmentBinding.inflate(LayoutInflater.from(builder.getContext()));
+        var preview = DialogDemoAttachmentBinding.inflate(getLayoutInflater());
         if (attachment == DemoAttachment.PHOTO) {
             preview.demoAttachmentImage.setImageResource(attachment.image);
             preview.demoAttachmentImage.setVisibility(View.VISIBLE);

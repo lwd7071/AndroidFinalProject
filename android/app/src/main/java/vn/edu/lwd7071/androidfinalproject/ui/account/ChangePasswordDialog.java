@@ -25,7 +25,7 @@ public final class ChangePasswordDialog extends DialogFragment {
     private TextWatcher watcher;
 
     @NonNull @Override public Dialog onCreateDialog(Bundle savedInstanceState) {
-        binding = FragmentAccountBinding.inflate(LayoutInflater.from(requireContext()));
+        binding = FragmentAccountBinding.inflate(getLayoutInflater());
         binding.fieldPassword.setVisibility(View.VISIBLE);
         binding.fieldPassword.setHint(getString(R.string.account_current_password));
         binding.fieldNewPassword.setVisibility(View.VISIBLE);
