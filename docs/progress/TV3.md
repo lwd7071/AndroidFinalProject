@@ -1,5 +1,20 @@
 # Tiến độ TV3 — UI, Inbox, Chat, Group
 
+## 2026-12-15 — Nâng cấp Media3 / Google Maps / Glide, Espresso Telegram và tối ưu UI Lint
+
+- **Trạng thái:** Hoàn thành trên working tree nhánh `dev` (sẵn sàng commit/push).
+- **Đã làm:**
+  - **`LocationMapFragment` (`SupportMapFragment` + fallback an toàn):** nhúng Google Maps `SupportMapFragment` vào `location_map_container` (gắn marker + zoom 15f, không xin quyền vị trí) khi có `MAPS_API_KEY` hợp lệ và Play Services sẵn sàng; giữ nguyên fallback card + nút **Mở bằng Bản đồ** (`geo:` bọc `ActivityNotFoundException`) khi thiếu key. Bổ sung `MaterialDivider` và icon vị trí cho nút hành động.
+  - **`VideoPlayerFragment` (Media3 `ExoPlayer` + `PlayerView`):** thay `VideoView` + `SeekBar` thủ công bằng `androidx.media3.exoplayer.ExoPlayer` và `PlayerView` (`app:resize_mode="fit"`, `app:use_controller="true"`), giữ `playWhenReady = false` khi mở, lưu/khôi phục `positionMs` dạng `long` qua `VideoPlayerViewModel` (`SavedStateHandle`) và giải phóng player trong `onStop()`/`onDestroyView()`.
+  - **`ImageViewerFragment` (Glide `5.0.5`):** chuyển nạp ảnh (`DRAWABLE`, `URI`, `LOCAL_FILE`, `byte[]` từ `ChatRepository.downloadAttachment`) sang `Glide.with(this).fitCenter()` kèm `RequestListener` điều khiển Loading/Error/Retry, loại bỏ giải mã `BitmapFactory` thủ công.
+  - **Kiểm thử TDD & Espresso:** bổ sung unit test cho `LocationMapFragmentTest` (`hasValidApiKey`, `isValidCoordinates`), `VideoPlayerViewModelTest` (`isSupportedStreamScheme`, `clampResumePosition`), `ImageViewerFragmentTest` (`resolveSource`) và bộ UI test `TelegramFeaturesEspressoTest` (4 chip thư mục Inbox, Reply composer + Hủy, Forward target sheet, Mention `@` trong nhóm).
+  - **Tối ưu UI Lint & i18n:** xử lý `Overdraw` ở `activity_main.xml`, `SetTextI18n` ở `ChatFragment` và `MessageAdapter` (thêm `chat_mention_item`, `chat_delivery_timestamp` đủ EN/VI), `UseGetLayoutInflater` ở `ChangePasswordDialog` / `DemoAttachmentDialog`, `ButtonOrder` ở `fragment_chat.xml`.
+- **Kiểm thử:**
+  - Android JVM Unit Tests: `./gradlew.bat :app:testDebugUnitTest` — **47/47 PASS**.
+  - Android Lint & APK builds: `./gradlew.bat :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest` — **BUILD SUCCESSFUL (0 lỗi)**.
+  - i18n EN/VI: khớp 100% (`values/strings.xml` 225 key / `values-vi/strings.xml` 224 key, trừ `app_name`).
+- **Ghi chú:** Bộ `TelegramFeaturesEspressoTest` đã biên dịch và đóng gói `assembleDebugAndroidTest` thành công; cần cắm lại thiết bị thật qua USB ADB để chạy trực tiếp `connectedDebugAndroidTest -PdemoInbox=true`.
+
 ## 2026-12-14 — Bổ sung 8 tính năng kiểu Telegram (Nhóm 1 & Nhóm 2) theo TDD + UI/UX Pro Max
 
 - **Trạng thái:** Hoàn thành toàn bộ 8 tính năng trên `dev`, đã kiểm thử hồi quy và đồng bộ `SPEC.md`, `CONTRACTS.md`, `UI_SPEC.md`.
