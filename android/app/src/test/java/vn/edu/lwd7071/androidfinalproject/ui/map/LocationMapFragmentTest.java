@@ -1,6 +1,8 @@
 package vn.edu.lwd7071.androidfinalproject.ui.map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Locale;
 import org.junit.Test;
@@ -15,5 +17,21 @@ public final class LocationMapFragmentTest {
         } finally {
             Locale.setDefault(previous);
         }
+    }
+
+    @Test public void rejectsBlankOrPlaceholderMapsApiKeys() {
+        assertFalse(LocationMapFragment.hasValidApiKey(null));
+        assertFalse(LocationMapFragment.hasValidApiKey(""));
+        assertFalse(LocationMapFragment.hasValidApiKey("   "));
+        assertFalse(LocationMapFragment.hasValidApiKey("YOUR_API_KEY"));
+        assertTrue(LocationMapFragment.hasValidApiKey("AIzaSyExampleKey123456"));
+    }
+
+    @Test public void validatesLatitudeAndLongitudeBounds() {
+        assertTrue(LocationMapFragment.isValidCoordinates(10.8411, 106.8099));
+        assertTrue(LocationMapFragment.isValidCoordinates(-90.0, 180.0));
+        assertFalse(LocationMapFragment.isValidCoordinates(91.0, 0.0));
+        assertFalse(LocationMapFragment.isValidCoordinates(0.0, -181.0));
+        assertFalse(LocationMapFragment.isValidCoordinates(Double.NaN, 106.8));
     }
 }
