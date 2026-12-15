@@ -2,41 +2,47 @@ package vn.edu.lwd7071.androidfinalproject.ui.media;
 
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
-import android.widget.SeekBar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
 import androidx.navigation.fragment.NavHostFragment;
 import java.io.File;
 import java.util.Locale;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentVideoPlayerBinding;
 
-/** Video player screen with manual play, rotation position retention, and error recovery (UI_SPEC §6.4). */
+/** Media3 ExoPlayer video screen with manual play, rotation position retention, and error recovery (UI_SPEC §6.4). */
 public final class VideoPlayerFragment extends Fragment {
     private FragmentVideoPlayerBinding binding;
     private VideoPlayerViewModel model;
+    private ExoPlayer player;
     private View hostToolbar;
-    private boolean prepared;
-    private boolean seeking;
-    private int durationMs;
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable ticker = new Runnable() {
-        @Override public void run() {
-            if (binding == null || !prepared) return;
-            int current = binding.videoPlayerView.getCurrentPosition();
-            if (!seeking) {
-                binding.videoPlayerSeek.setProgress(current);
-                updateTimeLabel(current, durationMs);
+    @Nullable private String rawVideoUri;
+
+    private final Player.Listener playerListener = new Player.Listener() {
+        @Override public void onPlaybackStateChanged(int playbackState) {
+            if (binding == null) return;
+            if (playbackState == Player.STATE_BUFFERING) {
+                showLoading();
+            } else if (playbackState == Player.STATE_READY) {
+                if (player != null) {
+                    long clamped = clampResumePosition(model.positionMs(), player.getDuration());
+                    model.setPositionMs(clamped);
+                }
+                showContent();
+            } else if (playbackState == Player.STATE_ENDED) {
+                model.setPositionMs(0L);
             }
-            if (binding.videoPlayerView.isPlaying()) {
-                model.setPositionMs(current);
-                handler.postDelayed(this, 250);
-            }
+        }
+
+        @Override public void onPlayerError(@NonNull PlaybackException error) {
+            if (binding != null) showError();
         }
     };
 
@@ -46,27 +52,18 @@ public final class VideoPlayerFragment extends Fragment {
         binding = FragmentVideoPlayerBinding.bind(view);
         model = new ViewModelProvider(this).get(VideoPlayerViewModel.class);
         var args = VideoPlayerFragmentArgs.fromBundle(requireArguments());
+        rawVideoUri = args.getVideoUri();
         String title = args.getTitle();
         if (title != null && !title.trim().isEmpty()) {
             binding.videoPlayerTitle.setText(title.trim());
         }
         binding.videoPlayerBack.setOnClickListener(v -> NavHostFragment.findNavController(this).popBackStack());
-        binding.videoPlayerRetry.setOnClickListener(v -> loadVideo(args.getVideoUri()));
-        binding.videoPlayerToggle.setOnClickListener(v -> togglePlayback());
-        binding.videoPlayerSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser && prepared) updateTimeLabel(progress, durationMs);
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) { seeking = true; }
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {
-                seeking = false;
-                if (prepared && binding != null) {
-                    binding.videoPlayerView.seekTo(seekBar.getProgress());
-                    model.setPositionMs(seekBar.getProgress());
-                }
-            }
-        });
-        loadVideo(args.getVideoUri());
+        binding.videoPlayerRetry.setOnClickListener(v -> initializePlayer());
+    }
+
+    @Override public void onStart() {
+        super.onStart();
+        initializePlayer();
     }
 
     @Override public void onResume() {
@@ -76,121 +73,99 @@ public final class VideoPlayerFragment extends Fragment {
     }
 
     @Override public void onPause() {
-        handler.removeCallbacks(ticker);
-        if (binding != null && prepared) {
-            model.setPositionMs(binding.videoPlayerView.getCurrentPosition());
-            if (binding.videoPlayerView.isPlaying()) binding.videoPlayerView.pause();
-            updatePlayButton(false);
+        if (player != null) {
+            model.setPositionMs(player.getCurrentPosition());
+            player.pause();
         }
         if (hostToolbar != null) hostToolbar.setVisibility(View.VISIBLE);
         super.onPause();
     }
 
     @Override public void onStop() {
-        handler.removeCallbacks(ticker);
-        if (binding != null) binding.videoPlayerView.stopPlayback();
-        prepared = false;
+        releasePlayer();
         super.onStop();
     }
 
-    private void loadVideo(@Nullable String rawUri) {
+    private void initializePlayer() {
         if (binding == null) return;
-        prepared = false;
-        handler.removeCallbacks(ticker);
-        if (rawUri == null || rawUri.trim().isEmpty()) {
-            showError();
-            return;
-        }
-        Uri uri = resolveUri(rawUri.trim());
+        releasePlayer();
+        Uri uri = resolveUri(rawVideoUri);
         if (uri == null) {
             showError();
             return;
         }
         showLoading();
-        binding.videoPlayerView.setOnPreparedListener(player -> {
-            if (binding == null) return;
-            prepared = true;
-            durationMs = Math.max(0, player.getDuration());
-            binding.videoPlayerSeek.setMax(durationMs);
-            int saved = Math.min(model.positionMs(), durationMs);
-            if (saved > 0) binding.videoPlayerView.seekTo(saved);
-            binding.videoPlayerSeek.setProgress(saved);
-            updateTimeLabel(saved, durationMs);
-            // Do not auto-play when opening (UI_SPEC §6.4).
-            updatePlayButton(false);
-            showContent();
-        });
-        binding.videoPlayerView.setOnCompletionListener(player -> {
-            if (binding == null) return;
-            handler.removeCallbacks(ticker);
-            model.setPositionMs(0);
-            binding.videoPlayerSeek.setProgress(0);
-            updateTimeLabel(0, durationMs);
-            updatePlayButton(false);
-        });
-        binding.videoPlayerView.setOnErrorListener((player, what, extra) -> {
-            if (binding != null) showError();
-            return true;
-        });
-        binding.videoPlayerView.setVideoURI(uri);
+        player = new ExoPlayer.Builder(requireContext()).build();
+        player.addListener(playerListener);
+        binding.videoPlayerView.setPlayer(player);
+        player.setMediaItem(MediaItem.fromUri(uri));
+        // Do not auto-play when opening (UI_SPEC §6.4).
+        player.setPlayWhenReady(false);
+        long saved = model.positionMs();
+        if (saved > 0L) player.seekTo(saved);
+        player.prepare();
     }
 
-    @Nullable private static Uri resolveUri(String raw) {
-        if (raw.startsWith("https://") || raw.startsWith("http://") || raw.startsWith("content://")) {
-            return Uri.parse(raw);
+    private void releasePlayer() {
+        if (player != null) {
+            model.setPositionMs(player.getCurrentPosition());
+            player.removeListener(playerListener);
+            if (binding != null) binding.videoPlayerView.setPlayer(null);
+            player.release();
+            player = null;
         }
-        File file = new File(raw);
+    }
+
+    @Nullable private static Uri resolveUri(@Nullable String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+        if (isSupportedStreamScheme(trimmed)) {
+            return Uri.parse(trimmed);
+        }
+        File file = new File(trimmed);
         return file.isFile() ? Uri.fromFile(file) : null;
     }
 
-    private void togglePlayback() {
-        if (binding == null || !prepared) return;
-        if (binding.videoPlayerView.isPlaying()) {
-            binding.videoPlayerView.pause();
-            model.setPositionMs(binding.videoPlayerView.getCurrentPosition());
-            handler.removeCallbacks(ticker);
-            updatePlayButton(false);
-        } else {
-            binding.videoPlayerView.start();
-            updatePlayButton(true);
-            handler.post(ticker);
-        }
+    static boolean isSupportedStreamScheme(@Nullable String raw) {
+        if (raw == null) return false;
+        String trimmed = raw.trim();
+        return trimmed.startsWith("https://")
+                || trimmed.startsWith("http://")
+                || trimmed.startsWith("content://")
+                || trimmed.startsWith("file://");
     }
 
-    private void updatePlayButton(boolean playing) {
-        binding.videoPlayerToggle.setImageResource(playing ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
-        binding.videoPlayerToggle.setContentDescription(getString(playing ? R.string.media_pause : R.string.media_play));
+    static long clampResumePosition(long savedMs, long durationMs) {
+        long nonNegative = Math.max(0L, savedMs);
+        return durationMs > 0L ? Math.min(nonNegative, durationMs) : nonNegative;
     }
 
-    private void updateTimeLabel(int currentMs, int totalMs) {
-        binding.videoPlayerTime.setText(String.format(Locale.US, "%s / %s", formatMs(currentMs), formatMs(totalMs)));
-    }
-
-    static String formatMs(int ms) {
-        int seconds = Math.max(0, ms) / 1000;
-        return String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60);
+    static String formatMs(long ms) {
+        long seconds = Math.max(0L, ms) / 1000L;
+        return String.format(Locale.US, "%d:%02d", seconds / 60L, seconds % 60L);
     }
 
     private void showLoading() {
         binding.videoPlayerProgress.setVisibility(View.VISIBLE);
         binding.videoPlayerError.setVisibility(View.GONE);
-        binding.videoPlayerControls.setVisibility(View.GONE);
+        binding.videoPlayerView.setVisibility(View.VISIBLE);
     }
 
     private void showContent() {
         binding.videoPlayerProgress.setVisibility(View.GONE);
         binding.videoPlayerError.setVisibility(View.GONE);
-        binding.videoPlayerControls.setVisibility(View.VISIBLE);
+        binding.videoPlayerView.setVisibility(View.VISIBLE);
     }
 
     private void showError() {
         binding.videoPlayerProgress.setVisibility(View.GONE);
         binding.videoPlayerError.setVisibility(View.VISIBLE);
-        binding.videoPlayerControls.setVisibility(View.GONE);
+        binding.videoPlayerView.setVisibility(View.GONE);
     }
 
     @Override public void onDestroyView() {
-        handler.removeCallbacks(ticker);
+        releasePlayer();
         binding = null;
         super.onDestroyView();
     }

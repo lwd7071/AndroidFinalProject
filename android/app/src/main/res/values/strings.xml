@@ -228,4 +228,6 @@
     <string name="presence_minutes_ago">Last seen %1$d min ago</string>
     <string name="presence_hours_ago">Last seen %1$d hr ago</string>
     <string name="presence_days_ago">Last seen %1$d d ago</string>
+    <string name="chat_mention_item">\@%1$s</string>
+    <string name="chat_delivery_timestamp">%1$s  %2$s</string>
 </resources>

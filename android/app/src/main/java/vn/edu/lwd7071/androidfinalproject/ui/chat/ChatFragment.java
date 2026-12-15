@@ -917,7 +917,7 @@ public final class ChatFragment extends Fragment {
 
         @Override public void onBindViewHolder(@NonNull Row holder, int position) {
             String name = getItem(position);
-            holder.label.setText("@" + name);
+            holder.label.setText(holder.label.getContext().getString(R.string.chat_mention_item, name));
             holder.itemView.setOnClickListener(v -> onPick.accept(name));
         }
 

@@ -247,7 +247,7 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
                     || message.status() == ChatViewModel.Status.SENT)) {
             String time = android.text.format.DateFormat.getTimeFormat(context).format(message.createdAt());
             String icon = message.status() == ChatViewModel.Status.SENT ? "✓" : "✓✓";
-            b.chatDelivery.setText(time + "  " + icon);
+            b.chatDelivery.setText(context.getString(R.string.chat_delivery_timestamp, time, icon));
             if (message.status() == ChatViewModel.Status.READ) {
                 b.chatDelivery.setTextColor(MaterialColors.getColor(b.chatDelivery,
                         androidx.appcompat.R.attr.colorPrimary));
