@@ -19,12 +19,11 @@
 
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:gravity="center_horizontal">
-                    <ImageView android:layout_width="@dimen/compact_profile_avatar"
+                    <ImageView android:id="@+id/profile_avatar" android:layout_width="@dimen/compact_profile_avatar"
                         android:layout_height="@dimen/compact_profile_avatar"
                         android:layout_gravity="center_horizontal"
                         android:importantForAccessibility="no"
-                        android:background="@drawable/avatar_default" android:padding="20dp"
-                        app:srcCompat="@drawable/ic_profile" app:tint="?attr/colorOnPrimaryContainer" />
+                        android:src="@drawable/avatar_default" />
                     <TextView android:id="@+id/profile_name"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/spacing_8" android:gravity="center"

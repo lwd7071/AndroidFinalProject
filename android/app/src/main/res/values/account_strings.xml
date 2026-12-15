@@ -66,4 +66,9 @@
     <string name="auth_divider_or">or</string>
     <string name="auth_switch_to_register">Don\'t have an account? Register</string>
     <string name="auth_switch_to_login">Already have an account? Sign in</string>
+    <string name="account_change_avatar">Change avatar</string>
+    <string name="account_invalid_avatar">Choose a supported image.</string>
+    <string name="account_avatar_unavailable">Avatar upload is not configured.</string>
+    <string name="account_avatar_sign_in">Sign in again to update your avatar.</string>
+    <string name="account_avatar_visibility">Anyone with the image link can view your profile photo.</string>
 </resources>

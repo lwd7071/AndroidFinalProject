@@ -397,7 +397,26 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         });
     }
 
-    @Override public LiveData<User> observeUser(String uid) { return cache.observeUser(uid); }
+    @Override public LiveData<User> observeUser(String uid) {
+        return new androidx.lifecycle.MediatorLiveData<>() {
+            private ListenerRegistration remote;
+            { addSource(cache.observeUser(uid), this::setValue); }
+            @Override protected void onActive() {
+                super.onActive();
+                String owner = uid();
+                int ticket = epoch;
+                if (owner == null || owner.equals(uid) || session.getValue() != SessionState.READY) return;
+                remote = profile(uid).addSnapshotListener(MetadataChanges.INCLUDE, (doc, error) -> {
+                    if (current(ticket, owner) && doc != null && doc.exists()
+                            && !doc.getMetadata().isFromCache()) saveUser(ticket, owner, read(doc, null), () -> {});
+                });
+            }
+            @Override protected void onInactive() {
+                if (remote != null) { remote.remove(); remote = null; }
+                super.onInactive();
+            }
+        };
+    }
     @Override public LiveData<List<Contact>> observeContacts() { return cache.observeContacts(); }
 
     @Override public void findByPhone(String phone, ResultCallback<User> cb) {

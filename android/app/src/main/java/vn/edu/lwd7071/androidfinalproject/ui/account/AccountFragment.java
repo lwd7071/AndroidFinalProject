@@ -49,6 +49,34 @@ public final class AccountFragment extends Fragment {
     private int screen;
     private boolean seeded;
     private Runnable cancelGooglePicker;
+    private Snackbar avatarConfirmation;
+
+    private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> avatarPicker =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(), this::previewAvatar);
+
+    void previewAvatar(android.net.Uri uri) {
+        if (uri == null || binding == null || vm.state().getValue().busy()) return;
+        if (avatarConfirmation != null) avatarConfirmation.dismiss();
+        var preview = new android.widget.ImageView(requireContext());
+        preview.setMinimumHeight((int) (200 * getResources().getDisplayMetrics().density));
+        preview.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        com.bumptech.glide.Glide.with(this).load(uri).fitCenter().into(preview);
+        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.account_change_avatar)
+                .setMessage(R.string.account_avatar_visibility).setView(preview)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.account_save, (dialog, which) -> {
+                    var app = (ChatApplication) requireActivity().getApplication();
+                    var media = new vn.edu.lwd7071.androidfinalproject.data.repository.AvatarMediaRepository(
+                            app, app.container().auth(), app.container().executors());
+                    vm.<Void>perform(cb -> media.upload(uri, result -> {
+                        cb.onResult(result);
+                        if (binding != null && result instanceof ApiResult.Success<?>) {
+                            avatarConfirmation = Snackbar.make(binding.getRoot(), R.string.account_done, Snackbar.LENGTH_SHORT);
+                            avatarConfirmation.show();
+                        }
+                    }), false, false);
+                }).show();
+    }
 
     public AccountFragment() { super(R.layout.fragment_account); }
 
@@ -130,12 +158,16 @@ public final class AccountFragment extends Fragment {
                 action(binding.accountSecondary, R.string.account_sign_out,
                         () -> AccountUiActions.confirmSignOut(this, repo));
             } else {
-                show(binding.accountSecondary, false);
+                show(binding.accountSecondary, !BuildConfig.USE_FIREBASE_EMULATORS || BuildConfig.PHASE2_LOCAL_API);
+                action(binding.accountSecondary, R.string.account_change_avatar, () -> avatarPicker.launch(
+                        new androidx.activity.result.PickVisualMediaRequest.Builder().setMediaType(
+                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
                 show(binding.accountAvatar, true);
                 show(binding.accountInfo, true);
                 binding.accountInfo.setText(repo.currentEmail());
                 seeded = false;
                 repo.observeSelf().observe(getViewLifecycleOwner(), user -> {
+                    if (user != null) vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bind(binding.accountAvatar, user.avatarUrl());
                     if (user != null && !seeded) {
                         seeded = true;
                         binding.inputName.setText(user.displayName());
@@ -465,6 +497,9 @@ public final class AccountFragment extends Fragment {
 
     private void showError(String code) {
         switch (code) {
+            case "INVALID_AVATAR" -> status(R.string.account_invalid_avatar);
+            case "AVATAR_NOT_CONFIGURED" -> status(R.string.account_avatar_unavailable);
+            case "AVATAR_SIGN_IN" -> status(R.string.account_avatar_sign_in);
             case "INVALID_NAME" -> binding.fieldName.setError(getString(R.string.account_invalid_name));
             case "INVALID_PHONE" -> binding.fieldPhone.setError(getString(R.string.account_invalid_phone));
             case "INVALID_EMAIL", "ERROR_INVALID_EMAIL" ->
@@ -578,6 +613,7 @@ public final class AccountFragment extends Fragment {
         if (text != 0) binding.accountStatus.setText(text);
     }
     @Override public void onDestroyView() {
+        if (avatarConfirmation != null) { avatarConfirmation.dismiss(); avatarConfirmation = null; }
         if (screen == R.id.loginFragment && binding != null && requireActivity().isChangingConfigurations()) {
             vm.retainLoginPassword(text(binding.fieldPassword));
         }
