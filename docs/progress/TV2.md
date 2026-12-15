@@ -1,5 +1,12 @@
 # Tiến độ TV2 — Auth, Contacts, Profile
 
+## Phase 3 — Đổi ảnh đại diện cá nhân
+
+- **Nhánh local:** `feat/tv2-phase-3-avatar`, nền `dev` tại `23a1d18`.
+- **Đã làm:** Photo Picker, xem trước và xác nhận ảnh trong Chỉnh sửa hồ sơ; nén JPEG trước khi gửi. API Vercel xác thực UID, ký Cloudinary ở server và chỉ cập nhật hồ sơ sau upload. Cá nhân và hồ sơ người khác đọc avatar mới qua Firestore/Room. Không thay đổi môi trường dùng chung.
+- **Đã kiểm tra:** 39 Android unit, 51 backend/API/Firestore Rules, build APK và APK test; lint 0 lỗi. `AvatarFlowTest` pass trên AVD API 37 với hai tài khoản thử luân phiên, API avatar cục bộ và Firebase Emulator; kiểm tra xem trước, hủy, lưu, xem từ tài khoản khác, đăng nhập lại và ảnh lỗi. [6 ảnh và cách chạy](../../screenshots/phase-3-tv2/README.md). Chưa upload Cloudinary thật hay xác nhận trên hai máy.
+- **Bàn giao TV4:** [Hợp đồng API và các bước nghiệm thu](../../backend/README.md#ảnh-đại-diện-cá-nhân-post-apiprofile-avatar). Xác nhận cơ chế ảnh hồ sơ công khai theo URL trên môi trường test, deploy backend/Rules và bàn giao để kiểm tra EN/VI, sáng/tối, hủy/lỗi mạng và đăng nhập lại trên hai thiết bị.
+
 ## 2026-12-14 — Phase 1 — Xử lý NoCredentialException, đồng bộ SPEC và nghiệm thu Auth/Hồ sơ
 
 - **Trạng thái:** Chờ review (working tree trên `dev`).

@@ -115,6 +115,16 @@ test('public profile excludes email and a rename can update its searchable name'
   await assertFails(getDocs(collection(bao, 'phone_index')));
 });
 
+test('profile avatar is readable by another account but only the backend can change it', async () => {
+  const an = client('an');
+  await assertSucceeds(register(an, 'an', firstPhone));
+  const url = 'https://res.cloudinary.com/demo/image/upload/v1/profile_avatars/avatar.jpg';
+  await assertFails(updateDoc(doc(an, 'users/an'), { avatarUrl: url, updatedAt: serverTimestamp() }));
+  await environment.withSecurityRulesDisabled(context =>
+    updateDoc(doc(context.firestore(), 'users/an'), { avatarUrl: url, updatedAt: serverTimestamp() }));
+  assert.equal((await assertSucceeds(getDoc(doc(client('bao'), 'users/an')))).data().avatarUrl, url);
+});
+
 test('contacts and device tokens are private to their owner', async () => {
   const an = client('an');
   const bao = client('bao');
