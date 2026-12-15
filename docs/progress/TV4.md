@@ -4,7 +4,8 @@
 
 - Dựa trên `origin/dev` sau PR #33. Chat có camera FileProvider và ảnh JPEG đã xoay theo EXIF, ghi/phát M4A, chọn MP4 và gửi vị trí hiện tại một lần. Dùng trình xem Media3 và SupportMapFragment đã có trên dev.
 - Backend nhận `AUDIO`, `VIDEO`, `LOCATION`; ký trực tiếp Cloudinary cho voice, video, avatar và ảnh nhóm. Backend kiểm tra kích thước thực trước khi lưu, kiểm tra quyền của người phát và chỉ trả link đọc ngắn hạn cho thành viên.
-- Vercel hiện tại trả 401 khi thiếu Firebase token. Nghiệm thu upload/tải ảnh tệp thật còn cần Firebase ID token ngắn hạn của nhóm test và bản Preview có cấu hình Cloudinary. Máy ảo API 37 xuất hiện ở trạng thái ADB chưa cấp quyền.
+- **Nghiệm thu Vercel + Cloudinary thật:** Trên `https://convo-api-delta.vercel.app` với Firebase test `android-final-project-211ad`, dùng tài khoản và cuộc trò chuyện DIRECT riêng cho nghiệm thu. Cả IMAGE (PNG) và FILE (TXT) đều gửi thành công. Gửi lại cùng clientId giữ biên nhận gốc và trả created: false. Người nhận tải đúng từng byte với Cache-Control private, no-store. Tài khoản ngoài phòng nhận 403 khi gửi hoặc tải.
+- **Còn mở:** Vercel báo Preview của commit 3d8a6e3 đã deploy thành công. Preview yêu cầu tài khoản Vercel có quyền dự án nên chưa nghiệm thu những endpoint mới ở đó. Máy ảo API 37 chưa cấp quyền ADB.
 - TV2/TV3 dùng [hướng dẫn upload, smoke test và cấu hình Maps](../../backend/README.md#upload-ký-cho-âm-thanh-video-và-ảnh-đại-diện). Cần cấp Maps API key test qua kênh riêng.
 
 ## 2026-12-14 — Phase 2 — Sửa nhóm thiếu adminIds, tách FCM waitUntil và chuẩn hóa hợp đồng API
