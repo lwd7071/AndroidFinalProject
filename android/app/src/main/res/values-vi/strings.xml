@@ -228,4 +228,9 @@
     <string name="presence_days_ago">Truy cập %1$d ngày trước</string>
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
+    <string name="chat_recording">Đang ghi âm tin nhắn</string>
+    <string name="chat_record_send">Dừng và gửi</string>
+    <string name="chat_record_error">Không gửi được bản ghi. Hãy ghi âm ít nhất một giây.</string>
+    <string name="chat_location_unavailable">Không lấy được vị trí hiện tại.</string>
+    <string name="chat_media_permission_denied">Bạn cần cấp quyền để tạo tệp đính kèm này.</string>
 </resources>

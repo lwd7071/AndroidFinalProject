@@ -1,5 +1,6 @@
 package vn.edu.lwd7071.androidfinalproject.ui.chat;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -15,6 +16,15 @@ import android.view.View;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
+import androidx.core.content.FileProvider;
+import com.google.android.gms.tasks.CancellationTokenSource;
+import java.io.File;
+import java.io.IOException;
+import vn.edu.lwd7071.androidfinalproject.core.AudioPlayer;
+import vn.edu.lwd7071.androidfinalproject.core.AudioRecorder;
+import vn.edu.lwd7071.androidfinalproject.core.MediaFileHelper;
+import vn.edu.lwd7071.androidfinalproject.core.PermissionRequester;
+import vn.edu.lwd7071.androidfinalproject.ui.map.LocationMapFragment;
 import androidx.lifecycle.SavedStateHandleSupport;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
@@ -76,6 +86,25 @@ public final class ChatFragment extends Fragment {
                 if (callback != null && uri != null) callback.accept(uri);
             });
 
+    private final PermissionRequester mediaPermissions = new PermissionRequester(this);
+    private final AudioRecorder audioRecorder = new AudioRecorder();
+    private final AudioPlayer audioPlayer = new AudioPlayer();
+    private String cameraFile;
+    private CancellationTokenSource pendingLocation;
+    private int playbackRequest;
+
+    private final androidx.activity.result.ActivityResultLauncher<String[]> locationPermissions =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
+                if (Boolean.TRUE.equals(grants.get(Manifest.permission.ACCESS_FINE_LOCATION))
+                        || Boolean.TRUE.equals(grants.get(Manifest.permission.ACCESS_COARSE_LOCATION))) {
+                    sendCurrentLocation();
+                } else attachmentFeedback(R.string.chat_location_unavailable);
+            });
+    private final androidx.activity.result.ActivityResultLauncher<Uri> camera =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), this::onPictureTaken);
+    private final androidx.activity.result.ActivityResultLauncher<String[]> videoPicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> queueRecording(uri, false, null));
+
     public ChatFragment() { super(R.layout.fragment_chat); }
 
     public static ChatFragment forPane(String conversationId) {
@@ -123,8 +152,179 @@ public final class ChatFragment extends Fragment {
         switch (action) {
             case IMAGE -> imagePicker.launch(new String[]{"image/jpeg", "image/png", "image/webp"});
             case FILE -> attachmentPicker.launch(new String[]{"*/*"});
-            case CAMERA, AUDIO, VIDEO, LOCATION -> attachmentFeedback(R.string.chat_attach_pending_integration);
+            case CAMERA -> requestMediaPermission(Manifest.permission.CAMERA, this::launchCamera);
+            case AUDIO -> requestMediaPermission(Manifest.permission.RECORD_AUDIO, this::recordVoice);
+            case VIDEO -> videoPicker.launch(new String[]{"video/mp4"});
+            case LOCATION -> {
+                String[] permissions = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+                if (PermissionRequester.hasAnyPermission(requireContext(), permissions)) sendCurrentLocation();
+                else locationPermissions.launch(permissions);
+            }
         }
+    }
+
+    private void requestMediaPermission(String permission, Runnable onGranted) {
+        mediaPermissions.request(permission, new PermissionRequester.Callback() {
+            @Override public void onGranted() {
+                if (binding != null) onGranted.run();
+            }
+
+            @Override public void onDenied(@NonNull java.util.List<String> denied) {
+                attachmentFeedback(R.string.chat_media_permission_denied);
+            }
+
+            @Override public void onPermanentlyDenied(@NonNull java.util.List<String> denied) {
+                attachmentFeedback(R.string.chat_media_permission_denied);
+            }
+        });
+    }
+
+    private File newCapture(String suffix) throws IOException {
+        File dir = new File(requireContext().getCacheDir(), "capture");
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("Capture directory unavailable");
+        return File.createTempFile("convo-", suffix, dir);
+    }
+
+    private Uri captureUri(File file) {
+        return FileProvider.getUriForFile(requireContext(), requireContext().getPackageName() + ".media-files", file);
+    }
+
+    private void launchCamera() {
+        if (binding == null || cameraFile != null) return;
+        try {
+            File target = newCapture(".jpg");
+            cameraFile = target.getPath();
+            camera.launch(captureUri(target));
+        } catch (IOException | RuntimeException failure) {
+            if (cameraFile != null) new File(cameraFile).delete();
+            cameraFile = null;
+            attachmentFeedback(R.string.chat_media_pick_error);
+        }
+    }
+
+    private void onPictureTaken(boolean taken) {
+        if (cameraFile == null) return;
+        File source = new File(cameraFile);
+        cameraFile = null;
+        if (!taken || binding == null || model.repository() == null || !model.composerAvailable()) {
+            source.delete();
+            return;
+        }
+        var view = binding;
+        var context = requireContext().getApplicationContext();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            File resized = null;
+            try {
+                resized = File.createTempFile("convo-photo-", ".jpg", source.getParentFile());
+                MediaFileHelper.resizeJpeg(source, resized, 1600, 3 * 1024 * 1024);
+                File output = resized;
+                typingHandler.post(() -> {
+                    if (binding != view || model.repository() == null || !model.composerAvailable()) {
+                        output.delete();
+                        return;
+                    }
+                    String replyTo = model.replyToId();
+                    model.repository().sendAttachment(context, conversationId(), captureUri(output), true, replyTo, result -> {
+                        output.delete();
+                        attachmentQueued(view, replyTo, result);
+                    });
+                });
+            } catch (IOException | RuntimeException failure) {
+                if (resized != null) resized.delete();
+                typingHandler.post(() -> {
+                    if (binding == view) attachmentFeedback(R.string.chat_media_pick_error);
+                });
+            } finally {
+                source.delete();
+            }
+        });
+    }
+
+    private void recordVoice() {
+        if (binding == null) return;
+        try {
+            audioPlayer.close();
+            audioRecorder.start(requireContext(), newCapture(".m4a"));
+            var dialog = new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.chat_recording)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.chat_record_send, (ignored, which) -> stopVoice())
+                    .create();
+            dialog.setOnDismissListener(ignored -> audioRecorder.close());
+            dialog.show();
+        } catch (IOException | RuntimeException failure) {
+            audioRecorder.close();
+            attachmentFeedback(R.string.chat_media_pick_error);
+        }
+    }
+
+    private void stopVoice() {
+        try {
+            File file = audioRecorder.stop();
+            if (binding == null) file.delete();
+            else queueRecording(captureUri(file), true, file);
+        } catch (IOException tooShort) {
+            attachmentFeedback(R.string.chat_record_error);
+        }
+    }
+
+    private void queueRecording(Uri uri, boolean audio, File disposable) {
+        if (uri == null || binding == null || model.repository() == null || !model.composerAvailable()) {
+            if (disposable != null) disposable.delete();
+            return;
+        }
+        var view = binding;
+        String replyTo = model.replyToId();
+        model.repository().sendRecording(requireContext().getApplicationContext(), conversationId(), uri, audio, replyTo, result -> {
+            if (disposable != null) disposable.delete();
+            attachmentQueued(view, replyTo, result);
+        });
+    }
+
+    private void attachmentQueued(FragmentChatBinding view, String replyTo, ApiResult<?> result) {
+        if (binding != view) return;
+        if (result instanceof ApiResult.Success<?>) {
+            if (java.util.Objects.equals(replyTo, model.replyToId())) model.setReplyTo(null);
+        } else attachmentFeedback(R.string.chat_media_pick_error);
+    }
+
+    private void sendCurrentLocation() {
+        if (binding == null || model.repository() == null || !model.composerAvailable()) return;
+        if (pendingLocation != null) pendingLocation.cancel();
+        var request = new CancellationTokenSource();
+        pendingLocation = request;
+        var view = binding;
+        try {
+            LocationMapFragment.currentLocation(requireContext(), request.getToken()).addOnCompleteListener(task -> {
+                if (pendingLocation != request) return;
+                pendingLocation = null;
+                if (binding != view || model.repository() == null || !model.composerAvailable()) return;
+                var location = task.isSuccessful() ? task.getResult() : null;
+                if (location == null) {
+                    attachmentFeedback(R.string.chat_location_unavailable);
+                    return;
+                }
+                String replyTo = model.replyToId();
+                model.repository().sendLocation(conversationId(), location.getLatitude(), location.getLongitude(), replyTo,
+                        result -> attachmentQueued(view, replyTo, result));
+            });
+        } catch (RuntimeException unavailable) {
+            pendingLocation = null;
+            attachmentFeedback(R.string.chat_location_unavailable);
+        }
+    }
+
+    private void playAttachment(ChatViewModel.Message message, String source) {
+        if ("AUDIO".equals(message.type())) {
+            if (source == null) attachmentFeedback(R.string.chat_media_error);
+            else audioPlayer.play(message.id(), source, () -> attachmentFeedback(R.string.chat_media_error));
+            return;
+        }
+        var args = new vn.edu.lwd7071.androidfinalproject.ui.media.VideoPlayerFragmentArgs.Builder()
+                .setVideoUri(source)
+                .setTitle(message.fileName() != null ? message.fileName() : message.text())
+                .build().toBundle();
+        androidx.navigation.fragment.NavHostFragment.findNavController(this).navigate(R.id.videoPlayerFragment, args);
     }
 
     private void openChatAttachment(ChatViewModel.Message message) {
@@ -139,19 +339,21 @@ public final class ChatFragment extends Fragment {
             } else attachmentFeedback(R.string.chat_media_error);
             return;
         }
-        if ("VIDEO".equals(message.type())) {
-            String source = message.localMediaPath() != null && !message.localMediaPath().isEmpty()
-                    ? message.localMediaPath() : message.mediaUrl();
-            var args = new vn.edu.lwd7071.androidfinalproject.ui.media.VideoPlayerFragmentArgs.Builder()
-                    .setVideoUri(source)
-                    .setTitle(message.fileName() != null ? message.fileName() : message.text())
-                    .build().toBundle();
-            androidx.navigation.fragment.NavHostFragment.findNavController(this)
-                    .navigate(R.id.videoPlayerFragment, args);
-            return;
-        }
-        if ("AUDIO".equals(message.type())) {
-            attachmentFeedback(R.string.chat_attach_pending_integration);
+        if ("VIDEO".equals(message.type()) || "AUDIO".equals(message.type())) {
+            int request = ++playbackRequest;
+            if (audioPlayer.isPlaying(message.id())) {
+                audioPlayer.close();
+                return;
+            }
+            String source = message.confirmed() ? message.mediaUrl() : message.localMediaPath();
+            if (source != null && !source.isEmpty()) playAttachment(message, source);
+            else if (message.confirmed() && model.repository() != null) {
+                model.repository().mediaPlaybackUrl(conversationId(), message.id(), result -> {
+                    if (binding == null || request != playbackRequest || !isResumed()) return;
+                    if (result instanceof ApiResult.Success<String> ready) playAttachment(message, ready.value());
+                    else attachmentFeedback(R.string.chat_media_error);
+                });
+            } else playAttachment(message, null);
             return;
         }
         if ("IMAGE".equals(message.type())) {
@@ -355,6 +557,11 @@ public final class ChatFragment extends Fragment {
             if (binding != null) Snackbar.make(binding.getRoot(),
                     R.string.chat_share_unavailable, Snackbar.LENGTH_SHORT).show();
         }
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (state != null) cameraFile = state.getString("cameraFile");
     }
 
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
@@ -793,6 +1000,7 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putString("cameraFile", cameraFile);
         outState.putString("attachmentToSave", attachmentToSave);
         if (binding != null && restoreAnchor == null
                 && binding.chatMessages.getLayoutManager() instanceof LinearLayoutManager layout
@@ -813,6 +1021,13 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onStop() {
+        playbackRequest++;
+        audioPlayer.close();
+        audioRecorder.close();
+        if (pendingLocation != null) {
+            pendingLocation.cancel();
+            pendingLocation = null;
+        }
         wallpaperRequest++;
         if (requestedAsset != null && binding != null) binding.chatMessages.setBackground(null);
         requestedAsset = null;

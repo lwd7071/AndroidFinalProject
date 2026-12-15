@@ -76,6 +76,7 @@ room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
     implementation(libs.androidx.appcompat)
+    implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation(libs.androidx.lifecycle.livedata)
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.navigation.fragment)

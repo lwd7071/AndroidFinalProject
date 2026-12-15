@@ -74,7 +74,7 @@ export function cloudinaryChatMedia(env = process.env, fetcher = fetch) {
   };
 }
 
-export function createChatMediaHandler(getFirebase, getCloud) {
+export function createChatMediaHandler(getFirebase, getCloud, getDirectCloud = () => null) {
   return async (request, response) => {
     if (request.method !== 'GET') {
       response.setHeader('Allow', 'GET');
@@ -96,17 +96,25 @@ export function createChatMediaHandler(getFirebase, getCloud) {
         const members = (await tx.get(room)).get('participantIds');
         if (!Array.isArray(members) || !members.includes(uid)) return null;
         const row = await tx.get(message);
-        if (row.get('unsentAt') || !['IMAGE', 'FILE'].includes(row.get('type'))) return null;
+        if (row.get('unsentAt') || !['IMAGE', 'FILE', 'AUDIO', 'VIDEO'].includes(row.get('type'))) return null;
         const asset = await tx.get(assetRef);
         const format = asset.get('format');
         const key = asset.get('assetId');
         if (typeof key !== 'string' || asset.get('uid') !== row.get('senderId')) return null;
+        if (['AUDIO', 'VIDEO'].includes(row.get('type'))
+            && format === (row.get('type') === 'AUDIO' ? 'm4a' : 'mp4')
+            && /^convo_direct_upload_[a-f0-9]{64}$/.test(key)) return { key, format, direct: true };
         if (row.get('type') === 'IMAGE' && formats.has(format) && /^convo_chat_[a-f0-9]{64}$/.test(key)) return { key, format };
         if (row.get('type') === 'FILE' && format === null && /^convo_chat_[a-f0-9]{64}\.[a-z0-9]{1,12}$/.test(key)) return { key, format };
         return null;
       });
       const asset = await authorized();
       if (!asset) return denied();
+      if (asset.direct) {
+        const cloud = getDirectCloud();
+        if (!cloud) return writeJson(response, 503, { code: 'ATTACHMENT_UNAVAILABLE' });
+        return writeJson(response, 200, { url: cloud.download({ id: asset.key }, asset.format) });
+      }
       const cloud = getCloud();
       if (!cloud) return writeJson(response, 503, { code: 'ATTACHMENT_UNAVAILABLE' });
       const bytes = await cloud.get(asset.key, asset.format);

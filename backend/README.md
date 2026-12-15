@@ -115,6 +115,23 @@ Nút đính kèm chọn JPG, PNG, WebP hoặc tệp từ thiết bị. WorkManag
 
 Nghiệm thu trên môi trường test với hai thành viên và một tài khoản ngoài phòng. Xác nhận ảnh và tệp tải được với thành viên, nhận `403` với tài khoản ngoài phòng hoặc vừa bị xóa, và URL Cloudinary thông thường không truy cập được. Gửi lại cùng `clientId` phải giữ một tin. Việc thu hồi chặn truy cập trên API. Bản sao mà thành viên đã chủ động lưu trước đó vẫn nằm ngoài quyền gỡ của Convo. Chỉ vô hiệu hóa preset `unsigned` cũ sau khi xác nhận các bản cài đặt và tính năng đang dùng nó đã chuyển sang luồng mới.
 
+Chạy smoke test ảnh/tệp thật với môi trường test. Dùng cùng các biến ngắn hạn của smoke Phase 2 gồm `TV4_API_BASE_URL`, `TV4_GROUP_ID` và `TV4_SENDER_ID_TOKEN`, `TV4_RECIPIENT_ID_TOKEN`, `TV4_OUTSIDER_ID_TOKEN`. Lệnh `node backend/smoke/phase3-private-media.mjs` chạy từ gốc repo và tạo hai tin trong nhóm test. Script kiểm tra replay, nội dung tải xuống và từ chối tài khoản ngoài nhóm.
+
+### Upload ký cho âm thanh, video và ảnh đại diện
+
+1. Gửi `POST /api/media-upload` với Firebase Bearer token. JSON gồm `type` (`AUDIO`, `VIDEO`, `AVATAR` hoặc `GROUP_IMAGE`), `clientId` UUIDv4 và `fileSize` từ 1 đến 20.000.000 byte. Gửi `conversationId` với tin chat và ảnh nhóm, thêm `peerUserId` khi bắt đầu DIRECT. Ảnh hồ sơ dùng UID của token. Ảnh nhóm yêu cầu quyền quản trị viên.
+2. POST multipart đến `uploadUrl` với nguyên `fields` từ phản hồi và phần `file`. Gửi M4A/AAC, MP4 hoặc JPG/PNG/WebP tùy loại. Tệp đi thẳng đến Cloudinary. Server giới hạn kích thước khai báo khi ký và đọc metadata Cloudinary để chặn asset quá 20 MB trước khi ghi Firestore. Kích thước tối đa Cloudinary tiếp nhận phụ thuộc cấu hình tài khoản.
+3. Với âm thanh/video, gọi `POST /api/messages` cùng `type`, `clientId`, `conversationId`, `fileName`, `fileSize` và các trường DIRECT/reply tùy chọn. Server lấy thời lượng từ Cloudinary và từ chối audio dưới 1 giây. Dùng lại cùng ID khi retry. Với ảnh hồ sơ/nhóm, gọi lại `POST /api/media-upload` cùng scope và `action: "confirm"`. Server cập nhật `avatarUrl` và trả `{url}`.
+4. `GET /api/chat-media?id=...&clientId=...` trả `{url}` cho âm thanh/video khi người gọi còn là thành viên và tin chưa bị thu hồi. URL đọc có hiệu lực tối đa 5 phút. Android lấy URL khi người dùng mở media. Ảnh hồ sơ và nhóm dùng URL công khai để hiển thị.
+
+Với vị trí, gửi `type: "LOCATION"` cùng `latitude` và `longitude` dạng số, lần lượt thuộc [-90, 90] và [-180, 180]. Android chỉ lấy vị trí một lần khi người dùng chọn gửi.
+
+### Bàn giao cấu hình test cho TV2 và TV3
+
+- Dùng Firebase project test cùng deployment Vercel Preview đã cấu hình Firebase Admin và ba biến Cloudinary. Đặt `MESSAGE_API_BASE_URL` bằng origin của Preview trong `android/local.properties` và đặt `google-services.json` test trong `android/app/` theo cấu hình của nhóm.
+- Mở Maps SDK for Android trong Google Cloud project test. Tạo hoặc nhận key test qua kênh riêng, giới hạn quyền SDK và giới hạn ứng dụng theo package `vn.edu.lwd7071.androidfinalproject` cùng SHA-1 của debug keystore dùng để cài APK test. Đặt `MAPS_API_KEY` trong `android/local.properties`. Lấy SHA-1 bằng `gradlew :app:signingReport`. [Hướng dẫn giới hạn khóa Maps](https://developers.google.com/maps/api-security-best-practices)
+- TV2 thử ký, tải và xác nhận avatar bằng tài khoản test, sau đó kiểm tra hiển thị trên máy thứ hai. TV3 thử camera, ghi âm ở hai biên 999/1000 ms, MP4 dưới/trên 20 MB, quyền vị trí gần đúng, xoay khi phát video và mở bản đồ ngoài.
+
 ### Ảnh nền Cloudinary
 
 Thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` vào biến môi trường server Vercel. Tạo `CRON_SECRET` cho lịch dọn khi triển khai. Chạy thử với ảnh mẫu để xác nhận asset là `authenticated`, thành viên tải được qua API, người ngoài hoặc thành viên vừa bị xóa nhận 403, và áp dụng lại cùng operation ID không tạo thêm ảnh hoặc tin hệ thống. Sau khi xác minh, đặt `PHOTO_WALLPAPERS=true` trong `android/local.properties` cho bản cần bật Photo Picker. Các preset màu và họa tiết hoạt động trước bước này.

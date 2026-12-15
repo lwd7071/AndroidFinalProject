@@ -230,4 +230,9 @@
     <string name="presence_days_ago">Last seen %1$d d ago</string>
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
+    <string name="chat_recording">Recording voice message</string>
+    <string name="chat_record_send">Stop and send</string>
+    <string name="chat_record_error">Could not send the recording. Record for at least one second.</string>
+    <string name="chat_location_unavailable">Could not get your current location.</string>
+    <string name="chat_media_permission_denied">Permission is required to capture this attachment.</string>
 </resources>

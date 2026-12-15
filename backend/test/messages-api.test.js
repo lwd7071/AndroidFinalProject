@@ -9,6 +9,8 @@ import { createMessageActionsHandler } from '../lib/message-actions.js';
 import { createMessageHandler } from '../lib/messages.js';
 import { cloudinaryChatMedia, createChatMediaHandler, mediaLimit } from '../lib/chat-media.js';
 
+import { cloudinaryDirectMedia, createSignedMediaHandler, maxMediaBytes, mediaTarget } from '../lib/signed-media.js';
+
 const route = 'direct_alice_bob';
 const clientId = 'd9428888-122b-4f1a-b6be-8a5f9a83c111';
 const draft = { conversationId: route, clientId, peerUserId: 'bob', type: 'TEXT', text: '  Xin chào  ' };
@@ -156,6 +158,93 @@ function fixture(overrides = {}) {
 
   return { documents, writes, push, deviceReads, logs, post, getFirebase, schedule, flush };
 }
+
+test('LOCATION validates coordinates and preserves retry identity', async () => {
+  const f = fixture();
+  const body = { type: 'LOCATION', conversationId: route, clientId, peerUserId: 'bob', latitude: 10.84, longitude: 106.81 };
+  expectError(await f.post({ body: { ...body, latitude: -91 } }), 400, 'INVALID_PAYLOAD');
+  expectError(await f.post({ body: { ...body, longitude: '106' } }), 400, 'INVALID_PAYLOAD');
+  assert.equal((await f.post({ body })).body.created, true);
+  assert.equal((await f.post({ body })).body.created, false);
+  expectError(await f.post({ body: { ...body, longitude: 107 } }), 409, 'CLIENT_ID_CONFLICT');
+  const row = f.documents.get('conversations/' + route + '/messages/' + clientId);
+  assert.equal(row.latitude, body.latitude);
+  assert.equal(row.longitude, body.longitude);
+});
+
+test('signed media requires membership, limits declared size and binds Cloudinary parameters', async () => {
+  const f = fixture();
+  const cloud = cloudinaryDirectMedia({ CLOUDINARY_CLOUD_NAME: 'fake', CLOUDINARY_API_KEY: 'test',
+    CLOUDINARY_API_SECRET: 'secret' });
+  const handler = createSignedMediaHandler(f.getFirebase, () => cloud);
+  const body = { type: 'VIDEO', conversationId: 'group', clientId, fileSize: maxMediaBytes };
+  assert.equal((await f.post({ handler, body, token: null })).status, 401);
+  assert.equal((await f.post({ handler, body, token: 'outsider' })).status, 403);
+  assert.equal((await f.post({ handler, body: { ...body, fileSize: maxMediaBytes + 1 } })).status, 400);
+  const response = await f.post({ handler, body: { ...body, public_id: 'forged', overwrite: true } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.uploadUrl, 'https://api.cloudinary.com/v1_1/fake/video/upload');
+  assert.equal(response.body.fields.public_id, mediaTarget('alice', body).id);
+  assert.equal(response.body.fields.overwrite, 'false');
+  assert.equal(response.body.fields.type, 'authenticated');
+  assert.match(response.body.fields.signature, /^[a-f0-9]{64}$/);
+  assert.equal((await f.post({ handler, body: { ...body, type: 'GROUP_IMAGE' }, token: 'bob' })).status, 403);
+});
+
+test('avatar confirmation uses Cloudinary metadata and updates only the authorized owner or group', async () => {
+  const f = fixture();
+  f.documents.get('conversations/group').adminIds = ['alice'];
+  let size = maxMediaBytes + 1;
+  const cloud = cloudinaryDirectMedia({ CLOUDINARY_CLOUD_NAME: 'fake', CLOUDINARY_API_KEY: 'test',
+    CLOUDINARY_API_SECRET: 'secret' }, async url => Response.json({
+    public_id: new URL(url).pathname.split('/').at(-1), resource_type: 'image', type: 'upload',
+    format: 'jpg', width: 300, height: 300, bytes: size, version: 100,
+  }));
+  const handler = createSignedMediaHandler(f.getFirebase, () => cloud);
+  const avatar = { clientId, type: 'AVATAR', action: 'confirm' };
+  const group = { ...avatar, type: 'GROUP_IMAGE', conversationId: 'group' };
+  assert.equal((await f.post({ body: avatar, handler })).status, 400);
+  size = 300;
+  const profile = await f.post({ body: avatar, handler });
+  assert.equal(profile.status, 200);
+  assert.equal(f.documents.get('users/alice').avatarUrl, profile.body.url);
+  assert.match(profile.body.url, /^https:\/\/res\.cloudinary\.com\/fake\/image\/upload\/v100\//);
+  assert.equal(f.documents.get('users/bob').avatarUrl, undefined);
+  assert.equal((await f.post({ body: group, handler, token: 'bob' })).status, 403);
+  const groupPhoto = await f.post({ body: group, handler });
+  assert.equal(groupPhoto.status, 200);
+  assert.equal(f.documents.get('conversations/group').avatarUrl, groupPhoto.body.url);
+});
+
+test('AUDIO and VIDEO verify size and duration, replay the receipt and gate playback', async () => {
+  for (const type of ['AUDIO', 'VIDEO']) {
+    const f = fixture();
+    const format = type === 'AUDIO' ? 'm4a' : 'mp4';
+    const body = { type, conversationId: 'group', clientId, fileSize: 100, fileName: 'sample.' + format };
+    let duration = 0;
+    let bytes = 100;
+    const cloud = { inspect: async () => ({ bytes, duration, format }), download: () => 'https://api.cloudinary.com/play' };
+    const handler = createMessageHandler(f.getFirebase, console, () => null, f.schedule, () => cloud);
+    expectError(await f.post({ body, handler }), 400, 'INVALID_PAYLOAD');
+    duration = 1;
+    bytes = 101;
+    expectError(await f.post({ body, handler }), 400, 'INVALID_PAYLOAD');
+    bytes = 100;
+    const created = await f.post({ body, handler });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.created, true);
+    assert.equal((await f.post({ body, handler })).body.created, false);
+    const row = f.documents.get('conversations/group/messages/' + clientId);
+    assert.equal(row.durationMs, 1000);
+    assert.equal(row.mediaUrl, undefined);
+    const playback = createChatMediaHandler(f.getFirebase, () => null, () => cloud);
+    const params = { handler: playback, method: 'GET', query: { id: 'group', clientId } };
+    assert.equal((await f.post({ ...params, token: 'outsider' })).status, 403);
+    assert.equal((await f.post({ ...params, token: 'bob' })).body.url, 'https://api.cloudinary.com/play');
+    row.unsentAt = savedAt;
+    assert.equal((await f.post({ ...params, token: 'bob' })).status, 403);
+  }
+});
 
 function expectError(response, status, code) {
   assert.equal(response.status, status);

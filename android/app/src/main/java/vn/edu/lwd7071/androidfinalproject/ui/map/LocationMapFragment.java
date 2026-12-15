@@ -23,6 +23,19 @@ import vn.edu.lwd7071.androidfinalproject.databinding.FragmentLocationMapBinding
 
 /** Location viewer with embedded Google Map when API key is configured and external Maps fallback (UI_SPEC §6.5). */
 public final class LocationMapFragment extends Fragment {
+    /** Request one location only after the caller has obtained foreground permission. */
+    @android.annotation.SuppressLint("MissingPermission")
+    public static com.google.android.gms.tasks.Task<android.location.Location> currentLocation(
+            Context context, com.google.android.gms.tasks.CancellationToken token) {
+        var request = new com.google.android.gms.location.CurrentLocationRequest.Builder()
+                .setPriority(com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+                .setDurationMillis(15_000)
+                .setMaxUpdateAgeMillis(10_000)
+                .build();
+        return com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
+                .getCurrentLocation(request, token);
+    }
+
     private static final String MAP_TAG = "google_map";
     private static final String META_MAPS_KEY = "com.google.android.geo.API_KEY";
     private static final float DEFAULT_ZOOM = 15f;

@@ -18,6 +18,7 @@ import vn.edu.lwd7071.androidfinalproject.data.local.entity.MessageEntity;
 /** Client of the TV4 message endpoint. Firebase Admin is only used by the server. */
 public final class HttpMessageApi implements MessageApi {
     private final URL endpoint;
+    private final URL mediaEndpoint;
 
     public HttpMessageApi(String baseUrl) {
         this(baseUrl, false);
@@ -25,6 +26,7 @@ public final class HttpMessageApi implements MessageApi {
 
     public HttpMessageApi(String baseUrl, boolean allowLocalFixture) {
         endpoint = endpoint(baseUrl, allowLocalFixture, "messages");
+        mediaEndpoint = endpoint(baseUrl, allowLocalFixture, "media-upload");
     }
 
     static URL endpoint(String baseUrl, boolean allowLocalFixture, String path) {
@@ -70,6 +72,23 @@ public final class HttpMessageApi implements MessageApi {
                 connection.setRequestProperty("X-Convo-Media", "1");
                 json.put("fileName", message.fileName());
                 json.put("content", android.util.Base64.encodeToString(Files.readAllBytes(path), android.util.Base64.NO_WRAP));
+            } else if ("LOCATION".equals(message.type())) {
+                json.put("latitude", message.latitude());
+                json.put("longitude", message.longitude());
+            } else if ("AUDIO".equals(message.type()) || "VIDEO".equals(message.type())) {
+                if (message.localMediaPath() == null || mediaEndpoint == null) return new Reply(400, null);
+                var file = Paths.get(message.localMediaPath());
+                if (!Files.isRegularFile(file)) return new Reply(400, null);
+                long size = Files.size(file);
+                if (size <= 0 || size > vn.edu.lwd7071.androidfinalproject.core.MediaFileHelper.MAX_MEDIA_BYTES) {
+                    return new Reply(400, null);
+                }
+                var ticket = new JSONObject(json.toString()).put("fileSize", size);
+                if (peerUserId != null) ticket.put("peerUserId", peerUserId);
+                Reply failure = SignedMediaUpload.upload(mediaEndpoint, token, ticket, file);
+                if (failure != null) return failure;
+                json.put("fileName", message.fileName());
+                json.put("fileSize", size);
             } else if ("POLL".equals(message.type()) && message.pollData() != null) {
                 var poll = new JSONObject(message.pollData());
                 var payloadPoll = new JSONObject();

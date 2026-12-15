@@ -502,8 +502,24 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         enqueueMessage(conversationId, q, "POLL", null, null, pollJson, null, null, callback);
     }
 
+    public void sendRecording(Context context, String conversationId, Uri uri, boolean audio, String replyToId,
+            ResultCallback<String> callback) {
+        enqueueMessage(conversationId, null, audio ? "AUDIO" : "VIDEO", replyToId, null, null, context, uri, callback);
+    }
+
+    public void sendLocation(String conversationId, double latitude, double longitude, String replyToId,
+            ResultCallback<String> callback) {
+        enqueueMessage(conversationId, "", "LOCATION", replyToId, null, null, null, null, latitude, longitude, callback);
+    }
+
     private void enqueueMessage(String conversationId, String text, String type, String replyToId,
             String forwardedFrom, String pollData, Context context, Uri source, ResultCallback<String> callback) {
+        enqueueMessage(conversationId, text, type, replyToId, forwardedFrom, pollData, context, source, null, null, callback);
+    }
+
+    private void enqueueMessage(String conversationId, String text, String type, String replyToId,
+            String forwardedFrom, String pollData, Context context, Uri source, Double latitude, Double longitude,
+            ResultCallback<String> callback) {
         if (!api.configured()) {
             reply(callback, failure("API_UNCONFIGURED"));
             return;
@@ -524,7 +540,12 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     return;
                 }
                 String id = UUID.randomUUID().toString();
-                if (source != null) staged = ChatAttachmentFile.stage(context, owner.uid(), id, source);
+                if (source != null) {
+                    int limit = "AUDIO".equals(type) || "VIDEO".equals(type)
+                            ? vn.edu.lwd7071.androidfinalproject.core.MediaFileHelper.MAX_MEDIA_BYTES
+                            : ChatAttachmentFile.MAX_BYTES;
+                    staged = ChatAttachmentFile.stage(context, owner.uid(), id, source, limit);
+                }
                 if (!current(owner)) {
                     reply(callback, failure("SESSION_CHANGED"));
                     return;
@@ -535,7 +556,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 long now = System.currentTimeMillis();
                 db.runInTransaction(() -> {
                     db.messages().insertIfAbsent(new MessageEntity(id, conversationId, owner.uid(),
-                            sender.displayName(), type, body, null, path, source == null ? null : body, size, null, null, null, null,
+                            sender.displayName(), type, body, null, path, source == null ? null : body, size, null, null, latitude, longitude,
                             now, null, "SENDING", 0, null, null, 0, null, null, replyToId, null, null, null, forwardedFrom, pollData));
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });
@@ -548,6 +569,20 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 reply(callback, failure("STORAGE_ERROR"));
             } finally {
                 if (!saved && staged != null) ChatAttachmentFile.discard(staged.file().getPath());
+            }
+        });
+    }
+
+    public void mediaPlaybackUrl(String conversationId, String clientId, ResultCallback<String> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                var playback = new ConversationApi(auth, vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "chat-media");
+                String url = playback.mediaUrl(conversationId, clientId, owner.user());
+                replyFor(owner, callback, new ApiResult.Success<>(url));
+            } catch (Exception unavailable) {
+                replyFor(owner, callback, failure("ATTACHMENT_UNAVAILABLE"));
             }
         });
     }
