@@ -1,14 +1,24 @@
 package vn.edu.lwd7071.androidfinalproject.data.repository;
 
+import android.net.Uri;
+
 import androidx.room.Room;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.android.gms.tasks.Tasks;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -20,6 +30,7 @@ import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.core.AppExecutors;
+import vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatSyncState;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity;
@@ -31,6 +42,7 @@ import vn.edu.lwd7071.androidfinalproject.data.remote.MessageApi;
 import vn.edu.lwd7071.androidfinalproject.data.worker.OutboxQueue;
 import vn.edu.lwd7071.androidfinalproject.model.User;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -129,6 +141,123 @@ public final class ChatSyncEmulatorTest {
                 restarted.setSession(null);
             });
             db.close();
+            auth.signOut();
+        }
+    }
+
+    @Test public void offlineAttachmentsResumeAfterRoomReopensAndCleanUpAfterAcknowledgement() throws Exception {
+        assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS
+                && "true".equals(InstrumentationRegistry.getArguments().getString("phase2Fixture")));
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        ChatApplication app = ApplicationProvider.getApplicationContext();
+        var auth = app.container().auth();
+        var account = Tasks.await(auth.signInWithEmailAndPassword("phase2-sync@example.test",
+                "phase2-emulator-only"), 15, TimeUnit.SECONDS).getUser();
+        assertNotNull(account);
+        String uid = account.getUid();
+        String direct = ChatRepository.directId(uid, PEER);
+        String databaseName = "media-outbox-" + UUID.randomUUID();
+        var queued = new LinkedBlockingQueue<String>();
+        var contents = new LinkedHashMap<String, byte[]>();
+        contents.put("IMAGE", Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jCgkAAAAASUVORK5CYII="));
+        contents.put("FILE", "Offline attachment".getBytes(StandardCharsets.UTF_8));
+        var savedByType = new LinkedHashMap<String, MessageEntity>();
+        var attempts = new HashMap<String, Integer>();
+        var remote = new ChatRemote(app.container().firestore());
+        var executors = new AppExecutors();
+        var queue = new OutboxQueue() {
+            @Override public void enqueue(String owner, String clientId) {
+                assertEquals(uid, owner);
+                queued.add(clientId);
+            }
+            @Override public void cancel(String owner) {}
+        };
+        var api = new MessageApi() {
+            @Override public boolean configured() { return true; }
+            @Override public Reply send(String token, MessageEntity row, String peer) throws IOException {
+                MessageEntity staged = savedByType.get(row.type());
+                assertEquals(PEER, peer);
+                assertEquals(staged.clientId(), row.clientId());
+                assertEquals(staged.localMediaPath(), row.localMediaPath());
+                assertArrayEquals(contents.get(row.type()), Files.readAllBytes(new File(row.localMediaPath()).toPath()));
+                int count = attempts.merge(row.clientId(), 1, Integer::sum);
+                return count == 1 ? new Reply(503, null) : new Reply(200, 2_000_100L);
+            }
+        };
+
+        try {
+            var before = Room.databaseBuilder(app, ChatDatabase.class, databaseName).build();
+            var first = new ChatRepository(auth, remote, before, executors, api, queue);
+            try {
+                before.users().upsert(new UserEntity(uid, null, "0900123456", "Sync test", null, 0));
+                before.conversations().insertIfAbsent(new ConversationEntity(direct, "DIRECT", null,
+                        null, PEER, null, null, null, 0, null, 0, false));
+                instrumentation.runOnMainSync(() -> first.setSession(account));
+                // Hold the work in the queue as WorkManager does while the device is offline.
+                for (var attachment : contents.entrySet()) {
+                    File source = File.createTempFile("outbox-", ".fixture", app.getCacheDir());
+                    try {
+                        Files.write(source.toPath(), attachment.getValue());
+                        CompletableFuture<ApiResult<String>> result = new CompletableFuture<>();
+                        instrumentation.runOnMainSync(() -> first.sendAttachment(app, direct, Uri.fromFile(source),
+                                "IMAGE".equals(attachment.getKey()), null, result::complete));
+                        var saved = result.get(15, TimeUnit.SECONDS);
+                        assertTrue(saved instanceof ApiResult.Success<?>);
+                        String id = ((ApiResult.Success<String>) saved).value();
+                        assertEquals(id, queued.poll(15, TimeUnit.SECONDS));
+                        MessageEntity pending = before.messages().find(id);
+                        assertEquals("SENDING", pending.status());
+                        assertEquals(attachment.getKey(), pending.type());
+                        assertEquals(Long.valueOf(attachment.getValue().length), pending.fileSize());
+                        savedByType.put(pending.type(), pending);
+                    } finally {
+                        Files.deleteIfExists(source.toPath());
+                    }
+                }
+                assertTrue(attempts.isEmpty());
+                for (MessageEntity row : savedByType.values()) {
+                    assertTrue(first.deliver(uid, row.clientId()));
+                    assertEquals("SENDING", before.messages().find(row.clientId()).status());
+                    assertTrue(new File(row.localMediaPath()).isFile());
+                }
+            } finally {
+                instrumentation.runOnMainSync(() -> first.setSession(null));
+                // Let any in-flight Room write finish before recreating the database connection.
+                CompletableFuture.runAsync(() -> {}, executors.diskIO()).get(15, TimeUnit.SECONDS);
+                before.close();
+            }
+
+            var after = Room.databaseBuilder(app, ChatDatabase.class, databaseName).build();
+            var restarted = new ChatRepository(auth, remote, after, executors, api, queue);
+            try {
+                for (MessageEntity saved : savedByType.values()) {
+                    var persisted = after.messages().find(saved.clientId());
+                    assertNotNull(persisted);
+                    assertEquals(saved.localMediaPath(), persisted.localMediaPath());
+                }
+                instrumentation.runOnMainSync(() -> restarted.setSession(account));
+                for (int i = 0; i < contents.size(); i++) {
+                    String id = queued.poll(15, TimeUnit.SECONDS);
+                    assertNotNull(id);
+                    MessageEntity row = after.messages().find(id);
+                    assertEquals("SENDING", row.status());
+                    assertEquals(1, row.retryCount());
+                    assertFalse(restarted.deliver(uid, id));
+                    assertEquals("SENT", after.messages().find(id).status());
+                    assertFalse(new File(row.localMediaPath()).exists());
+                    assertFalse(restarted.deliver(uid, id));
+                    assertEquals(Integer.valueOf(2), attempts.get(id));
+                }
+                assertEquals(contents.size(), after.messages().countInConversation(direct));
+            } finally {
+                instrumentation.runOnMainSync(() -> restarted.setSession(null));
+                CompletableFuture.runAsync(() -> {}, executors.diskIO()).get(15, TimeUnit.SECONDS);
+                after.close();
+            }
+        } finally {
+            for (MessageEntity row : savedByType.values()) ChatAttachmentFile.discard(row.localMediaPath());
+            app.deleteDatabase(databaseName);
             auth.signOut();
         }
     }

@@ -54,6 +54,10 @@ public final class ChatMigrationTest {
                 before.execSQL("INSERT INTO messages (clientId, conversationId, senderId, senderName,"
                         + " type, text, createdAt, status) VALUES ('same-id', 'direct_a_b', 'a', 'An',"
                         + " 'TEXT', 'offline', 42, 'SENDING')");
+                before.execSQL("INSERT INTO messages (clientId, conversationId, senderId, senderName,"
+                        + " type, localMediaPath, fileName, fileSize, createdAt, status)"
+                        + " VALUES ('photo-id', 'active_group', 'a', 'An', 'IMAGE', '/staged/photo',"
+                        + " 'photo.png', 128, 43, 'SENDING')");
             }
             ChatDatabase after = Room.databaseBuilder(context, ChatDatabase.class, name)
                     .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3,
@@ -67,6 +71,13 @@ public final class ChatMigrationTest {
                 assertEquals("SENDING", pending.status());
                 assertNull(pending.serverOrderMicros());
                 assertNull(pending.rejectionHttpStatus());
+                var attachment = after.messages().find("photo-id");
+                assertNotNull(attachment);
+                assertEquals("active_group", attachment.conversationId());
+                assertEquals("SENDING", attachment.status());
+                assertEquals("/staged/photo", attachment.localMediaPath());
+                assertEquals("photo.png", attachment.fileName());
+                assertEquals(Long.valueOf(128), attachment.fileSize());
                 after.messages().recordFailure("same-id", "a", "FAILED", 403);
                 assertEquals(Integer.valueOf(403), after.messages().find("same-id").rejectionHttpStatus());
                 assertEquals(0, after.messages().requeue("same-id", "a"));
