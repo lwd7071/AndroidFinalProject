@@ -2,14 +2,19 @@ package vn.edu.lwd7071.androidfinalproject.ui.media;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.google.android.material.snackbar.Snackbar;
 import java.io.File;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
@@ -17,8 +22,10 @@ import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentImageViewerBinding;
 
-/** Fullscreen dark image viewer preserving aspect ratio and toolbar toggle (UI_SPEC §6.3). */
+/** Fullscreen dark image viewer using Glide, preserving aspect ratio and toolbar toggle (UI_SPEC §6.3). */
 public final class ImageViewerFragment extends Fragment {
+    enum SourceType { DRAWABLE, URI, LOCAL_FILE, REPOSITORY, INVALID }
+
     private static final String STATE_TOOLBAR_VISIBLE = "toolbarVisible";
 
     private FragmentImageViewerBinding binding;
@@ -70,90 +77,111 @@ public final class ImageViewerFragment extends Fragment {
 
     private void loadImage(ImageViewerFragmentArgs args) {
         if (binding == null) return;
-        showLoading();
-        if (args.getDrawableRes() != 0) {
-            binding.imageViewerPhoto.setImageResource(args.getDrawableRes());
-            showContent();
-            return;
+        SourceType source = resolveSource(
+                args.getDrawableRes(), args.getLocalPath(), args.getConversationId(), args.getClientId());
+        switch (source) {
+            case DRAWABLE -> {
+                Glide.with(this)
+                        .load(args.getDrawableRes())
+                        .fitCenter()
+                        .into(binding.imageViewerPhoto);
+                showContent();
+            }
+            case URI -> {
+                showLoading();
+                loadWithGlide(Uri.parse(args.getLocalPath().trim()));
+            }
+            case LOCAL_FILE -> {
+                File file = new File(args.getLocalPath().trim());
+                if (!file.isFile()) {
+                    showError();
+                    return;
+                }
+                showLoading();
+                loadWithGlide(file);
+            }
+            case REPOSITORY -> loadFromRepository(args.getConversationId(), args.getClientId());
+            case INVALID -> showError();
         }
-        String localPath = args.getLocalPath();
-        if (localPath != null && !localPath.isEmpty()) {
-            loadLocalFile(localPath);
-            return;
-        }
-        String conversationId = args.getConversationId();
-        String clientId = args.getClientId();
+    }
+
+    private void loadFromRepository(String conversationId, String clientId) {
         var app = (ChatApplication) requireActivity().getApplication();
         var repo = app.container().chat();
-        if (repo == null || conversationId == null || conversationId.isEmpty()
-                || clientId == null || clientId.isEmpty()) {
+        if (repo == null) {
             showError();
             return;
         }
+        showLoading();
         var currentBinding = binding;
         var account = app.container().auth().getCurrentUser();
         repo.downloadAttachment(conversationId, clientId, true, app, null, result -> {
-            if (binding == null || binding != currentBinding) return;
-            if (!(result instanceof ApiResult.Success<byte[]> loaded)) {
+            if (binding == null || binding != currentBinding
+                    || app.container().auth().getCurrentUser() != account) return;
+            if (!(result instanceof ApiResult.Success<byte[]> loaded) || loaded.value().length == 0) {
                 showError();
                 return;
             }
-            app.container().executors().diskIO().execute(() -> {
-                Bitmap bitmap = decodeBounded(loaded.value());
-                app.container().executors().mainThread().execute(() -> {
-                    if (binding == null || binding != currentBinding
-                            || app.container().auth().getCurrentUser() != account) return;
-                    if (bitmap == null) showError();
-                    else {
-                        binding.imageViewerPhoto.setImageBitmap(bitmap);
-                        showContent();
-                    }
-                });
-            });
+            loadWithGlide(loaded.value());
         });
     }
 
-    private void loadLocalFile(String path) {
-        var app = (ChatApplication) requireActivity().getApplication();
+    private void loadWithGlide(Object model) {
         var currentBinding = binding;
-        app.container().executors().diskIO().execute(() -> {
-            File file = new File(path);
-            Bitmap bitmap = file.isFile() ? decodeBoundedFile(file.getPath()) : null;
-            app.container().executors().mainThread().execute(() -> {
-                if (binding == null || binding != currentBinding) return;
-                if (bitmap == null) showError();
-                else {
-                    binding.imageViewerPhoto.setImageBitmap(bitmap);
-                    showContent();
-                }
-            });
-        });
+        if (currentBinding == null) return;
+        Glide.with(this)
+                .load(model)
+                .fitCenter()
+                .listener(new RequestListener<>() {
+                    @Override public boolean onLoadFailed(
+                            @Nullable GlideException e,
+                            @Nullable Object m,
+                            @NonNull Target<Drawable> target,
+                            boolean isFirstResource) {
+                        if (binding != null && binding == currentBinding) showError();
+                        return false;
+                    }
+
+                    @Override public boolean onResourceReady(
+                            @NonNull Drawable resource,
+                            @NonNull Object m,
+                            Target<Drawable> target,
+                            @NonNull DataSource dataSource,
+                            boolean isFirstResource) {
+                        if (binding != null && binding == currentBinding) showContent();
+                        return false;
+                    }
+                })
+                .into(currentBinding.imageViewerPhoto);
     }
 
-    private static Bitmap decodeBounded(byte[] bytes) {
-        var options = new BitmapFactory.Options();
-        options.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-        options.inJustDecodeBounds = false;
-        options.inSampleSize = 1;
-        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2;
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-    }
-
-    private static Bitmap decodeBoundedFile(String path) {
-        var options = new BitmapFactory.Options();
-        options.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(path, options);
-        options.inJustDecodeBounds = false;
-        options.inSampleSize = 1;
-        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2;
-        return BitmapFactory.decodeFile(path, options);
+    static SourceType resolveSource(
+            int drawableRes,
+            @Nullable String localPath,
+            @Nullable String conversationId,
+            @Nullable String clientId) {
+        if (drawableRes != 0) return SourceType.DRAWABLE;
+        if (localPath != null && !localPath.trim().isEmpty()) {
+            String trimmed = localPath.trim();
+            if (trimmed.startsWith("https://")
+                    || trimmed.startsWith("http://")
+                    || trimmed.startsWith("content://")
+                    || trimmed.startsWith("file://")) {
+                return SourceType.URI;
+            }
+            return SourceType.LOCAL_FILE;
+        }
+        if (conversationId != null && !conversationId.trim().isEmpty()
+                && clientId != null && !clientId.trim().isEmpty()) {
+            return SourceType.REPOSITORY;
+        }
+        return SourceType.INVALID;
     }
 
     private void showLoading() {
         binding.imageViewerProgress.setVisibility(View.VISIBLE);
         binding.imageViewerError.setVisibility(View.GONE);
-        binding.imageViewerPhoto.setVisibility(View.INVISIBLE);
+        binding.imageViewerPhoto.setVisibility(View.VISIBLE);
     }
 
     private void showContent() {
