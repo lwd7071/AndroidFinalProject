@@ -12,12 +12,12 @@ public final class VideoPlayerViewModel extends ViewModel {
         this.saved = saved;
     }
 
-    public int positionMs() {
-        Integer value = saved.get(KEY_POSITION_MS);
-        return value == null ? 0 : Math.max(0, value);
+    public long positionMs() {
+        Long value = saved.get(KEY_POSITION_MS);
+        return value == null ? 0L : Math.max(0L, value);
     }
 
-    public void setPositionMs(int positionMs) {
-        saved.set(KEY_POSITION_MS, Math.max(0, positionMs));
+    public void setPositionMs(long positionMs) {
+        saved.set(KEY_POSITION_MS, Math.max(0L, positionMs));
     }
 }

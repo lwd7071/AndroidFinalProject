@@ -8,11 +8,14 @@
     android:background="#000000"
     tools:ignore="Overdraw">
 
-    <VideoView
+    <androidx.media3.ui.PlayerView
         android:id="@+id/video_player_view"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center" />
+        android:layout_height="match_parent"
+        app:auto_show="true"
+        app:resize_mode="fit"
+        app:show_buffering="never"
+        app:use_controller="true" />
 
     <ProgressBar
         android:id="@+id/video_player_progress"
@@ -80,43 +83,6 @@
             android:maxLines="1"
             android:text="@string/media_video_title"
             android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="#FFFFFF" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/video_player_controls"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="#99000000"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/spacing_12"
-        android:paddingVertical="@dimen/spacing_12">
-
-        <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/video_player_toggle"
-            android:layout_width="@dimen/touch_target_min"
-            android:layout_height="@dimen/touch_target_min"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/media_play"
-            android:padding="@dimen/spacing_12"
-            app:srcCompat="@drawable/ic_media_play" />
-
-        <SeekBar
-            android:id="@+id/video_player_seek"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/spacing_8"
-            android:layout_weight="1"
-            android:minHeight="@dimen/touch_target_min" />
-
-        <TextView
-            android:id="@+id/video_player_time"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/media_time_zero"
-            android:textAppearance="?attr/textAppearanceLabelSmall"
             android:textColor="#FFFFFF" />
     </LinearLayout>
 </FrameLayout>
