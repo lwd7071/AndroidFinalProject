@@ -228,4 +228,15 @@
     <string name="presence_days_ago">Truy cập %1$d ngày trước</string>
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
+    <string name="chat_microphone_permission_denied">Cho phép dùng micrô để ghi âm tin nhắn.</string>
+    <string name="chat_location_permission_denied">Cho phép truy cập vị trí gần đúng để chia sẻ vị trí.</string>
+    <string name="chat_location_unavailable">Không lấy được vị trí. Hãy kiểm tra cài đặt vị trí rồi thử lại.</string>
+    <string name="chat_location_locating">Đang lấy vị trí gần đúng…</string>
+    <string name="chat_location_confirm">Gửi vị trí gần đúng này?</string>
+    <string name="chat_camera_unavailable">Không mở được máy ảnh.</string>
+    <string name="chat_recording_error">Không ghi âm được. Hãy thử lại.</string>
+    <string name="chat_recording_too_short">Hãy ghi âm ít nhất một giây rồi thử lại.</string>
+    <string name="chat_recording_in_progress">Đang ghi âm… Nhấn Gửi để kết thúc. Tối đa 2 phút.</string>
+    <string name="chat_recording_finished">Đã ghi âm xong. Gửi tin nhắn thoại này?</string>
+    <string name="chat_video_pick_error">Không đính kèm được video. Hãy chọn tệp MP4 tối đa 3 MiB.</string>
 </resources>

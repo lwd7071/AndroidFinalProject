@@ -485,12 +485,18 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             reply(callback, failure("INVALID_PAYLOAD"));
             return;
         }
-        enqueueMessage(conversationId, body, "TEXT", replyToId, forwardedFrom, null, null, null, callback);
+        enqueueMessage(conversationId, body, "TEXT", replyToId, forwardedFrom, null, null, null, null, callback);
     }
 
-    public void sendAttachment(Context context, String conversationId, Uri uri, boolean image, String replyToId,
+    public void sendAttachment(Context context, String conversationId, Uri uri, String type, String replyToId,
             ResultCallback<String> callback) {
-        enqueueMessage(conversationId, null, image ? "IMAGE" : "FILE", replyToId, null, null, context, uri, callback);
+        enqueueMessage(conversationId, null, type, replyToId, null, null, context, uri, null, callback);
+    }
+
+    public void sendLocation(String conversationId, android.location.Location location, String replyToId,
+            ResultCallback<String> callback) {
+        enqueueMessage(conversationId, "", "LOCATION", replyToId, null, null, null, null,
+                new android.location.Location(location), callback);
     }
 
     public void sendPoll(String conversationId, String question, String pollJson, ResultCallback<String> callback) {
@@ -499,11 +505,12 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             reply(callback, failure("INVALID_PAYLOAD"));
             return;
         }
-        enqueueMessage(conversationId, q, "POLL", null, null, pollJson, null, null, callback);
+        enqueueMessage(conversationId, q, "POLL", null, null, pollJson, null, null, null, callback);
     }
 
     private void enqueueMessage(String conversationId, String text, String type, String replyToId,
-            String forwardedFrom, String pollData, Context context, Uri source, ResultCallback<String> callback) {
+            String forwardedFrom, String pollData, Context context, Uri source, android.location.Location location,
+            ResultCallback<String> callback) {
         if (!api.configured()) {
             reply(callback, failure("API_UNCONFIGURED"));
             return;
@@ -532,10 +539,15 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 String body = staged == null ? text : staged.name();
                 String path = staged == null ? null : staged.file().getPath();
                 Long size = staged == null ? null : staged.bytes();
+                String mimeType = "AUDIO".equals(type) ? "audio/mp4" : "VIDEO".equals(type) ? "video/mp4" : null;
+                if (mimeType != null) ChatAttachmentFile.validatePlayable(staged.file(), body, mimeType);
+                Double latitude = location == null ? null : location.getLatitude();
+                Double longitude = location == null ? null : location.getLongitude();
                 long now = System.currentTimeMillis();
                 db.runInTransaction(() -> {
                     db.messages().insertIfAbsent(new MessageEntity(id, conversationId, owner.uid(),
-                            sender.displayName(), type, body, null, path, source == null ? null : body, size, null, null, null, null,
+                            sender.displayName(), type, body, null, path, source == null ? null : body, size,
+                            mimeType, null, latitude, longitude,
                             now, null, "SENDING", 0, null, null, 0, null, null, replyToId, null, null, null, forwardedFrom, pollData));
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });

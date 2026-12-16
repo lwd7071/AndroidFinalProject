@@ -12,7 +12,7 @@
 ## Quy tắc tích hợp
 
 - Ảnh/tệp được copy vào thư mục nội bộ trước khi enqueue. Worker giữ `clientId` khi retry; Vercel giữ cùng định danh Cloudinary để lần gửi lại không tạo thêm asset hoặc message. Khi gửi thành công, app dọn bản tạm.
-- Ảnh/tệp riêng tư trong Chat đi qua Vercel với Cloudinary `authenticated`. Luồng này giới hạn 3 MiB trên cả Android và server theo giới hạn request của Vercel. Media khác tiếp tục theo phân công Phase 3. [Hợp đồng và ca kiểm tra ảnh/tệp riêng tư](../../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat)
+- Ảnh từ Camera được chuẩn hóa thành JPEG. Ghi âm AAC/M4A dài 1 giây đến 2 phút. Video chọn từ thiết bị ở định dạng MP4. Ảnh, ghi âm, video và tệp dùng Vercel với Cloudinary `authenticated`, giới hạn 3 MiB mỗi tệp. Chia sẻ vị trí gần đúng yêu cầu xác nhận trước khi gửi và chỉ lưu tọa độ trong tin nhắn. [Hợp đồng media riêng tư](../../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat)
 - Avatar bắt đầu được nghiệm thu ở Phase 3; ảnh nhóm có thể dùng cùng helper. Không thêm private key Vercel/Firebase Admin vào APK hoặc ZIP.
 
 ## Nghiệm thu và nộp

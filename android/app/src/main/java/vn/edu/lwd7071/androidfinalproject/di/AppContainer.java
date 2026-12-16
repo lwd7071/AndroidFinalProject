@@ -48,7 +48,7 @@ public final class AppContainer {
                                 ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5).build();
         if (BuildConfig.DEMO_INBOX) executors.diskIO().execute(() -> InboxDemoData.seed(database));
         userRepository = new CachedUserRepository(database);
-        inboxRepository = new CachedInboxRepository(database.conversations());
+        inboxRepository = new CachedInboxRepository(database.conversations(), this.context);
     }
 
     public InboxRepository inboxRepository() {

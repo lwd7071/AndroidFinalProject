@@ -1,5 +1,5 @@
 import { conversationPreference, mutedAt } from './conversation-preferences.js';
-import { originalPayload } from './message-payload.js';
+import { locationPayload, originalPayload } from './message-payload.js';
 import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
 import { mediaAssetId, parseMedia, uuidV4 } from './chat-media.js';
 
@@ -53,6 +53,15 @@ function messagePayload(body, allowMedia) {
     return { ...common, text: question, poll,
       fingerprint: originalPayload(['POLL', question, options], common.replyToId) };
   }
+  if (body.type === 'LOCATION') {
+    const { latitude, longitude } = body;
+    if (body.content != null || body.poll != null || body.text != null
+        || optionalMedia.some(field => field !== 'latitude' && field !== 'longitude' && body[field] != null)
+        || !Number.isFinite(latitude) || Math.abs(latitude) > 90
+        || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return null;
+    return { ...common, latitude, longitude, text: '',
+      fingerprint: locationPayload(latitude, longitude, forwardedFrom, common.replyToId) };
+  }
   if (!allowMedia || body.text != null || body.poll != null || optionalMedia.some(field => field !== 'fileName' && body[field] != null)) return null;
   const media = parseMedia(body);
   return media ? { ...common, text: media.fileName, media,
@@ -65,7 +74,8 @@ function profileName(snapshot) {
 }
 
 async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false) {
-  const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media, fingerprint } = payload;
+  const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media,
+    latitude, longitude, fingerprint } = payload;
   const conversations = db.collection('conversations');
   const users = db.collection('users');
   const room = conversations.doc(conversationId);
@@ -98,7 +108,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       const original = await tx.get(request);
       const existingFwd = existing.get('forwardedFrom') ?? null;
       const originalFingerprint = original.exists ? original.get('fingerprint')
-        : originalPayload(existingFwd == null ? existing.get('text') : [existing.get('text'), existingFwd], existing.get('replyToId'));
+        : type === 'LOCATION'
+          ? locationPayload(existing.get('latitude'), existing.get('longitude'), existingFwd, existing.get('replyToId'))
+          : originalPayload(existingFwd == null ? existing.get('text') : [existing.get('text'), existingFwd], existing.get('replyToId'));
       if (originalFingerprint !== fingerprint) return { error: errors.conflict };
       return { created: false, timestamp: existing.get('createdAt') };
     }
@@ -156,7 +168,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
         memberNames, createdAt: stamp, ...preview });
     }
     tx.create(message, { clientId, conversationId, senderId, senderName, type, text, createdAt: stamp, version: 0, recipientIds: recipients,
-      ...(media ? { fileName: media.fileName, fileSize: media.bytes.length } : {}),
+      ...(media ? { fileName: media.fileName, fileSize: media.bytes.length,
+        ...(media.mimeType ? { mimeType: media.mimeType } : {}) } : {}),
+      ...(type === 'LOCATION' ? { latitude, longitude } : {}),
       ...(replyToId == null ? {} : { replyToId }),
       ...(forwardedFrom == null ? {} : { forwardedFrom }),
       ...(poll == null ? {} : { poll }) });

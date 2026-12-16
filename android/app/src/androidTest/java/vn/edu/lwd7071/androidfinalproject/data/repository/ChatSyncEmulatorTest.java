@@ -201,7 +201,7 @@ public final class ChatSyncEmulatorTest {
                         Files.write(source.toPath(), attachment.getValue());
                         CompletableFuture<ApiResult<String>> result = new CompletableFuture<>();
                         instrumentation.runOnMainSync(() -> first.sendAttachment(app, direct, Uri.fromFile(source),
-                                "IMAGE".equals(attachment.getKey()), null, result::complete));
+                                attachment.getKey(), null, result::complete));
                         var saved = result.get(15, TimeUnit.SECONDS);
                         assertTrue(saved instanceof ApiResult.Success<?>);
                         String id = ((ApiResult.Success<String>) saved).value();

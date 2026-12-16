@@ -341,7 +341,7 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         String name = message.fileName() != null && !message.fileName().trim().isEmpty()
                 ? message.fileName().trim() : message.text() == null ? "" : message.text().trim();
         String title = switch (type) {
-            case "AUDIO" -> name.isEmpty() ? context.getString(R.string.chat_audio_bubble) : name;
+            case "AUDIO" -> context.getString(R.string.chat_audio_bubble);
             case "VIDEO" -> name.isEmpty() ? context.getString(R.string.chat_video_bubble) : name;
             case "LOCATION" -> name.isEmpty() ? context.getString(R.string.chat_location_bubble) : name;
             case "IMAGE" -> name.isEmpty() ? context.getString(R.string.chat_attach_image) : name;

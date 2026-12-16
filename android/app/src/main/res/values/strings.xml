@@ -230,4 +230,15 @@
     <string name="presence_days_ago">Last seen %1$d d ago</string>
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
+    <string name="chat_microphone_permission_denied">Allow microphone access to record a voice message.</string>
+    <string name="chat_location_permission_denied">Allow approximate location access to share your location.</string>
+    <string name="chat_location_unavailable">Could not get your location. Check location settings and try again.</string>
+    <string name="chat_location_locating">Getting your approximate location…</string>
+    <string name="chat_location_confirm">Send this approximate location?</string>
+    <string name="chat_camera_unavailable">Could not open the camera.</string>
+    <string name="chat_recording_error">Could not start recording. Try again.</string>
+    <string name="chat_recording_too_short">Record at least one second and try again.</string>
+    <string name="chat_recording_in_progress">Recording… Tap Send to finish. Maximum 2 minutes.</string>
+    <string name="chat_recording_finished">Recording finished. Send this voice message?</string>
+    <string name="chat_video_pick_error">Could not attach this video. Choose an MP4 file up to 3 MiB.</string>
 </resources>

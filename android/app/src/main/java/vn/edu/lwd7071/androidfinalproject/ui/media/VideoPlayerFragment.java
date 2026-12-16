@@ -24,6 +24,9 @@ public final class VideoPlayerFragment extends Fragment {
     private ExoPlayer player;
     private View hostToolbar;
     @Nullable private String rawVideoUri;
+    @Nullable private String conversationId;
+    @Nullable private String clientId;
+    private int loadVersion;
 
     private final Player.Listener playerListener = new Player.Listener() {
         @Override public void onPlaybackStateChanged(int playbackState) {
@@ -53,6 +56,13 @@ public final class VideoPlayerFragment extends Fragment {
         model = new ViewModelProvider(this).get(VideoPlayerViewModel.class);
         var args = VideoPlayerFragmentArgs.fromBundle(requireArguments());
         rawVideoUri = args.getVideoUri();
+        conversationId = args.getConversationId();
+        clientId = args.getClientId();
+        if (args.getAudio()) {
+            binding.videoPlayerTitle.setText(R.string.chat_attach_audio);
+            binding.videoPlayerView.setControllerHideOnTouch(false);
+            binding.videoPlayerView.setControllerShowTimeoutMs(0);
+        }
         String title = args.getTitle();
         if (title != null && !title.trim().isEmpty()) {
             binding.videoPlayerTitle.setText(title.trim());
@@ -82,23 +92,54 @@ public final class VideoPlayerFragment extends Fragment {
     }
 
     @Override public void onStop() {
+        loadVersion++;
         releasePlayer();
         super.onStop();
     }
 
     private void initializePlayer() {
         if (binding == null) return;
+        int version = ++loadVersion;
         releasePlayer();
+        if (clientId != null && conversationId != null) {
+            var app = (vn.edu.lwd7071.androidfinalproject.ChatApplication) requireActivity().getApplication();
+            var repository = app.container().chat();
+            if (repository == null) {
+                showError();
+                return;
+            }
+            showLoading();
+            repository.downloadAttachment(conversationId, clientId, false, app, null, result -> {
+                if (binding == null || loadVersion != version) return;
+                if (result instanceof vn.edu.lwd7071.androidfinalproject.core.ApiResult.Success<byte[]> success) {
+                    var source = new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
+                            () -> new androidx.media3.datasource.ByteArrayDataSource(success.value()))
+                            .createMediaSource(MediaItem.fromUri("memory:///chat-media.mp4"));
+                    createPlayer();
+                    player.setMediaSource(source);
+                    preparePlayer();
+                } else showError();
+            });
+            return;
+        }
         Uri uri = resolveUri(rawVideoUri);
         if (uri == null) {
             showError();
             return;
         }
         showLoading();
+        createPlayer();
+        player.setMediaItem(MediaItem.fromUri(uri));
+        preparePlayer();
+    }
+
+    private void createPlayer() {
         player = new ExoPlayer.Builder(requireContext()).build();
         player.addListener(playerListener);
         binding.videoPlayerView.setPlayer(player);
-        player.setMediaItem(MediaItem.fromUri(uri));
+    }
+
+    private void preparePlayer() {
         // Do not auto-play when opening (UI_SPEC §6.4).
         player.setPlayWhenReady(false);
         long saved = model.positionMs();
@@ -156,6 +197,7 @@ public final class VideoPlayerFragment extends Fragment {
         binding.videoPlayerProgress.setVisibility(View.GONE);
         binding.videoPlayerError.setVisibility(View.GONE);
         binding.videoPlayerView.setVisibility(View.VISIBLE);
+        if (binding.videoPlayerView.getControllerShowTimeoutMs() == 0) binding.videoPlayerView.showController();
     }
 
     private void showError() {
