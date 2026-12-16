@@ -47,7 +47,9 @@ final class InboxAdapter extends ListAdapter<InboxItem, InboxAdapter.Holder> {
         var badges = new android.text.SpannableStringBuilder(title);
         for (String value : status) badges.append(" · ").append(value);
         b.inboxTitle.setText(badges);
-        b.inboxAvatar.setText(avatarName.substring(0, avatarName.offsetByCodePoints(0, 1)));
+        String initial = avatarName.substring(0, avatarName.offsetByCodePoints(0, 1));
+        vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bindWithInitial(
+                b.inboxAvatarImage, b.inboxAvatar, item.avatarUrl(), initial);
         b.inboxPreview.setText(item.preview() == null ? context.getString(R.string.inbox_no_preview)
                 : item.senderName() == null ? item.preview()
                 : context.getString(R.string.inbox_sender_preview, item.senderName(), item.preview()));

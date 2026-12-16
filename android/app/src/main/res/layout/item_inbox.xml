@@ -5,11 +5,19 @@
     android:foreground="?attr/selectableItemBackground" android:clickable="true"
     android:focusable="true" android:screenReaderFocusable="true" android:paddingVertical="@dimen/spacing_4"
     android:paddingHorizontal="@dimen/screen_margin_horizontal">
-    <TextView android:id="@+id/inbox_avatar"
-        android:layout_width="@dimen/compact_inbox_avatar" android:layout_height="@dimen/compact_inbox_avatar"
-        android:importantForAccessibility="no" android:gravity="center"
-        android:background="@drawable/avatar_default" android:textColor="?attr/colorOnPrimaryContainer"
-        android:fontFamily="sans-serif-medium" android:textSize="@dimen/compact_title" />
+    <FrameLayout
+        android:layout_width="@dimen/compact_inbox_avatar"
+        android:layout_height="@dimen/compact_inbox_avatar">
+        <TextView android:id="@+id/inbox_avatar"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:importantForAccessibility="no" android:gravity="center"
+            android:background="@drawable/avatar_default" android:textColor="?attr/colorOnPrimaryContainer"
+            android:fontFamily="sans-serif-medium" android:textSize="@dimen/compact_title" />
+        <ImageView android:id="@+id/inbox_avatar_image"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:importantForAccessibility="no" android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
     <LinearLayout android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="wrap_content" android:layout_marginStart="12dp" android:orientation="vertical">
         <TextView android:id="@+id/inbox_title" android:layout_width="match_parent" android:layout_height="wrap_content"

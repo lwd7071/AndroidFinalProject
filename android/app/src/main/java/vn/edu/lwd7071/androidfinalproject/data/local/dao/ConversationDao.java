@@ -50,11 +50,13 @@ public interface ConversationDao {
     LiveData<List<ConversationEntity>> observeInbox(String query, boolean unreadOnly);
 
     record InboxRow(@Embedded ConversationEntity conversation, String peerName, String senderName,
-                    boolean archived, long pinnedAtMs, long muteUntilMs, boolean hiddenPreview) {}
+                    String peerAvatarUrl, boolean archived, long pinnedAtMs, long muteUntilMs,
+                    boolean hiddenPreview) {}
 
     @Query("""
             SELECT c.*, COALESCE(p.displayName, NULLIF(mp.displayName, '')) AS peerName,
                     COALESCE(s.displayName, NULLIF(ms.displayName, '')) AS senderName,
+                    COALESCE(NULLIF(p.avatarUrl, ''), NULLIF(c.avatarUrl, '')) AS peerAvatarUrl,
                     COALESCE(cp.archived, 0) AS archived, COALESCE(cp.pinnedAtMs, 0) AS pinnedAtMs,
                     COALESCE(cp.muteUntilMs, 0) AS muteUntilMs,
                     (COALESCE(cp.hideBeforeMicros, 0) > 0 AND c.lastMessageAt * 1000 <= cp.hideBeforeMicros

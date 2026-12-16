@@ -42,7 +42,9 @@ final class ContactsAdapter extends ListAdapter<Contact, ContactsAdapter.Holder>
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         Contact contact = getItem(position);
         String name = contact.user().displayName();
-        holder.binding.textAvatar.setText(name.isEmpty() ? "?" : name.substring(0, 1));
+        String initial = name.isEmpty() ? "?" : name.substring(0, name.offsetByCodePoints(0, 1));
+        vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bindWithInitial(
+                holder.binding.imageAvatar, holder.binding.textAvatar, contact.user().avatarUrl(), initial);
         holder.binding.textName.setText(name);
         holder.binding.textPhone.setText(contact.user().phone());
         holder.binding.getRoot().setOnClickListener(view -> onClick.accept(contact));
