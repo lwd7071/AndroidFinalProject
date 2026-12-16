@@ -36,7 +36,8 @@ public final class CachedInboxRepository implements InboxRepository {
                     return new InboxItem(conversation.id(), title,
                             row.hiddenPreview() ? null : conversation.lastMessageText(), group ? row.senderName() : null,
                             conversation.lastMessageAt(), conversation.unreadCount(), row.archived(),
-                            row.pinnedAtMs(), row.muteUntilMs(), conversation.type());
+                            row.pinnedAtMs(), row.muteUntilMs(), conversation.type(),
+                            group ? conversation.avatarUrl() : row.peerAvatarUrl());
                 }).collect(java.util.stream.Collectors.collectingAndThen(
                         java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList)));
         result.addSource(snapshot, rows -> render(result, rows));

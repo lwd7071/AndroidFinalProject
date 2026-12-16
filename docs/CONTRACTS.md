@@ -131,6 +131,8 @@ interface MediaRepository {
 - `markAsRead()` nhận ID của tin đã hiển thị và chỉ tiến qua đoạn lịch sử đã bắt kịp. Firestore ghi đúng cặp `lastReadAt[uid]` và `lastReadIds[uid]` theo timestamp tài liệu và ID tin. DAO tính `unreadCount` của tin server do người khác gửi trong đoạn đã đồng bộ liên tục, dùng thứ tự chính xác theo microsecond rồi `clientId`.
 - Truy vấn danh sách phòng chỉ dùng `array-contains` theo UID và sắp xếp Inbox trong Room. Truy vấn tin dùng `createdAt` và ID theo cùng chiều. Các truy vấn hiện tại dùng index mặc định. Bổ sung composite index cùng PR khi có truy vấn yêu cầu thêm index.
 
+- **`POST /api/profile-avatar`** (Phase 3): yêu cầu `Authorization: Bearer <Firebase ID token>`, body JSON `{ "jpeg": "<base64>" }` (JPEG tối đa 512 KiB). Trả `200 { "avatarUrl": "https://res.cloudinary.com/..." }` sau khi upload Cloudinary thành công và cập nhật `users/{uid}.avatarUrl`. Lỗi chuẩn `{ "code", "message" }`: `400 INVALID_AVATAR`, `401 UNAUTHENTICATED`, `403 PROFILE_REQUIRED`, `405 METHOD_NOT_ALLOWED` (kèm `Allow: POST`), `503 UNAVAILABLE`. Firestore Rules không cho client tự ghi `avatarUrl`.
+
 ## 5. UI contract: màu, chữ và layout
 
 Hướng thiết kế: Material 3 gọn, ưu tiên nội dung trò chuyện. Dùng **palette cố định** để hai máy demo có cùng nhận diện; chưa bật Dynamic Color theo hình nền. `Theme.Material3.DayNight.NoActionBar` tự chọn bộ light/dark. Màu hex chỉ xuất hiện trong `res/values/colors.xml` và `res/values-night/colors.xml`; `themes.xml` ánh xạ chúng sang Material color roles, còn layout/component chỉ dùng `?attr/...` hoặc style chung. Không đặt màu trực tiếp trong Fragment, adapter hay layout. **Bố cục và hành vi từng màn xem `docs/UI_SPEC.md`**.

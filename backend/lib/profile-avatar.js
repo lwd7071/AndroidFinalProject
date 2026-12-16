@@ -6,7 +6,10 @@ const limit = 512 * 1024;
 
 export function createProfileAvatarHandler(getFirebase, upload = uploadAvatar) {
   return async (request, response) => {
-    if (request.method !== 'POST') return fail(response, [405, 'METHOD_NOT_ALLOWED', 'Use POST.']);
+    if (request.method !== 'POST') {
+      response.setHeader('Allow', 'POST');
+      return fail(response, [405, 'METHOD_NOT_ALLOWED', 'Use POST.']);
+    }
     try {
       const { auth, db, serverTimestamp } = getFirebase();
       const uid = await authenticatedUid(request, auth);

@@ -5,7 +5,10 @@ import { writeJson } from '../lib/http.js';
 import { cleanWallpapers } from '../lib/wallpaper.js';
 
 export default async function cleanup(request, response) {
-  if (request.method !== 'GET') return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED' });
+  if (request.method !== 'GET') {
+    response.setHeader('Allow', 'GET');
+    return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED', message: 'Use GET.' });
+  }
   const secret = process.env.CRON_SECRET;
   const header = Buffer.from(String(request.headers.authorization ?? ''));
   const expected = Buffer.from(`Bearer ${secret}`);
