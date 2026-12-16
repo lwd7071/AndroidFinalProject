@@ -28,7 +28,7 @@ export function createSearchHandler(getFirebase) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
-      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED' });
+      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED', message: 'Use POST.' });
     }
     try {
       const { auth, db, documentId } = getFirebase();

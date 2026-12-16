@@ -83,7 +83,7 @@ export function createWallpaperHandler(getFirebase, getCloud, now = Date.now) {
   return async (request, response) => {
     if (!['GET', 'POST'].includes(request.method)) {
       response.setHeader('Allow', 'GET, POST');
-      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED' });
+      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED', message: 'Use GET or POST.' });
     }
     try {
       const { auth, db } = getFirebase();

@@ -78,7 +78,7 @@ export function createChatMediaHandler(getFirebase, getCloud) {
   return async (request, response) => {
     if (request.method !== 'GET') {
       response.setHeader('Allow', 'GET');
-      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED' });
+      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED', message: 'Use GET.' });
     }
     try {
       const { auth, db } = getFirebase();

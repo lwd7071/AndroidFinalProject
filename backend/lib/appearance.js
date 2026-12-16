@@ -8,7 +8,7 @@ export function createAppearanceHandler(getFirebase) {
   return async (request, response) => {
     if (request.method !== 'PATCH' && request.method !== 'POST') {
       response.setHeader('Allow', 'PATCH, POST');
-      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED' });
+      return writeJson(response, 405, { code: 'METHOD_NOT_ALLOWED', message: 'Use PATCH or POST.' });
     }
     try {
       const { auth, db, serverTimestamp } = getFirebase();
