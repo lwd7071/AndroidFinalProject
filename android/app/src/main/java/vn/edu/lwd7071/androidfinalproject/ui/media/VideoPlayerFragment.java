@@ -5,11 +5,13 @@ import android.os.Bundle;
 import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.OptIn;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.navigation.fragment.NavHostFragment;
 import java.io.File;
@@ -18,6 +20,7 @@ import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentVideoPlayerBinding;
 
 /** Media3 ExoPlayer video screen with manual play, rotation position retention, and error recovery (UI_SPEC §6.4). */
+@OptIn(markerClass = UnstableApi.class)
 public final class VideoPlayerFragment extends Fragment {
     private FragmentVideoPlayerBinding binding;
     private VideoPlayerViewModel model;
