@@ -41,11 +41,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow get, list: if signedIn();
       allow create: if owner(uid) && validProfile(request.resource.data, uid)
+        && request.resource.data.get('avatarUrl', null) == null
         && request.resource.data.createdAt == request.time
         && ownsIndexAfter(uid, request.resource.data.phone);
       allow update: if owner(uid) && validProfile(request.resource.data, uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'displayName', 'displayNameLower', 'avatarUrl', 'phone', 'updatedAt'
+          'displayName', 'displayNameLower', 'phone', 'updatedAt'
         ])
         && ownsIndexAfter(uid, request.resource.data.phone)
         && (request.resource.data.phone == resource.data.phone

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, runTransaction, Timestamp } from 'firebase/firestore';
+import { createProfileAvatarHandler } from '../lib/profile-avatar.js';
+import { doc, getDoc, updateDoc, runTransaction, Timestamp } from 'firebase/firestore';
 
 const projectId = 'demo-android-final-project';
 const fixtureEmails = new Set(['phase2-sync@example.test', 'phase2-peer@example.test']);
@@ -86,8 +87,36 @@ function receipt(payload, timestamp, created) {
     createdAtEpochMs: Math.floor(timestamp.toMillis()), created } };
 }
 
+const avatars = new Map();
+const avatarHandler = createProfileAvatarHandler(() => ({
+  auth: { async verifyIdToken(token) {
+    const uid = await authenticatedUser({ headers: { authorization: `Bearer ${token}` } });
+    if (!uid) throw Object.assign(new Error('Invalid fixture session'), { code: 'auth/invalid-id-token' });
+    return { uid };
+  } },
+  db: { collection: name => ({ doc: uid => ({
+    async get() {
+      let exists;
+      await emulator.withSecurityRulesDisabled(async context => { exists = (await getDoc(doc(context.firestore(), name, uid))).exists(); });
+      return { exists };
+    },
+    update: data => emulator.withSecurityRulesDisabled(context => updateDoc(doc(context.firestore(), name, uid), data)),
+  }) }) },
+  serverTimestamp: Timestamp.now,
+}), async (id, bytes) => {
+  avatars.set(id, bytes);
+  return `http://10.0.2.2:8089/fixture/${id}.jpg`;
+});
+
 const server = createServer(async (request, response) => {
   try {
+    if (request.url === '/api/profile-avatar') return await avatarHandler(request, response);
+    if (request.method === 'GET' && request.url?.startsWith('/fixture/profile_avatars/')) {
+      const bytes = avatars.get(request.url.slice('/fixture/'.length, -4));
+      if (!bytes) { response.writeHead(404).end(); return; }
+      response.writeHead(200, { 'content-type': 'image/jpeg' }).end(bytes);
+      return;
+    }
     if (request.method !== 'POST' || !['/api/messages', '/fixture/incoming'].includes(request.url)) {
       response.writeHead(404).end();
       return;

@@ -66,4 +66,9 @@
     <string name="auth_divider_or">hoặc</string>
     <string name="auth_switch_to_register">Chưa có tài khoản? Đăng ký</string>
     <string name="auth_switch_to_login">Đã có tài khoản? Đăng nhập</string>
+    <string name="account_change_avatar">Đổi ảnh đại diện</string>
+    <string name="account_invalid_avatar">Hãy chọn ảnh được hỗ trợ.</string>
+    <string name="account_avatar_unavailable">Chưa cấu hình tải ảnh đại diện.</string>
+    <string name="account_avatar_sign_in">Đăng nhập lại để đổi ảnh đại diện.</string>
+    <string name="account_avatar_visibility">Bất kỳ ai có đường dẫn ảnh đều có thể xem ảnh đại diện của bạn.</string>
 </resources>

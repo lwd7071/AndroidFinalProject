@@ -115,6 +115,14 @@ Nút đính kèm chọn JPG, PNG, WebP hoặc tệp từ thiết bị. WorkManag
 
 Nghiệm thu trên môi trường test với hai thành viên và một tài khoản ngoài phòng. Xác nhận ảnh và tệp tải được với thành viên, nhận `403` với tài khoản ngoài phòng hoặc vừa bị xóa, và URL Cloudinary thông thường không truy cập được. Gửi lại cùng `clientId` phải giữ một tin. Việc thu hồi chặn truy cập trên API. Bản sao mà thành viên đã chủ động lưu trước đó vẫn nằm ngoài quyền gỡ của Convo. Chỉ vô hiệu hóa preset `unsigned` cũ sau khi xác nhận các bản cài đặt và tính năng đang dùng nó đã chuyển sang luồng mới.
 
+### Ảnh đại diện cá nhân (`POST /api/profile-avatar`)
+
+Android dùng Photo Picker, xem trước rồi xác nhận. App gửi JSON `{ "jpeg": "<base64>" }` (JPEG tối đa 512 KiB) và Firebase ID token qua HTTPS. Server lấy UID từ token, yêu cầu hồ sơ đã tồn tại, ký upload Cloudinary và cập nhật `users/{uid}.avatarUrl` sau khi upload thành công. Trả `200 { "avatarUrl": "https://res.cloudinary.com/..." }`, `400` nếu ảnh không hợp lệ, `401` nếu chưa đăng nhập, `403` nếu chưa có hồ sơ, `503` nếu không lưu được. Firestore Rules không cho client ghi URL avatar trực tiếp.
+
+Avatar hồ sơ là **ảnh công khai theo URL** (không phải ảnh chat riêng tư). Mỗi lần thay ảnh có URL mới để cache của hai máy không dùng ảnh cũ. Ảnh cũ hoặc asset đã upload nhưng chưa ghi được Firestore có thể còn trên Cloudinary; không xóa tự động trong lượt này.
+
+TV4: xác nhận `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` trên Vercel test, deploy endpoint và Firestore Rules, rồi bàn giao URL HTTPS. Android chỉ cần `MESSAGE_API_BASE_URL` và Firebase client config. Test trên hai máy: A đổi ảnh; B mở hồ sơ A và thấy ảnh mới; A đăng xuất/đăng nhập lại vẫn thấy ảnh. Thử hủy chọn và lỗi mạng để xác nhận ảnh cũ không đổi. Không chụp/dùng ảnh cá nhân thật khi demo.
+
 ### Ảnh nền Cloudinary
 
 Thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` vào biến môi trường server Vercel. Tạo `CRON_SECRET` cho lịch dọn khi triển khai. Chạy thử với ảnh mẫu để xác nhận asset là `authenticated`, thành viên tải được qua API, người ngoài hoặc thành viên vừa bị xóa nhận 403, và áp dụng lại cùng operation ID không tạo thêm ảnh hoặc tin hệ thống. Sau khi xác minh, đặt `PHOTO_WALLPAPERS=true` trong `android/local.properties` cho bản cần bật Photo Picker. Các preset màu và họa tiết hoạt động trước bước này.

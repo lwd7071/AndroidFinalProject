@@ -76,7 +76,7 @@ public final class UserProfileFragment extends Fragment {
             User user = (User) content.data();
             String name = user.displayName();
             String phone = user.phone() == null ? "" : user.phone().trim();
-            binding.textProfileAvatar.setText(name.isEmpty() ? "?" : name.substring(0, 1));
+            vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bind(binding.textProfileAvatar, user.avatarUrl());
             binding.textProfileName.setText(name);
             binding.textProfilePhone.setText(phone);
             binding.textProfilePhone.setVisibility(phone.isEmpty() ? View.GONE : View.VISIBLE);

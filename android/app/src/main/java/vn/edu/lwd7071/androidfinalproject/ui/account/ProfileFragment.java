@@ -66,6 +66,7 @@ public final class ProfileFragment extends Fragment {
         binding.accountSignOut.setOnClickListener(v -> AccountUiActions.confirmSignOut(this, accounts));
         accounts.observeSelf().observe(getViewLifecycleOwner(), user -> {
             if (user == null || binding == null) return;
+            vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bind(binding.profileAvatar, user.avatarUrl());
             binding.profileName.setText(user.displayName());
             binding.profileEmail.setText(user.email());
             binding.profilePhone.setText(user.phone());
