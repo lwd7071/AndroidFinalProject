@@ -315,4 +315,11 @@
     <string name="chat_info_muted_on">Notifications muted</string>
     <string name="chat_info_manage_group">Manage group &amp; members</string>
     <string name="chat_info_updated">Updated.</string>
+    <string name="chat_search_hint">Keyword to search</string>
+    <string name="chat_search_empty">Enter a keyword to jump straight to a message.</string>
+    <string name="chat_appearance_theme_label">Color theme</string>
+    <string name="chat_appearance_preview_incoming">Hey, how does this look?</string>
+    <string name="chat_recording_limit">/ 02:00</string>
+    <string name="chat_forward_group">Group</string>
+    <string name="chat_forward_direct">Direct</string>
 </resources>

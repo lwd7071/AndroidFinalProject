@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/spacing_20"
+    android:paddingTop="@dimen/spacing_16"
+    android:paddingBottom="@dimen/spacing_8">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_convo_settings"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/spacing_16">
+
+        <View
+            android:id="@+id/recording_dot"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:background="@drawable/bg_recording_dot" />
+
+        <TextView
+            android:id="@+id/recording_timer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/spacing_12"
+            android:fontFamily="sans-serif-medium"
+            android:text="00:00"
+            android:textColor="@color/convo_text"
+            android:textSize="22sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/spacing_8"
+            android:text="@string/chat_recording_limit"
+            android:textColor="@color/convo_secondary"
+            android:textSize="@dimen/compact_body" />
+    </LinearLayout>
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/recording_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/spacing_12"
+        android:max="120"
+        android:progress="0"
+        app:indicatorColor="@color/convo_accent"
+        app:trackColor="@color/convo_muted"
+        app:trackCornerRadius="4dp" />
+
+    <TextView
+        android:id="@+id/recording_message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/spacing_12"
+        android:accessibilityLiveRegion="polite"
+        android:text="@string/chat_recording_in_progress"
+        android:textColor="@color/convo_secondary"
+        android:textSize="@dimen/compact_body" />
+</LinearLayout>

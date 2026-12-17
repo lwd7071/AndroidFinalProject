@@ -71,14 +71,22 @@ public final class ForwardTargetSheet extends BottomSheetDialogFragment {
 
     private void applyFilter() {
         if (binding == null || adapter == null) return;
+        var filtered = filterTargets(allRooms, query);
+        adapter.submitList(filtered);
+        binding.forwardEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    static List<InboxItem> filterTargets(List<InboxItem> rooms, String rawQuery) {
+        if (rooms == null || rooms.isEmpty()) return Collections.emptyList();
+        String needle = rawQuery == null ? "" : rawQuery.trim().toLowerCase(Locale.ROOT);
+        if (needle.isEmpty()) return new ArrayList<>(rooms);
         var filtered = new ArrayList<InboxItem>();
-        for (var room : allRooms) {
-            if (query.isEmpty() || (room.title() != null && room.title().toLowerCase(Locale.ROOT).contains(query))) {
+        for (var room : rooms) {
+            if (room.title() != null && room.title().toLowerCase(Locale.ROOT).contains(needle)) {
                 filtered.add(room);
             }
         }
-        adapter.submitList(filtered);
-        binding.forwardEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+        return filtered;
     }
 
     @Override public void onDestroyView() {
@@ -103,25 +111,31 @@ public final class ForwardTargetSheet extends BottomSheetDialogFragment {
         }
 
         @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View v = LayoutInflater.from(parent.getContext())
-                    .inflate(android.R.layout.simple_list_item_1, parent, false);
-            int padH = parent.getResources().getDimensionPixelSize(R.dimen.spacing_12);
-            v.setMinimumHeight(parent.getResources().getDimensionPixelSize(R.dimen.touch_target_min));
-            v.setPadding(padH, padH, padH, padH);
-            return new Row(v);
+            var itemBinding = vn.edu.lwd7071.androidfinalproject.databinding.ItemForwardTargetBinding
+                    .inflate(LayoutInflater.from(parent.getContext()), parent, false);
+            return new Row(itemBinding);
         }
 
         @Override public void onBindViewHolder(@NonNull Row holder, int position) {
             InboxItem item = getItem(position);
-            holder.label.setText(item.title());
+            String title = item.title() == null ? "" : item.title();
+            String initial = title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase(Locale.ROOT);
+            vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bindWithInitial(
+                    holder.binding.forwardTargetAvatar,
+                    holder.binding.forwardTargetInitial,
+                    item.avatarUrl(),
+                    initial);
+            holder.binding.forwardTargetTitle.setText(title);
+            holder.binding.forwardTargetType.setText(
+                    item.isGroup() ? R.string.chat_forward_group : R.string.chat_forward_direct);
             holder.itemView.setOnClickListener(v -> onPick.accept(item));
         }
 
         static final class Row extends RecyclerView.ViewHolder {
-            final TextView label;
-            Row(View view) {
-                super(view);
-                this.label = view.findViewById(android.R.id.text1);
+            final vn.edu.lwd7071.androidfinalproject.databinding.ItemForwardTargetBinding binding;
+            Row(vn.edu.lwd7071.androidfinalproject.databinding.ItemForwardTargetBinding binding) {
+                super(binding.getRoot());
+                this.binding = binding;
             }
         }
     }
