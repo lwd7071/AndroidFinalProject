@@ -130,6 +130,35 @@ service cloud.firestore {
         && request.resource.data.lastSeenAt == request.time;
     }
 
+    match /activeCalls/{uid} {
+      allow read, write: if false;
+    }
+
+    match /calls/{callId} {
+      function participant() {
+        return signedIn() && request.auth.uid in [resource.data.callerUid, resource.data.recipientUid];
+      }
+      allow get: if participant();
+      allow list: if signedIn() && request.auth.uid == resource.data.recipientUid;
+      allow create, update, delete: if false;
+
+      match /signals/{signalId} {
+        function call() {
+          return get(/databases/$(database)/documents/calls/$(callId)).data;
+        }
+        allow get, list: if signedIn() && request.auth.uid in [call().callerUid, call().recipientUid];
+        allow create: if signedIn() && request.auth.uid in [call().callerUid, call().recipientUid]
+          && (call().state == 'ACTIVE'
+            || (call().state == 'RINGING' && call().expiresAt > request.time))
+          && request.resource.data.keys().hasOnly(['senderUid', 'type', 'value', 'createdAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.type in ['OFFER', 'ANSWER', 'CANDIDATE']
+          && request.resource.data.value is string && request.resource.data.value.size() <= 16384
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     match /conversations/{conversationId} {
       allow get, list: if signedIn() && request.auth.uid in resource.data.participantIds;
       allow update: if signedIn() && request.auth.uid in resource.data.participantIds

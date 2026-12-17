@@ -1,0 +1,37 @@
+package vn.edu.lwd7071.androidfinalproject.ui.call;
+
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import androidx.core.app.NotificationCompat;
+import vn.edu.lwd7071.androidfinalproject.R;
+
+public final class CallNotifier {
+    private CallNotifier() {}
+
+    public static void show(Context context, String callId, String kind) {
+        if (callId == null) return;
+        var openCall = new Intent(context, CallActivity.class).putExtra(CallActivity.CALL_ID, callId)
+                .putExtra(CallActivity.KIND, kind);
+        var answer = new Intent(context, CallActivity.class).putExtra(CallActivity.CALL_ID, callId)
+                .putExtra(CallActivity.KIND, kind).putExtra(CallActivity.ACCEPT, true);
+        var decline = new Intent(context, CallActionReceiver.class).putExtra(CallActivity.CALL_ID, callId);
+        int id = callId.hashCode();
+        var open = PendingIntent.getActivity(context, id, openCall,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        var accept = PendingIntent.getActivity(context, id + 1, answer,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        var reject = PendingIntent.getBroadcast(context, id, decline,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        var notification = new NotificationCompat.Builder(context, "calls")
+                .setSmallIcon(R.drawable.ic_call_phone).setContentTitle("Incoming Convo call")
+                .setContentText("Tap to answer")
+                .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
+                .setTimeoutAfter(45_000)
+                .setAutoCancel(false).setOngoing(true)
+                .setContentIntent(open).setFullScreenIntent(open, true)
+                .addAction(0, "Decline", reject).addAction(0, "Answer", accept).build();
+        context.getSystemService(NotificationManager.class).notify(id, notification);
+    }
+}

@@ -179,6 +179,10 @@ Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. B�
 - **Mã mời nhóm (Group Invite Code):** admin trong `GroupInfoFragment` xem/sao chép/đổi mã mời 8 ký tự; người dùng chọn "Tham gia nhóm bằng mã" trong menu toolbar `ContactsFragment` để vào nhóm ngay.
 - **Trạng thái hoạt động (Online / Last seen):** ở chat 1-1 (không phải Saved Messages), `MaterialToolbar` hiển thị phụ đề `"Đang hoạt động"` hoặc `"Truy cập ... trước"` từ `presence/{uid}` và tự giải phóng listener khi rời màn.
 
+### 6.8 Màn gọi 1–1
+
+Từ thanh công cụ chat trực tiếp hoặc hồ sơ liên hệ, chạm Gọi để chọn thoại/video. Màn gọi hiển thị tên, ảnh đại diện, trạng thái kết nối và thời lượng sau khi nối; có điều khiển tắt mic, tắt camera, đổi camera và kết thúc. Cuộc gọi đến có Nhận/Từ chối trên thông báo và màn gọi; khi khóa màn hình, Android có thể hiện toàn màn hình nếu được cấp quyền. Nếu không có quyền đó, người dùng vẫn thao tác từ thông báo.
+
 ## 7. Kiểm tra trước khi coi là thiết kế hoàn tất
 
 1. Có màn/biến thể cho toàn bộ mục 2–6; token chính thức nằm ở `CONTRACTS.md` §5.

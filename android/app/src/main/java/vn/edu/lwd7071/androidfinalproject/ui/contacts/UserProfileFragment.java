@@ -30,6 +30,8 @@ import vn.edu.lwd7071.androidfinalproject.model.User;
 
 public final class UserProfileFragment extends Fragment {
     private FragmentUserProfileBinding binding;
+    private vn.edu.lwd7071.androidfinalproject.di.AppContainer callContainer;
+    private UserProfileViewModel callModel;
     private SecurityRepository security;
     private String currentUserId;
     private String currentDisplayName = "";
@@ -48,6 +50,7 @@ public final class UserProfileFragment extends Fragment {
         String userId = UserProfileFragmentArgs.fromBundle(requireArguments()).getUserId();
         currentUserId = userId;
         var container = ((ChatApplication) requireActivity().getApplication()).container();
+        callContainer = container;
         security = container.security();
         UserRepository repository = container.userRepository();
         UserProfileViewModel model = new ViewModelProvider(this, new ViewModelProvider.Factory() {
@@ -57,6 +60,7 @@ public final class UserProfileFragment extends Fragment {
                 return modelClass.cast(new UserProfileViewModel(repository, userId));
             }
         }).get(UserProfileViewModel.class);
+        callModel = model;
         binding.buttonBack.setOnClickListener(v -> NavHostFragment.findNavController(this).popBackStack());
         binding.buttonMessage.setOnClickListener(v -> {
             var conversations = container.chat();
@@ -166,8 +170,23 @@ public final class UserProfileFragment extends Fragment {
             binding.textProfileName.setText(name);
             binding.textProfilePhone.setText(phone);
             binding.textProfilePhone.setVisibility(phone.isEmpty() ? View.GONE : View.VISIBLE);
-            binding.buttonCall.setVisibility(phone.isEmpty() ? View.GONE : View.VISIBLE);
-            binding.buttonCall.setOnClickListener(phone.isEmpty() ? null : v -> dial(phone));
+            binding.buttonCall.setVisibility(View.VISIBLE);
+            binding.buttonCall.setOnClickListener(v -> {
+                if (callContainer.chat() == null) return;
+                callModel.openChat(callContainer.chat(), result -> {
+                    if (!(result instanceof ApiResult.Success<String> success) || binding == null) return;
+                    new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.call_contact)
+                            .setItems(new String[]{"Voice call", "Video call"}, (dialog, choice) ->
+                                    startActivity(new Intent(requireContext(),
+                                            vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.class)
+                                            .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.CONVERSATION_ID,
+                                                    success.value())
+                                            .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.RECIPIENT_UID,
+                                                    currentUserId)
+                                            .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.KIND,
+                                                    choice == 0 ? "AUDIO" : "VIDEO"))).show();
+                });
+            });
         }
     }
 

@@ -24,6 +24,8 @@ public final class ChatApplication extends Application {
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(
                 "messages", getString(R.string.notification_channel_messages),
                 NotificationManager.IMPORTANCE_HIGH));
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(
+                "calls", "Calls", NotificationManager.IMPORTANCE_HIGH));
     }
 
     public AppContainer container() {

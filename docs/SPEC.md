@@ -583,6 +583,10 @@ Sử dụng **JUnit 4 + Mockito + `InstantTaskExecutorRule` + `FakeRepository`**
 
 ---
 
+### 11.4 Gọi trong Convo 1–1
+
+Chat trực tiếp và hồ sơ liên hệ mở lựa chọn gọi thoại hoặc video trong ứng dụng. API xác thực tạo, nhận, từ chối và kết thúc cuộc gọi; Firestore chỉ cho hai UID tham gia đọc cuộc gọi và gửi tín hiệu WebRTC của chính mình. FCM ưu tiên cao báo cuộc gọi đến, thông báo Android có Nhận/Từ chối và giao diện toàn màn hình khi thiết bị cho phép. Cuộc gọi đang hoạt động giữ foreground service cho mic/camera. Relay qua Metered TURN hoặc coturn do API cấp, không lưu khóa nhà cung cấp trong APK. Bản đầu chỉ hỗ trợ một cuộc gọi 1–1 tại một thời điểm; cần nghiệm thu trên hai thiết bị và hai mạng khác nhau trước khi phát hành.
+
 ## 12. Checklist Nghiệm thu & Đóng gói Nộp bài (`.zip`)
 
 Trước khi nộp lên LMS, đứng tại thư mục `android/` kiểm tra lần lượt từng mục:

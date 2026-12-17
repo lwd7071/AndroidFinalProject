@@ -22,6 +22,36 @@ before(async () => {
 beforeEach(async () => { await environment.clearFirestore(); });
 after(async () => { await environment?.cleanup(); });
 
+test('call signals are private to participants and owned by their sender', async () => {
+  await environment.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'calls', 'test-call'), {
+      callerUid: 'an', recipientUid: 'bao', conversationId: 'direct_an_bao',
+      kind: 'AUDIO', state: 'RINGING', createdAt: Timestamp.now(),
+      expiresAt: Timestamp.fromMillis(Date.now() + 60_000),
+    });
+  });
+  const an = client('an');
+  const bao = client('bao');
+  const stranger = client('stranger');
+  const signal = (db, id) => doc(db, 'calls', 'test-call', 'signals', id);
+  await assertSucceeds(getDoc(doc(an, 'calls', 'test-call')));
+  await assertSucceeds(getDoc(doc(bao, 'calls', 'test-call')));
+  await assertFails(getDoc(doc(stranger, 'calls', 'test-call')));
+  await assertSucceeds(setDoc(signal(an, 'offer'), {
+    senderUid: 'an', type: 'OFFER', value: 'sdp', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(signal(bao, 'forged'), {
+    senderUid: 'an', type: 'ANSWER', value: 'sdp', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(signal(stranger, 'intruder'), {
+    senderUid: 'stranger', type: 'CANDIDATE', value: 'ice', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(signal(bao, 'offer')));
+  await assertFails(getDoc(signal(stranger, 'offer')));
+  await assertFails(updateDoc(signal(an, 'offer'), { value: 'tampered' }));
+  await assertFails(setDoc(doc(an, 'activeCalls', 'an'), { callId: 'test-call' }));
+});
+
 const client = uid => environment.authenticatedContext(uid).firestore();
 const user = (db, uid) => doc(db, 'users', uid);
 const index = (db, phone) => doc(db, 'phone_index', phone);
