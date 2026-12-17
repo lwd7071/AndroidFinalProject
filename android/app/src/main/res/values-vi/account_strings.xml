@@ -31,6 +31,12 @@
     <string name="account_email">Email</string>
     <string name="account_email_or_username">Email hoặc tên đăng nhập</string>
     <string name="account_username">Tên đăng nhập</string>
+    <string name="account_username_setup">Đặt tên đăng nhập và mật khẩu Convo</string>
+    <string name="account_confirm_new_password">Nhập lại mật khẩu mới</string>
+    <string name="account_passwords_do_not_match">Hai mật khẩu chưa khớp.</string>
+    <string name="account_confirm_with_google">Xác nhận bằng Google</string>
+    <string name="account_confirm_google_failed">Hãy xác nhận bằng tài khoản Google bạn dùng cho Convo rồi thử lại.</string>
+    <string name="account_password_linked_retry">Đã lưu mật khẩu Convo. %1$s</string>
     <string name="account_username_format">Dùng 3 đến 24 ký tự gồm chữ cái A–Z, chữ số hoặc dấu gạch dưới. Bắt đầu bằng chữ cái.</string>
     <string name="account_username_taken">Tên đăng nhập này đã được sử dụng.</string>
     <string name="account_invalid_login_identifier">Nhập email hoặc tên đăng nhập hợp lệ.</string>

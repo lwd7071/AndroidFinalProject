@@ -13,21 +13,11 @@ import android.view.inputmethod.EditorInfo;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
-import androidx.credentials.CredentialManager;
-import androidx.credentials.CredentialManagerCallback;
-import androidx.credentials.CustomCredential;
-import androidx.credentials.GetCredentialRequest;
-import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.exceptions.GetCredentialCancellationException;
-import androidx.credentials.exceptions.GetCredentialException;
-import androidx.credentials.exceptions.NoCredentialException;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -733,61 +723,32 @@ public final class AccountFragment extends Fragment {
         }
     }
 
-    @android.annotation.SuppressLint("DiscouragedApi")
     private void requestGoogleSignIn(FirebaseAccounts repo, ResultCallback<User> callback) {
-        var activity = requireActivity();
-        // Google Services generates the resource only for configs that contain a Web OAuth client.
-        int clientId = getResources().getIdentifier("default_web_client_id", "string", activity.getPackageName());
-        if (clientId == 0 || getString(clientId).trim().isEmpty()) {
-            callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_CONFIGURATION", null));
-            return;
-        }
-        var credentials = CredentialManager.create(activity);
-        var request = new GetCredentialRequest.Builder()
-                .addCredentialOption(new GetSignInWithGoogleOption.Builder(getString(clientId)).build())
-                .build();
         var signal = new CancellationSignal();
         Runnable cancel = () -> {
             signal.cancel();
             callback.onResult(new ApiResult.Success<>(null));
         };
         cancelGooglePicker = cancel;
-        credentials.getCredentialAsync(activity, request, signal, ContextCompat.getMainExecutor(activity),
-                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                    @Override public void onResult(GetCredentialResponse response) {
-                        if (cancelGooglePicker != cancel) return;
-                        cancelGooglePicker = null;
-                        if (response.getCredential() instanceof CustomCredential credential
-                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
-                            GoogleIdTokenCredential token;
-                            try {
-                                token = GoogleIdTokenCredential.createFrom(credential.getData());
-                            } catch (Exception invalidToken) {
-                                // googleid 1.1.1 throws a checked exception without a Java throws declaration.
-                                callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                                return;
-                            }
-                            repo.signInWithGoogle(token.getIdToken(), result -> {
-                                if (result instanceof ApiResult.Failure<?> error
-                                        && "ERROR_INVALID_CREDENTIAL".equals(error.code())) {
-                                    callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                                } else callback.onResult(result);
-                            });
-                            return;
-                        }
-                        callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                    }
-
-                    @Override public void onError(GetCredentialException error) {
-                        if (cancelGooglePicker != cancel) return;
-                        cancelGooglePicker = null;
-                        if (error instanceof GetCredentialCancellationException) {
-                            callback.onResult(new ApiResult.Success<>(null));
-                        } else if (error instanceof NoCredentialException) {
-                            callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_NO_CREDENTIAL", null));
-                        } else callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                    }
-                });
+        AccountUiActions.pickGoogleIdToken(this, signal, result -> {
+            if (cancelGooglePicker != cancel) return;
+            cancelGooglePicker = null;
+            if (result instanceof ApiResult.Failure<?> error) {
+                callback.onResult(new ApiResult.Failure<>(error.code(), null));
+                return;
+            }
+            String idToken = ((ApiResult.Success<String>) result).value();
+            if (idToken == null) {
+                callback.onResult(new ApiResult.Success<>(null));
+                return;
+            }
+            repo.signInWithGoogle(idToken, signedIn -> {
+                if (signedIn instanceof ApiResult.Failure<?> error
+                        && "ERROR_INVALID_CREDENTIAL".equals(error.code())) {
+                    callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                } else callback.onResult(signedIn);
+            });
+        });
     }
 
     private boolean profileValid() {

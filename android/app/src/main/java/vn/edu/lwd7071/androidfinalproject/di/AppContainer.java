@@ -69,6 +69,7 @@ public final class AppContainer {
         if (accounts == null) {
             accounts = new FirebaseAccounts(
                     context, auth(), firestore(), database, executors.diskIO(), executors.mainThread(),
+                    executors.networkIO(),
                     new vn.edu.lwd7071.androidfinalproject.data.remote.UsernameApi(
                             BuildConfig.MESSAGE_API_BASE_URL, BuildConfig.PHASE2_LOCAL_API, executors.networkIO()));
             var sec = security();

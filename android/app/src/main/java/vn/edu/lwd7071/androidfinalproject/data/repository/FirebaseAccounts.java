@@ -42,6 +42,7 @@ import vn.edu.lwd7071.androidfinalproject.core.Validators;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ContactEntity;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.UserEntity;
+import vn.edu.lwd7071.androidfinalproject.data.remote.FirebasePasswordLink;
 import vn.edu.lwd7071.androidfinalproject.model.Contact;
 import vn.edu.lwd7071.androidfinalproject.model.User;
 
@@ -55,6 +56,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private final ChatDatabase db;
     private final Executor disk;
     private final Executor main;
+    private final Executor network;
     private final SharedPreferences prefs;
     private final CachedUserRepository cache;
     private final UsernameApi usernames;
@@ -78,13 +80,14 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     public record RegistrationDraft(String uid, String name, String phone) {}
 
     public FirebaseAccounts(Context context, FirebaseAuth auth, FirebaseFirestore firestore,
-            ChatDatabase db, Executor disk, Executor main, UsernameApi usernames) {
+            ChatDatabase db, Executor disk, Executor main, Executor network, UsernameApi usernames) {
         this.context = context.getApplicationContext();
         this.auth = auth;
         this.firestore = firestore;
         this.db = db;
         this.disk = disk;
         this.main = main;
+        this.network = network;
         this.usernames = usernames;
         prefs = context.getSharedPreferences("room_session", Context.MODE_PRIVATE);
         cache = new CachedUserRepository(db);
@@ -121,6 +124,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         AccountError known = accountError(error);
         if (known != null) fail(cb, known.getMessage());
         else if (error instanceof UsernameApi.Failure apiError) fail(cb, apiError.getMessage());
+        else if (error instanceof FirebasePasswordLink.Failure linkError) fail(cb, linkError.getMessage());
         else if (error instanceof FirebaseAuthException e) {
             String code = e.getErrorCode();
             if (uid() != null && !cleaning && ("ERROR_USER_DISABLED".equals(code)
@@ -327,6 +331,61 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     }
 
     public boolean supportsUsernameSignIn() { return usernames.configured(); }
+
+    public boolean canCreateConvoPassword() {
+        FirebaseUser user = auth.getCurrentUser();
+        return user != null && Validators.isValidEmail(user.getEmail()) && user.isEmailVerified()
+                && !canChangePassword() && user.getProviderData().stream()
+                .anyMatch(provider -> GoogleAuthProvider.PROVIDER_ID.equals(provider.getProviderId()));
+    }
+
+    public void createConvoPassword(String owner, String googleIdToken, String password, ResultCallback<Void> cb) {
+        FirebaseUser user = auth.getCurrentUser();
+        int ticket = epoch;
+        if (user == null || !current(ticket, owner) || !canCreateConvoPassword()) {
+            fail(cb, "UNAUTHENTICATED");
+            return;
+        }
+        if (!Validators.isValidPassword(password)) { fail(cb, "INVALID_PASSWORD"); return; }
+        String email = user.getEmail();
+        user.reauthenticate(GoogleAuthProvider.getCredential(googleIdToken, null))
+                .onSuccessTask(ignored -> {
+                    if (!current(ticket, owner) || !canCreateConvoPassword() || !email.equals(user.getEmail())) {
+                        return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    }
+                    return user.getIdToken(false);
+                }).onSuccessTask(token -> {
+                    if (!current(ticket, owner) || !canCreateConvoPassword() || !email.equals(user.getEmail())) {
+                        return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    }
+                    // Firebase supports linking email/password via signUp with an ID token
+                    // even when email enumeration protection is enabled.
+                    return FirebasePasswordLink.link(network, auth.getApp().getOptions().getApiKey(),
+                            token.getToken(), owner, email, password);
+                }).continueWithTask(linked -> {
+                    if (linked.isSuccessful()) return Tasks.forResult(null);
+                    Exception error = Objects.requireNonNull(linked.getException());
+                    if (error instanceof FirebasePasswordLink.Failure
+                            && "ERROR_EMAIL_ALREADY_IN_USE".equals(error.getMessage())
+                            && current(ticket, owner) && canCreateConvoPassword() && email.equals(user.getEmail())) {
+                        return user.linkWithCredential(EmailAuthProvider.getCredential(email, password))
+                                .onSuccessTask(ignored -> Tasks.forResult(null));
+                    }
+                    return Tasks.forException(error);
+                }).onSuccessTask(ignored -> {
+                    if (!current(ticket, owner)) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    return user.reauthenticate(EmailAuthProvider.getCredential(email, password));
+                }).onSuccessTask(ignored -> {
+                    if (!current(ticket, owner)) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    return user.reload();
+                }).addOnCompleteListener(result -> {
+                    if (!current(ticket, owner)) fail(cb, "UNAUTHENTICATED");
+                    else if (result.isSuccessful() && canChangePassword()) ok(cb, null);
+                    else if (result.getException() instanceof FirebaseNetworkException) {
+                        fail(cb, "ERROR_NETWORK_REQUEST_FAILED");
+                    } else failure(cb, result.getException());
+                });
+    }
 
     public void signInWithUsername(String username, String password, ResultCallback<User> cb) {
         if (!Validators.isValidUsername(username)) { fail(cb, "INVALID_USERNAME"); return; }

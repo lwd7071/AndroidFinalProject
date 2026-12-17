@@ -31,6 +31,12 @@
     <string name="account_email">Email</string>
     <string name="account_email_or_username">Email or username</string>
     <string name="account_username">Username</string>
+    <string name="account_username_setup">Set username and Convo password</string>
+    <string name="account_confirm_new_password">Confirm new password</string>
+    <string name="account_passwords_do_not_match">The passwords do not match.</string>
+    <string name="account_confirm_with_google">Confirm with Google</string>
+    <string name="account_confirm_google_failed">Confirm with the Google account you use for Convo and try again.</string>
+    <string name="account_password_linked_retry">Your Convo password was saved. %1$s</string>
     <string name="account_username_format">Use 3 to 24 letters, digits or underscores. Start with a letter (A–Z).</string>
     <string name="account_username_taken">This username is already in use.</string>
     <string name="account_invalid_login_identifier">Enter a valid email address or username.</string>

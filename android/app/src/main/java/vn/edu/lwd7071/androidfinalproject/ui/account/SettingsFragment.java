@@ -37,30 +37,32 @@ public final class SettingsFragment extends Fragment {
                 androidx.navigation.fragment.NavHostFragment.findNavController(this)
                         .navigate(R.id.privacySecurityFragment));
         var user = container.auth().getCurrentUser();
-        boolean hasPassword = accounts.canChangePassword();
         boolean usesGoogle = user != null && user.getProviderData().stream()
                 .anyMatch(provider -> GoogleAuthProvider.PROVIDER_ID.equals(provider.getProviderId()));
         binding.settingsSecurity.setVisibility(View.VISIBLE);
-        binding.settingsChangePassword.setVisibility(hasPassword ? View.VISIBLE : View.GONE);
-        binding.settingsResetPassword.setVisibility(hasPassword ? View.VISIBLE : View.GONE);
-        if (hasPassword && accounts.supportsUsernameSignIn()) {
-            binding.settingsUsername.setVisibility(View.VISIBLE);
-            binding.settingsUsername.setOnClickListener(v -> {
-                var manager = getChildFragmentManager();
-                if (manager.findFragmentByTag("login-username") == null) {
-                    new UsernameDialog().showNow(manager, "login-username");
-                }
-            });
-        }
-        if (!hasPassword) {
+        Runnable updatePasswordRows = () -> {
+            boolean hasPassword = accounts.canChangePassword();
+            boolean canSetUpUsername = accounts.canCreateConvoPassword();
+            binding.settingsChangePassword.setVisibility(hasPassword ? View.VISIBLE : View.GONE);
+            binding.settingsResetPassword.setVisibility(hasPassword ? View.VISIBLE : View.GONE);
+            binding.settingsUsername.setVisibility(accounts.supportsUsernameSignIn() && (hasPassword || canSetUpUsername)
+                    ? View.VISIBLE : View.GONE);
+            binding.settingsUsername.setText(hasPassword ? R.string.account_username : R.string.account_username_setup);
             binding.settingsSecurityInfo.setText(usesGoogle
                     ? R.string.settings_google_sign_in : R.string.settings_no_password);
-            binding.settingsSecurityInfo.setVisibility(View.VISIBLE);
-        }
-        if (usesGoogle && !hasPassword) {
-            binding.settingsGoogleSecurity.setVisibility(View.VISIBLE);
-            binding.settingsGoogleSecurity.setOnClickListener(this::openGoogleSecurity);
-        }
+            binding.settingsSecurityInfo.setVisibility(hasPassword ? View.GONE : View.VISIBLE);
+            binding.settingsGoogleSecurity.setVisibility(usesGoogle && !hasPassword ? View.VISIBLE : View.GONE);
+        };
+        updatePasswordRows.run();
+        getChildFragmentManager().setFragmentResultListener(UsernameDialog.PASSWORD_LINKED,
+                getViewLifecycleOwner(), (key, result) -> updatePasswordRows.run());
+        binding.settingsUsername.setOnClickListener(v -> {
+            var manager = getChildFragmentManager();
+            if (manager.findFragmentByTag("login-username") == null) {
+                new UsernameDialog().showNow(manager, "login-username");
+            }
+        });
+        binding.settingsGoogleSecurity.setOnClickListener(this::openGoogleSecurity);
         binding.settingsChangePassword.setOnClickListener(v -> {
             var manager = getChildFragmentManager();
             if (manager.findFragmentByTag("change-password") == null) {
