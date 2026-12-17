@@ -47,6 +47,19 @@
             app:tint="@color/convo_text" />
 
         <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/chat_pane_call"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/call_contact"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:tooltipText="@string/call_contact"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_call_phone"
+            app:tint="@color/convo_text" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/chat_pane_info"
             android:layout_width="@dimen/touch_target_min"
             android:layout_height="@dimen/touch_target_min"

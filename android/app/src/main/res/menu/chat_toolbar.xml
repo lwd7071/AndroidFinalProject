@@ -8,6 +8,12 @@
         app:iconTint="@color/convo_text"
         app:showAsAction="always" />
     <item
+        android:id="@+id/chat_call"
+        android:icon="@drawable/ic_call_phone"
+        android:title="@string/call_contact"
+        app:iconTint="@color/convo_text"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/chat_group_info"
         android:icon="@drawable/ic_chat_info"
         android:title="@string/chat_info"

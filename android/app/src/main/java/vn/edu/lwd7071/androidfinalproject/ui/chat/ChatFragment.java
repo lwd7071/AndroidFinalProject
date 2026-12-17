@@ -36,6 +36,9 @@ public final class ChatFragment extends Fragment {
     private String restoreAnchor;
     private int restoreOffset;
     private vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity room;
+    private String callPeerUid;
+    private String callPhone;
+    private androidx.lifecycle.LiveData<vn.edu.lwd7071.androidfinalproject.model.User> callPeer;
     private boolean groupAdmin;
     private vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationPreference preference;
     private Runnable stopTyping;
@@ -488,6 +491,7 @@ public final class ChatFragment extends Fragment {
                     ? View.VISIBLE : View.GONE);
             binding.chatPaneInfo.setOnClickListener(v -> openConversationDetails());
             binding.chatPaneSearch.setOnClickListener(v -> ChatSearchDialog.show(this, id));
+            binding.chatPaneCall.setOnClickListener(v -> dialPeer());
         } else {
             View toolbarView = requireActivity().findViewById(R.id.toolbar);
             toolbar = toolbarView instanceof com.google.android.material.appbar.MaterialToolbar
@@ -503,6 +507,10 @@ public final class ChatFragment extends Fragment {
                     }
                     if (itemId == R.id.chat_group_info) {
                         openConversationDetails();
+                        return true;
+                    }
+                    if (itemId == R.id.chat_call) {
+                        dialPeer();
                         return true;
                     }
                     return false;
@@ -586,6 +594,7 @@ public final class ChatFragment extends Fragment {
             });
             repository.observeConversation(id).observe(getViewLifecycleOwner(), row -> {
                 room = row;
+                watchCallPeer(app, row, currentUid);
                 adapter.setGroup(row != null && "GROUP".equals(row.type()));
                 watchPeerPresence(app, row, currentUid, embedded);
                 refreshTyping();
@@ -908,6 +917,44 @@ public final class ChatFragment extends Fragment {
         if (searchItem != null) searchItem.setVisible(searchVisible);
         var infoItem = toolbar.getMenu().findItem(R.id.chat_group_info);
         if (infoItem != null) infoItem.setVisible(infoVisible);
+        var callItem = toolbar.getMenu().findItem(R.id.chat_call);
+        if (callItem != null) callItem.setVisible(callPhone != null && !callPhone.isBlank());
+    }
+
+    private void watchCallPeer(ChatApplication app,
+            vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity row,
+            String currentUid) {
+        String peerUid = row != null && "DIRECT".equals(row.type()) ? row.peerUserId() : null;
+        if (peerUid != null && peerUid.equals(currentUid)) peerUid = null;
+        if (java.util.Objects.equals(callPeerUid, peerUid)) return;
+        if (callPeer != null) callPeer.removeObservers(getViewLifecycleOwner());
+        callPeerUid = peerUid;
+        callPhone = null;
+        updateCallAction();
+        if (peerUid == null) return;
+        callPeer = app.container().userRepository().observeUser(peerUid);
+        callPeer.observe(getViewLifecycleOwner(), user -> {
+            callPhone = user == null ? null : user.phone();
+            updateCallAction();
+        });
+    }
+
+    private void updateCallAction() {
+        boolean visible = callPhone != null && !callPhone.isBlank();
+        if (embedded) binding.chatPaneCall.setVisibility(visible ? View.VISIBLE : View.GONE);
+        else if (toolbar != null) {
+            var item = toolbar.getMenu().findItem(R.id.chat_call);
+            if (item != null) item.setVisible(visible);
+        }
+    }
+
+    private void dialPeer() {
+        if (callPhone == null || callPhone.isBlank()) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + callPhone)));
+        } catch (ActivityNotFoundException unavailable) {
+            Snackbar.make(binding.getRoot(), R.string.call_unavailable, Snackbar.LENGTH_SHORT).show();
+        }
     }
 
     ChatViewModel model() { return model; }
