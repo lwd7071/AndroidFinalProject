@@ -7,12 +7,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/spacing_16"
-        android:paddingTop="@dimen/spacing_8"
+        android:paddingHorizontal="@dimen/spacing_20"
+        android:paddingTop="@dimen/spacing_12"
         android:paddingBottom="@dimen/spacing_8">
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Chat.Input"
+            style="@style/Widget.Chat.ConvoInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/poll_question_hint">
@@ -23,14 +23,15 @@
                 android:layout_height="wrap_content"
                 android:inputType="textCapSentences"
                 android:maxLength="200"
-                android:minHeight="@dimen/touch_target_min" />
+                android:minHeight="@dimen/touch_target_min"
+                android:textColor="@color/convo_text" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Chat.Input"
+            style="@style/Widget.Chat.ConvoInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_8"
+            android:layout_marginTop="@dimen/spacing_12"
             android:hint="@string/poll_option_1">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -39,11 +40,12 @@
                 android:layout_height="wrap_content"
                 android:inputType="textCapSentences"
                 android:maxLength="80"
-                android:minHeight="@dimen/touch_target_min" />
+                android:minHeight="@dimen/touch_target_min"
+                android:textColor="@color/convo_text" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Chat.Input"
+            style="@style/Widget.Chat.ConvoInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/spacing_8"
@@ -55,11 +57,12 @@
                 android:layout_height="wrap_content"
                 android:inputType="textCapSentences"
                 android:maxLength="80"
-                android:minHeight="@dimen/touch_target_min" />
+                android:minHeight="@dimen/touch_target_min"
+                android:textColor="@color/convo_text" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Chat.Input"
+            style="@style/Widget.Chat.ConvoInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/spacing_8"
@@ -71,11 +74,12 @@
                 android:layout_height="wrap_content"
                 android:inputType="textCapSentences"
                 android:maxLength="80"
-                android:minHeight="@dimen/touch_target_min" />
+                android:minHeight="@dimen/touch_target_min"
+                android:textColor="@color/convo_text" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Chat.Input"
+            style="@style/Widget.Chat.ConvoInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/spacing_8"
@@ -87,7 +91,8 @@
                 android:layout_height="wrap_content"
                 android:inputType="textCapSentences"
                 android:maxLength="80"
-                android:minHeight="@dimen/touch_target_min" />
+                android:minHeight="@dimen/touch_target_min"
+                android:textColor="@color/convo_text" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
@@ -95,7 +100,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/spacing_8"
+            android:accessibilityLiveRegion="polite"
             android:textColor="?attr/colorError"
+            android:textSize="@dimen/compact_meta"
             android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

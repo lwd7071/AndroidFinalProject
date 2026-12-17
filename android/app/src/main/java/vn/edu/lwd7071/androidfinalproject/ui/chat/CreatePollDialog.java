@@ -16,6 +16,18 @@ final class CreatePollDialog {
 
     static void show(Fragment host, BiConsumer<String, String> onCreate) {
         var b = DialogCreatePollBinding.inflate(LayoutInflater.from(host.requireContext()));
+        android.text.TextWatcher clearError = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                b.pollError.setVisibility(View.GONE);
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        };
+        b.pollQuestion.addTextChangedListener(clearError);
+        b.pollOption1.addTextChangedListener(clearError);
+        b.pollOption2.addTextChangedListener(clearError);
+        b.pollOption3.addTextChangedListener(clearError);
+        b.pollOption4.addTextChangedListener(clearError);
         var dialog = new MaterialAlertDialogBuilder(host.requireContext())
                 .setTitle(R.string.poll_create)
                 .setView(b.getRoot())
