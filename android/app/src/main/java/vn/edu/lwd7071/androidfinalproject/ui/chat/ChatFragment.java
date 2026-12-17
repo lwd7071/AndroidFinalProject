@@ -338,6 +338,10 @@ public final class ChatFragment extends Fragment {
                 actions.add(() -> startForward(message, shareText));
             }
         }
+        if (message.confirmed() && message.unsentAt() == null && model.composerAvailable()) {
+            labels.add(getText(R.string.chat_reply));
+            actions.add(() -> model.setReplyTo(message.id()));
+        }
         if (model.repository() != null && message.confirmed() && message.unsentAt() == null) {
             labels.add(getText(R.string.chat_hide));
             actions.add(() -> confirmHide(java.util.Collections.singletonList(message.id())));
@@ -350,8 +354,6 @@ public final class ChatFragment extends Fragment {
                 labels.add(getText(pinnedMessage ? R.string.chat_unpin_message : R.string.chat_pin_message));
                 actions.add(() -> model.changeMessage(message, pinnedMessage ? "unpin" : "pin", null, () -> {}));
             }
-            labels.add(getText(R.string.chat_reply));
-            actions.add(() -> model.setReplyTo(message.id()));
             if (message.outgoing()) {
                 if ("TEXT".equals(message.type()) && System.currentTimeMillis() - message.createdAt() < 48L * 60 * 60 * 1000) {
                     labels.add(getText(R.string.chat_edit));
@@ -682,7 +684,8 @@ public final class ChatFragment extends Fragment {
                 boolean isGroupRoom = (room != null && "GROUP".equals(room.type()))
                         || (BuildConfig.DEMO_INBOX && conversationId().startsWith("demo-group"));
                 if (isGroupRoom) {
-                    int cursor = Math.max(0, binding.chatInput.getSelectionStart());
+                    // TextWatcher runs before the IME finishes moving the selection.
+                    int cursor = start + count;
                     String mentionQuery = MentionFormatter.extractQuery(s.toString(), cursor);
                     var pool = model.memberNames();
                     if (pool.isEmpty() && BuildConfig.DEMO_INBOX) pool = java.util.List.of("Mai", "An", "Bảo");

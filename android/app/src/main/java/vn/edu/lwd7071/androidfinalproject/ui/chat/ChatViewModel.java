@@ -378,7 +378,7 @@ public final class ChatViewModel extends ViewModel {
                         Status.SENT, false, null, attachment));
             }
         } else if ("demo-direct-mai".equals(id)) {
-            rows.add(new Message("mai-1", "Chào bạn, mình đã xem bản thiết kế.", false, Status.SENT));
+            rows.add(new Message("mai-1", "Chào bạn, mình đã xem bản thiết kế.", false, Status.SENT, true, null, null));
             rows.add(new Message("mai-2", "Cảm ơn Mai! Mình gửi bản cập nhật nhé.", true, Status.SENT));
             rows.add(new Message("mai-3", "Tin nhắn này cần gửi lại.", true, Status.FAILED));
         } else if ("demo-direct-an".equals(id)) {

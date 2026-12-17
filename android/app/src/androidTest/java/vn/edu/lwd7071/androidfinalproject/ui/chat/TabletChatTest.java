@@ -23,6 +23,7 @@ import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.ui.MainActivity;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -40,7 +41,7 @@ public final class TabletChatTest {
         assumeTrue(BuildConfig.DEMO_INBOX && app.getResources().getConfiguration().smallestScreenWidthDp >= 600);
         String title = "Tablet group " + UUID.randomUUID();
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
-            onView(withId(R.id.inbox_unread)).perform(click());
+            onView(withId(R.id.inbox_unread)).perform(scrollTo(), click());
             onView(withId(R.id.inbox_unread)).check(matches(isChecked()));
             onView(withId(R.id.inbox_new_message)).perform(click());
             onView(withId(R.id.action_contacts_more)).perform(click());
