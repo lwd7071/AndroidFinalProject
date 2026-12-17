@@ -1,5 +1,10 @@
 # Tiến độ TV4 — Media, Maps, Vercel API
 
+## 2026-12-15 — Phase 3 — Nghiệm thu ảnh và tệp riêng tư
+
+- **Nghiệm thu Vercel + Cloudinary thật:** Trên `https://convo-api-delta.vercel.app` với Firebase test `android-final-project-211ad`, dùng tài khoản và cuộc trò chuyện DIRECT riêng cho nghiệm thu. Cả IMAGE (PNG) và FILE (TXT) đều gửi thành công. Gửi lại cùng clientId giữ biên nhận gốc và trả created: false. Người nhận tải đúng từng byte với Cache-Control private, no-store. Tài khoản ngoài phòng nhận 403 khi gửi hoặc tải.
+- **Chạy lại:** Dùng nhóm QA với hai thành viên và một tài khoản ngoài nhóm. Đặt URL Vercel vào `TV4_API_BASE_URL`, ID nhóm vào `TV4_GROUP_ID` và token Firebase của ba tài khoản thử vào `TV4_SENDER_ID_TOKEN`, `TV4_RECIPIENT_ID_TOKEN` và `TV4_OUTSIDER_ID_TOKEN`. Chạy `node backend/smoke/phase3-private-media.mjs` từ gốc repo. Script gửi ảnh và tệp vào nhóm QA.
+
 ## 2026-12-14 — Phase 2 — Sửa nhóm thiếu adminIds, tách FCM waitUntil và chuẩn hóa hợp đồng API
 
 - **Trạng thái:** Chờ review (working tree trên `dev`).
