@@ -122,12 +122,14 @@ public final class MainActivity extends AppCompatActivity {
         super.onStart();
         var container = ((ChatApplication) getApplication()).container();
         var appLock = container.appLock();
-        if (appLock.isEnabled()) {
+        boolean signedIn = BuildConfig.DEMO_INBOX
+                || (container.isFirebaseConfigured() && container.auth().getCurrentUser() != null);
+        if (signedIn && appLock.isEnabled()) {
             getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         } else {
             getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         }
-        if (appLock.shouldRequireUnlock(System.currentTimeMillis())) {
+        if (signedIn && appLock.shouldRequireUnlock(System.currentTimeMillis())) {
             showAppLockOverlay();
             triggerBiometricUnlock();
         } else {

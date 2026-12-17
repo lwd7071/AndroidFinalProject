@@ -76,7 +76,9 @@ public final class UserProfileFragment extends Fragment {
             });
         });
         model.state().observe(getViewLifecycleOwner(), this::render);
-        if (security != null) {
+        var currentAuthUser = container.isFirebaseConfigured() ? container.auth().getCurrentUser() : null;
+        boolean viewingSelf = currentAuthUser != null && currentUserId.equals(currentAuthUser.getUid());
+        if (security != null && !viewingSelf) {
             binding.layoutSafetyActions.setVisibility(View.VISIBLE);
             security.observeBlockedUids().observe(getViewLifecycleOwner(), blocked -> {
                 if (binding == null) return;
