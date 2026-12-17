@@ -20,6 +20,11 @@ Bản gốc là `origin/dev` tại `fc267d082cfd9c92d6a55d1de9ba1feda689b0a9`. A
 | Tính năng chat ngoài bộ fixture | Còn thiếu bằng chứng | Chưa có kết quả UI đầu-cuối cho sửa/thu hồi, ẩn, reaction, ghim, khảo sát, kho lưu trữ, mute từng chat, báo cáo và chặn tài khoản. |
 | Vercel và Firebase Production | Một phần | Deployment Vercel `dpl_GptV1rseegXjXehVoQPXkbBdP3kw` báo Ready. Bốn API `messages`, `username`, `user-search` và `safety` trả 401 khi thiếu xác thực. Truy vấn log lỗi mức error từ 13:48 đến 14:03 UTC trả 0 bản ghi. Đọc metadata bản rules cloud trả HTTP 403 với phiên ADC hiện tại. |
 
+## Cập nhật sau nghiệm thu
+
+- Thêm nút Gọi điện trong thanh công cụ chat 1–1 trên điện thoại và header tablet. Nút xuất hiện khi hồ sơ người nhận có số điện thoại và mở trình quay số Android.
+- Build Android và unit test qua sau cập nhật. Luồng gọi thoại/video nội bộ chưa có trong bản này.
+
 ## Các thay đổi
 
 - Dùng vị trí kết thúc phần văn bản vừa nhập để tính truy vấn @mention trong `TextWatcher` khi IME còn đang cập nhật con trỏ.
@@ -29,7 +34,7 @@ Bản gốc là `origin/dev` tại `fc267d082cfd9c92d6a55d1de9ba1feda689b0a9`. A
 
 ## APK và bằng chứng
 
-- `Convo-QA-debug.apk`, phiên bản 0.1.0, SHA-256 `F8606FECD3A81FBBE348343E9542398C9D84C525ABBA3A8A5E561BDEA4661B94`.
+- `Convo-QA-debug.apk`, phiên bản 0.1.0, SHA-256 `F395ECF33493F81E67B824D59E98CCBB613CCC367C101A397E1E47B80FE653BE`.
 - Nhật ký ở `build/release-qa/` của máy QA. Tên các log chính gồm `android-final.log`, `backend-all.log`, `android-phone-tests.log`, `android-phone-group-retry.log`, `android-tablet-tests.log`, `android-phone-accounts.log`, `android-fixture-fixed-tests.log`, `android-two-sender.log` `android-two-receiver.log`, `android-settings-ui.log`, `android-saved-messages-ui.log` và các log `android-retry-*.log`.
 
 ## Các đợt tiếp theo
