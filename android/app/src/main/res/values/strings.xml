@@ -320,4 +320,6 @@
     <string name="chat_appearance_theme_label">Color theme</string>
     <string name="chat_appearance_preview_incoming">Hey, how does this look?</string>
     <string name="chat_recording_limit">/ 02:00</string>
+    <string name="chat_forward_group">Group</string>
+    <string name="chat_forward_direct">Direct</string>
 </resources>

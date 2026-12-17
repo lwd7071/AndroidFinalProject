@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/compact_inbox_row"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/spacing_8"
+    android:paddingVertical="@dimen/spacing_8">
+
+    <FrameLayout
+        android:layout_width="@dimen/compact_inbox_avatar"
+        android:layout_height="@dimen/compact_inbox_avatar">
+
+        <TextView
+            android:id="@+id/forward_target_initial"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/avatar_default"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:textColor="?attr/colorOnPrimaryContainer"
+            android:textSize="@dimen/compact_title" />
+
+        <ImageView
+            android:id="@+id/forward_target_avatar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/spacing_12"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/forward_target_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/convo_text"
+            android:textSize="@dimen/compact_title" />
+
+        <TextView
+            android:id="@+id/forward_target_type"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/convo_secondary"
+            android:textSize="@dimen/compact_meta" />
+    </LinearLayout>
+</LinearLayout>
