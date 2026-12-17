@@ -70,6 +70,14 @@
                         android:text="@string/privacy_security_title"
                         app:icon="@drawable/ic_shield_privacy" />
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/settings_username"
+                        style="@style/Widget.Chat.SettingsRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/account_username"
+                        android:visibility="gone"
+                        app:icon="@drawable/ic_settings_edit" />
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/settings_change_password"
                         style="@style/Widget.Chat.SettingsRow"
                         android:layout_width="match_parent"

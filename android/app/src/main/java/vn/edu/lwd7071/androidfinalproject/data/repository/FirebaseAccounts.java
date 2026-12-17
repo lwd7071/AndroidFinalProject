@@ -45,7 +45,9 @@ import vn.edu.lwd7071.androidfinalproject.data.local.entity.UserEntity;
 import vn.edu.lwd7071.androidfinalproject.model.Contact;
 import vn.edu.lwd7071.androidfinalproject.model.User;
 
-/** All public calls and Firebase callbacks run on main; only Room work runs on diskIO. */
+import vn.edu.lwd7071.androidfinalproject.data.remote.UsernameApi;
+
+/** All public calls and Firebase callbacks run on main. */
 public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private final Context context;
     private final FirebaseAuth auth;
@@ -55,6 +57,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private final Executor main;
     private final SharedPreferences prefs;
     private final CachedUserRepository cache;
+    private final UsernameApi usernames;
     private final MutableLiveData<SessionState> session = new MutableLiveData<>(SessionState.CHECKING_PROFILE);
     private ListenerRegistration profileListener;
     private ListenerRegistration contactsListener;
@@ -75,13 +78,14 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     public record RegistrationDraft(String uid, String name, String phone) {}
 
     public FirebaseAccounts(Context context, FirebaseAuth auth, FirebaseFirestore firestore,
-            ChatDatabase db, Executor disk, Executor main) {
+            ChatDatabase db, Executor disk, Executor main, UsernameApi usernames) {
         this.context = context.getApplicationContext();
         this.auth = auth;
         this.firestore = firestore;
         this.db = db;
         this.disk = disk;
         this.main = main;
+        this.usernames = usernames;
         prefs = context.getSharedPreferences("room_session", Context.MODE_PRIVATE);
         cache = new CachedUserRepository(db);
         auth.addAuthStateListener(ignored -> {
@@ -116,6 +120,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private <T> void failure(ResultCallback<T> cb, Exception error) {
         AccountError known = accountError(error);
         if (known != null) fail(cb, known.getMessage());
+        else if (error instanceof UsernameApi.Failure apiError) fail(cb, apiError.getMessage());
         else if (error instanceof FirebaseAuthException e) {
             String code = e.getErrorCode();
             if (uid() != null && !cleaning && ("ERROR_USER_DISABLED".equals(code)
@@ -319,6 +324,37 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         FirebaseUser user = auth.getCurrentUser();
         return user != null && user.getProviderData().stream()
                 .anyMatch(provider -> EmailAuthProvider.PROVIDER_ID.equals(provider.getProviderId()));
+    }
+
+    public boolean supportsUsernameSignIn() { return usernames.configured(); }
+
+    public void signInWithUsername(String username, String password, ResultCallback<User> cb) {
+        if (!Validators.isValidUsername(username)) { fail(cb, "INVALID_USERNAME"); return; }
+        if (password == null || password.isEmpty()) { fail(cb, "ERROR_INVALID_CREDENTIAL"); return; }
+        authenticate(() -> usernames.signIn(username.trim(), password).onSuccessTask(token ->
+                token.isEmpty() ? Tasks.forException(new AccountError("ERROR_INVALID_CREDENTIAL"))
+                        : auth.signInWithCustomToken(token)), cb);
+    }
+
+    public void readUsername(ResultCallback<String> cb) { manageUsername(null, cb); }
+
+    public void saveUsername(String username, ResultCallback<String> cb) {
+        if (!Validators.isValidUsername(username)) { fail(cb, "INVALID_USERNAME"); return; }
+        manageUsername(username.trim(), cb);
+    }
+
+    private void manageUsername(String username, ResultCallback<String> cb) {
+        var user = auth.getCurrentUser();
+        if (user == null || !canChangePassword()) { fail(cb, "UNAUTHENTICATED"); return; }
+        int ticket = epoch;
+        user.getIdToken(false).onSuccessTask(result -> {
+            if (!current(ticket, user.getUid())) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+            return username == null ? usernames.read(result.getToken()) : usernames.save(result.getToken(), username);
+        }).addOnCompleteListener(result -> {
+            if (!current(ticket, user.getUid())) fail(cb, "UNAUTHENTICATED");
+            else if (result.isSuccessful()) ok(cb, result.getResult());
+            else failure(cb, result.getException());
+        });
     }
 
     private void authenticate(Supplier<Task<AuthResult>> operation, ResultCallback<User> cb) {

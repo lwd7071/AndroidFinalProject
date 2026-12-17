@@ -29,6 +29,11 @@
     <string name="change_password_title">Đổi mật khẩu</string>
     <string name="account_name">Tên hiển thị</string>
     <string name="account_email">Email</string>
+    <string name="account_email_or_username">Email hoặc tên đăng nhập</string>
+    <string name="account_username">Tên đăng nhập</string>
+    <string name="account_username_format">Dùng 3 đến 24 ký tự gồm chữ cái A–Z, chữ số hoặc dấu gạch dưới. Bắt đầu bằng chữ cái.</string>
+    <string name="account_username_taken">Tên đăng nhập này đã được sử dụng.</string>
+    <string name="account_invalid_login_identifier">Nhập email hoặc tên đăng nhập hợp lệ.</string>
     <string name="account_phone">Số điện thoại Việt Nam</string>
     <string name="account_phone_example">Ví dụ: 0901234567 hoặc +84901234567</string>
     <string name="account_password">Mật khẩu</string>
@@ -56,6 +61,7 @@
     <string name="account_phone_taken">Số điện thoại này đã được sử dụng.</string>
     <string name="account_email_taken">Email này đã được sử dụng.</string>
     <string name="account_bad_credentials">Email hoặc mật khẩu không đúng.</string>
+    <string name="account_bad_username_credentials">Tên đăng nhập hoặc mật khẩu không đúng.</string>
     <string name="account_network">Không thể kết nối. Kiểm tra mạng rồi thử lại.</string>
     <string name="account_busy">Ứng dụng đang xử lý. Hãy chờ một chút rồi thử lại.</string>
     <string name="account_session_expired">Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.</string>

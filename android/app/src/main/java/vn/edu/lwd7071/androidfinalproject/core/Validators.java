@@ -6,6 +6,7 @@ public final class Validators {
     private static final Pattern EMAIL = Pattern.compile(
             "[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+");
     private static final Pattern PHONE = Pattern.compile("0[0-9]{9}");
+    private static final Pattern USERNAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{2,23}");
 
     private Validators() {}
 
@@ -15,6 +16,10 @@ public final class Validators {
 
     public static boolean isValidPassword(String password) {
         return password != null && password.length() >= 6;
+    }
+
+    public static boolean isValidUsername(String username) {
+        return username != null && USERNAME.matcher(username.trim()).matches();
     }
 
     public static String normalizePhone(String phone) {

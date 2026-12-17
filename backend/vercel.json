@@ -1,1 +1,4 @@
-{"crons":[{"path":"/api/wallpaper-cleanup","schedule":"17 3 * * *"}]}
+{
+  "rewrites": [{ "source": "/api/username", "destination": "/api/user-search?convoRoute=username" }],
+  "crons": [{ "path": "/api/wallpaper-cleanup", "schedule": "17 3 * * *" }]
+}

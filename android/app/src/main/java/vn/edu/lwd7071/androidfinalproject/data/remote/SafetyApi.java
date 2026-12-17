@@ -90,7 +90,7 @@ public final class SafetyApi {
         return users;
     }
 
-    private Response post(@Nullable URL url, String token, JSONObject payload) throws IOException {
+    static Response post(@Nullable URL url, @Nullable String token, JSONObject payload) throws IOException {
         if (url == null) throw new IOException("API_NOT_CONFIGURED");
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         try {
@@ -99,7 +99,7 @@ public final class SafetyApi {
             conn.setConnectTimeout(10_000);
             conn.setReadTimeout(15_000);
             conn.setDoOutput(true);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
+            if (token != null) conn.setRequestProperty("Authorization", "Bearer " + token);
             conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
             conn.setFixedLengthStreamingMode(body.length);

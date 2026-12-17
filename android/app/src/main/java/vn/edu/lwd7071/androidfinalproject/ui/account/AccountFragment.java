@@ -130,16 +130,25 @@ public final class AccountFragment extends Fragment {
             show(binding.fieldPassword, true);
             show(binding.fieldName, register);
             show(binding.fieldPhone, register);
+            boolean usernameEnabled = !register && repo.supportsUsernameSignIn();
+            if (usernameEnabled) {
+                binding.fieldEmail.setHint(R.string.account_email_or_username);
+                binding.inputEmail.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
+            }
             action(binding.accountPrimary, register ? R.string.account_create : R.string.login_title, () -> {
                 String email = text(binding.fieldEmail), password = text(binding.fieldPassword);
-                if (!validate(binding.fieldEmail, Validators.isValidEmail(email), R.string.account_invalid_email)
+                boolean isEmail = Validators.isValidEmail(email);
+                if (!validate(binding.fieldEmail, isEmail || usernameEnabled && Validators.isValidUsername(email),
+                        usernameEnabled ? R.string.account_invalid_login_identifier : R.string.account_invalid_email)
                         | !validate(binding.fieldPassword, register ? Validators.isValidPassword(password) : !password.isEmpty(),
                         register ? R.string.account_short_password : R.string.account_required)) return;
                 if (register) {
                     if (!profileValid()) return;
                     vm.<User>perform(cb -> repo.register(email, password, text(binding.fieldName), text(binding.fieldPhone), cb), false, false);
-                } else {
+                } else if (isEmail) {
                     vm.<User>perform(cb -> repo.signIn(email, password, cb), false, false);
+                } else {
+                    vm.<User>perform(cb -> repo.signInWithUsername(email, password, cb), false, false);
                 }
             });
             if (register) {
@@ -540,7 +549,9 @@ public final class AccountFragment extends Fragment {
                     screen == R.id.loginFragment ? R.string.account_required : R.string.account_short_password));
             case "PHONE_ALREADY_EXISTS" -> binding.fieldPhone.setError(getString(R.string.account_phone_taken));
             case "ERROR_EMAIL_ALREADY_IN_USE" -> binding.fieldEmail.setError(getString(R.string.account_email_taken));
-            case "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_LOGIN_CREDENTIALS" -> status(R.string.account_bad_credentials);
+            case "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_LOGIN_CREDENTIALS" ->
+                    status(screen == R.id.loginFragment && Validators.isValidUsername(text(binding.fieldEmail))
+                            ? R.string.account_bad_username_credentials : R.string.account_bad_credentials);
             case "ERROR_NETWORK_REQUEST_FAILED", "UNAVAILABLE", "DEADLINE_EXCEEDED" -> status(R.string.account_network);
             case "BUSY", "ABORTED" -> status(R.string.account_busy);
             case "UNAUTHENTICATED", "ERROR_USER_TOKEN_EXPIRED", "ERROR_INVALID_USER_TOKEN" ->

@@ -29,6 +29,11 @@
     <string name="account_resend_verification">Resend verification email</string>
     <string name="account_name">Display name</string>
     <string name="account_email">Email</string>
+    <string name="account_email_or_username">Email or username</string>
+    <string name="account_username">Username</string>
+    <string name="account_username_format">Use 3 to 24 letters, digits or underscores. Start with a letter (A–Z).</string>
+    <string name="account_username_taken">This username is already in use.</string>
+    <string name="account_invalid_login_identifier">Enter a valid email address or username.</string>
     <string name="account_phone">Vietnamese phone number</string>
     <string name="account_phone_example">Example: 0901234567 or +84901234567</string>
     <string name="account_password">Password</string>
@@ -56,6 +61,7 @@
     <string name="account_phone_taken">This phone number is already in use.</string>
     <string name="account_email_taken">This email is already in use.</string>
     <string name="account_bad_credentials">The email or password is incorrect.</string>
+    <string name="account_bad_username_credentials">The username or password is incorrect.</string>
     <string name="account_network">Could not connect. Check your connection and try again.</string>
     <string name="account_busy">Still working. Wait a moment and try again.</string>
     <string name="account_session_expired">Your session has ended. Sign in again.</string>

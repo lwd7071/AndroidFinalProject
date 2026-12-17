@@ -43,6 +43,15 @@ public final class SettingsFragment extends Fragment {
         binding.settingsSecurity.setVisibility(View.VISIBLE);
         binding.settingsChangePassword.setVisibility(hasPassword ? View.VISIBLE : View.GONE);
         binding.settingsResetPassword.setVisibility(hasPassword ? View.VISIBLE : View.GONE);
+        if (hasPassword && accounts.supportsUsernameSignIn()) {
+            binding.settingsUsername.setVisibility(View.VISIBLE);
+            binding.settingsUsername.setOnClickListener(v -> {
+                var manager = getChildFragmentManager();
+                if (manager.findFragmentByTag("login-username") == null) {
+                    new UsernameDialog().showNow(manager, "login-username");
+                }
+            });
+        }
         if (!hasPassword) {
             binding.settingsSecurityInfo.setText(usesGoogle
                     ? R.string.settings_google_sign_in : R.string.settings_no_password);
