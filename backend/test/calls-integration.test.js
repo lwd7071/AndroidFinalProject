@@ -19,7 +19,7 @@ test('call lifecycle serializes busy locks and releases them on end',
     const caller = `call-a-${suffix}`;
     const recipient = `call-b-${suffix}`;
     const roomId = `direct_${[caller, recipient].sort().join('_')}`;
-    const app = initializeApp({ projectId: 'demo-android-final-project' }, `calls-${suffix}`);
+    const app = initializeApp({ projectId: 'demo-calls-integration' }, `calls-${suffix}`);
     const db = getFirestore(app);
     await Promise.all([
       db.collection('users').doc(caller).set({ uid: caller }),
