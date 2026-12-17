@@ -119,7 +119,11 @@ service cloud.firestore {
     }
 
     match /presence/{uid} {
-      allow get: if signedIn();
+      function visibleToOthers() {
+        let privacy = /databases/$(database)/documents/users/$(uid)/settings/privacy;
+        return !exists(privacy) || get(privacy).data.get('showOnlineStatus', true);
+      }
+      allow get: if owner(uid) || (signedIn() && visibleToOthers());
       allow create, update: if owner(uid)
         && request.resource.data.keys().hasOnly(['online', 'lastSeenAt'])
         && request.resource.data.online is bool

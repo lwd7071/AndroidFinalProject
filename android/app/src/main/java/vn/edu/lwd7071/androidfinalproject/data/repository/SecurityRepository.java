@@ -13,6 +13,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.MetadataChanges;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -41,7 +42,7 @@ public final class SecurityRepository {
     private final Executor network;
     private final Executor main;
 
-    private final MutableLiveData<PrivacySettings> privacy = new MutableLiveData<>(PrivacySettings.defaults());
+    private final MutableLiveData<PrivacySettings> privacy = new MutableLiveData<>(null);
     private final MutableLiveData<Set<String>> blockedUids = new MutableLiveData<>(Collections.emptySet());
     private final MutableLiveData<List<User>> blockedUsers = new MutableLiveData<>(Collections.emptyList());
     private final MutableLiveData<List<ActiveDevice>> activeDevices = new MutableLiveData<>(Collections.emptyList());
@@ -65,8 +66,8 @@ public final class SecurityRepository {
         if (uid != null && uid.equals(attachedUid)) return;
         detach();
         attachedUid = uid;
+        privacy.setValue(null);
         if (uid == null) {
-            privacy.postValue(PrivacySettings.defaults());
             blockedUids.postValue(Collections.emptySet());
             blockedUsers.postValue(Collections.emptyList());
             activeDevices.postValue(Collections.emptyList());
@@ -74,17 +75,18 @@ public final class SecurityRepository {
         }
         privacyListener = firestore.collection("users").document(uid)
                 .collection("settings").document("privacy")
-                .addSnapshotListener((doc, error) -> {
-                    if (error != null) return;
-                    if (doc == null || !doc.exists()) {
-                        privacy.postValue(PrivacySettings.defaults());
+                .addSnapshotListener(MetadataChanges.INCLUDE, (doc, error) -> {
+                    if (error != null || doc == null || !uid.equals(attachedUid)) return;
+                    if (doc.getMetadata().isFromCache() && privacy.getValue() == null) return;
+                    if (!doc.exists()) {
+                        privacy.setValue(PrivacySettings.defaults());
                         return;
                     }
                     boolean showOnline = !Boolean.FALSE.equals(doc.getBoolean("showOnlineStatus"));
                     boolean readReceipts = !Boolean.FALSE.equals(doc.getBoolean("sendReadReceipts"));
                     boolean discoverable = !Boolean.FALSE.equals(doc.getBoolean("discoverableByName"));
                     String policy = doc.getString("groupInvitePolicy");
-                    privacy.postValue(PrivacySettings.of(showOnline, readReceipts, discoverable, policy));
+                    privacy.setValue(PrivacySettings.of(showOnline, readReceipts, discoverable, policy));
                 });
 
         blockedListener = firestore.collection("users").document(uid).collection("blocked")

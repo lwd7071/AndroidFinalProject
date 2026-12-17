@@ -250,6 +250,7 @@ test('users collection disallows public list while allowing targeted get, privac
 
   // Privacy settings are owner-only and schema-validated
   const privacy = db => doc(db, 'users/an/settings/privacy');
+  const presence = db => doc(db, 'presence/an');
   const validPrivacy = {
     showOnlineStatus: false,
     sendReadReceipts: true,
@@ -257,7 +258,11 @@ test('users collection disallows public list while allowing targeted get, privac
     groupInvitePolicy: 'CONTACTS_ONLY',
     updatedAt: serverTimestamp(),
   };
+  await assertSucceeds(setDoc(presence(an), { online: true, lastSeenAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(presence(bao)));
   await assertSucceeds(setDoc(privacy(an), validPrivacy));
+  await assertSucceeds(getDoc(presence(an)));
+  await assertFails(getDoc(presence(bao)));
   await assertSucceeds(getDoc(privacy(an)));
   await assertFails(getDoc(privacy(bao)));
   await assertFails(setDoc(privacy(bao), validPrivacy));

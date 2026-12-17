@@ -15,7 +15,9 @@ public final class PresenceRepository {
 
     private final FirebaseAuth auth;
     private final FirebaseFirestore firestore;
-    private volatile boolean showOnlineStatus = true;
+    private boolean showOnlineStatus;
+    private boolean foreground;
+    private String publishedUid;
 
     public PresenceRepository(FirebaseAuth auth, FirebaseFirestore firestore) {
         this.auth = auth;
@@ -24,20 +26,25 @@ public final class PresenceRepository {
 
     public void setShowOnlineStatus(boolean enabled) {
         this.showOnlineStatus = enabled;
-        if (!enabled) writePresence(false);
+        updatePresence();
     }
 
     public void setOnline(boolean online) {
-        writePresence(online && showOnlineStatus);
+        foreground = online;
+        updatePresence();
     }
 
-    private void writePresence(boolean online) {
+    private void updatePresence() {
         var user = auth.getCurrentUser();
         if (user == null) return;
+        String uid = user.getUid();
+        boolean online = foreground && showOnlineStatus;
+        if (online == uid.equals(publishedUid)) return;
+        publishedUid = online ? uid : null;
         var data = new HashMap<String, Object>();
         data.put("online", online);
         data.put("lastSeenAt", FieldValue.serverTimestamp());
-        firestore.collection("presence").document(user.getUid()).set(data);
+        firestore.collection("presence").document(uid).set(data);
     }
 
     public Runnable watchPeer(String peerUid, Consumer<Snapshot> listener) {

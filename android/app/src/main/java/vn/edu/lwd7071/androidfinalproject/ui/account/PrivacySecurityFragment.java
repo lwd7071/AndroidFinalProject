@@ -56,7 +56,12 @@ public final class PrivacySecurityFragment extends Fragment {
         }
 
         security.observePrivacy().observe(getViewLifecycleOwner(), settings -> {
-            if (settings == null || binding == null) return;
+            if (binding == null) return;
+            binding.switchOnlineStatus.setEnabled(settings != null);
+            binding.switchReadReceipts.setEnabled(settings != null);
+            binding.switchDiscoverableName.setEnabled(settings != null);
+            binding.buttonGroupInvitePolicy.setEnabled(settings != null);
+            if (settings == null) return;
             currentPrivacy = settings;
             bindingPrivacy = true;
             binding.switchOnlineStatus.setChecked(settings.showOnlineStatus());
@@ -100,8 +105,7 @@ public final class PrivacySecurityFragment extends Fragment {
 
         binding.switchAppLock.setOnCheckedChangeListener((btn, checked) -> {
             if (checked) {
-                int authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG
-                        | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+                int authenticators = AppLockManager.allowedAuthenticators(android.os.Build.VERSION.SDK_INT);
                 int canAuth = BiometricManager.from(requireContext()).canAuthenticate(authenticators);
                 if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
                     btn.setChecked(false);

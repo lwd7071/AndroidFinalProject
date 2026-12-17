@@ -203,8 +203,8 @@ public final class MainActivity extends AppCompatActivity {
     private void triggerBiometricUnlock() {
         if (appLockPromptActive) return;
         var appLock = ((ChatApplication) getApplication()).container().appLock();
-        int authenticators = androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
-                | androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        int authenticators = vn.edu.lwd7071.androidfinalproject.core.AppLockManager.allowedAuthenticators(
+                android.os.Build.VERSION.SDK_INT);
         if (androidx.biometric.BiometricManager.from(this).canAuthenticate(authenticators)
                 != androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS) {
             appLock.setEnabled(false);

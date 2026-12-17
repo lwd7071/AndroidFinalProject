@@ -388,7 +388,7 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
   - Đổi ngôn ngữ ngay trong app (Tiếng Việt / English).
 
 ### 6.2 Danh bạ & Tìm kiếm
-- **Tìm kiếm người dùng:** Nhập SĐT (tra cứu chính xác qua `phone_index/{normalizedPhone}`) hoặc từ khóa tên (truy vấn `displayNameLower` prefix trên Firestore).
+- **Tìm kiếm người dùng:** Nhập SĐT (tra cứu chính xác qua `phone_index/{normalizedPhone}`) hoặc từ khóa tên (gọi `POST /api/user-search` để tìm theo phần đầu tên hiển thị và áp dụng cài đặt quyền riêng tư).
 - **Thêm người dùng bằng SĐT:** Nhập SĐT → tìm `uid` → nếu thấy (và khác bản thân) → thêm vào `users/{myUid}/contacts/{targetUid}` và đồng bộ vào Room. Báo lỗi rõ nếu không tìm thấy SĐT.
 - **Xem hồ sơ người dùng khác (`UserProfileFragment`):** Truyền `userId` qua Safe Args; hiển thị avatar, tên, SĐT, nút **Nhắn tin** (mở hoặc tạo phòng `direct_{min}_{max}`) và nút **Gọi điện** (`Intent.ACTION_DIAL`).
 - **Tìm kiếm cuộc trò chuyện:** Thanh tìm kiếm ngay trên `ConversationListFragment`, lọc realtime bằng câu SQL Room `WHERE title LIKE '%' || :q || '%' OR lastMessageText LIKE '%' || :q || '%'`.

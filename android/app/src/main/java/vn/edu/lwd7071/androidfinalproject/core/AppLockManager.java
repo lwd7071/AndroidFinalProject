@@ -5,6 +5,12 @@ import android.content.SharedPreferences;
 
 /** Manages biometric/device-credential lock state and background timeout rules. */
 public final class AppLockManager {
+    public static int allowedAuthenticators(int sdkVersion) {
+        var biometric = sdkVersion >= android.os.Build.VERSION_CODES.R
+                ? androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+                : androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK;
+        return biometric | androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    }
     public static final long TIMEOUT_IMMEDIATE_MS = 0L;
     public static final long TIMEOUT_ONE_MINUTE_MS = 60_000L;
     public static final long TIMEOUT_FIVE_MINUTES_MS = 300_000L;

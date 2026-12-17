@@ -598,8 +598,7 @@ public final class AccountFragment extends Fragment {
             }
             binding.accountResults.setOnClickListener(view -> {
                 var people = state.results();
-                String[] labels = people.stream().map(user -> getString(R.string.account_contact_info,
-                        user.displayName(), user.phone())).toArray(String[]::new);
+                String[] labels = people.stream().map(this::contactLabel).toArray(String[]::new);
                 new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.account_choose_result)
                         .setItems(labels, (dialog, which) -> vm.select(people.get(which)))
                         .setNegativeButton(android.R.string.cancel, null).show();
@@ -610,7 +609,7 @@ public final class AccountFragment extends Fragment {
             show(binding.accountSecondary, visible);
             if (visible) {
                 vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bind(binding.accountAvatar, match.avatarUrl());
-                binding.accountInfo.setText(getString(R.string.account_contact_info, match.displayName(), match.phone()));
+                binding.accountInfo.setText(contactLabel(match));
                 action(binding.accountSecondary, R.string.add_contact_title,
                         () -> vm.<Void>perform(cb -> repo.addContact(match.uid(), cb), true, false));
             }
@@ -651,6 +650,11 @@ public final class AccountFragment extends Fragment {
             });
         }
         updatePrimary(vm.state().getValue().busy());
+    }
+
+    private String contactLabel(User user) {
+        return user.phone().isBlank() ? user.displayName()
+                : getString(R.string.account_contact_info, user.displayName(), user.phone());
     }
 
     private void updateSearchMode(boolean byName) {

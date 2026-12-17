@@ -76,19 +76,18 @@ public final class AppContainer {
             if (sec != null) {
                 accounts.setNameSearchDelegate(sec::searchUsersByName);
                 sec.observePrivacy().observeForever(settings -> {
-                    if (settings == null) return;
                     var p = presence();
-                    if (p != null) p.setShowOnlineStatus(settings.showOnlineStatus());
+                    if (p != null) p.setShowOnlineStatus(settings != null && settings.showOnlineStatus());
                     var c = chat();
-                    if (c != null) c.setSendReadReceipts(settings.sendReadReceipts());
+                    if (c != null) c.setSendReadReceipts(settings != null && settings.sendReadReceipts());
                 });
             }
             var repository = chat();
             if (repository != null) {
                 accounts.observeSession().observeForever(state -> {
                     var currentUser = state == SessionState.READY ? auth().getCurrentUser() : null;
-                    repository.setSession(currentUser);
                     if (sec != null) sec.setOwner(currentUser == null ? null : currentUser.getUid());
+                    repository.setSession(currentUser);
                     if (!BuildConfig.USE_FIREBASE_EMULATORS) {
                         if (currentUser == null) context.getSystemService(android.app.NotificationManager.class).cancelAll();
                         if (state == SessionState.SIGNED_OUT) pushRegistration().signedOut();
