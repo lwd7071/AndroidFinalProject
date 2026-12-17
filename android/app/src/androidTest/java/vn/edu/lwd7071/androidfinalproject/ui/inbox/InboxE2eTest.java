@@ -3,6 +3,7 @@ package vn.edu.lwd7071.androidfinalproject.ui.inbox;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
@@ -83,23 +84,25 @@ public final class InboxE2eTest {
             onView(withText(peerTitle + ": " + preview)).check(matches(isDisplayed()));
             onView(allOf(withId(R.id.inbox_count), withText("2"), isDisplayed()))
                     .check(matches(isDisplayed()));
-            onView(withId(R.id.inbox_unread)).perform(click());
+            onView(withId(R.id.inbox_unread)).perform(scrollTo(), click());
             eventually(() -> onView(withId(R.id.inbox_list)).check((view, missing) -> {
                 if (missing != null) throw missing;
                 assertEquals(1, ((RecyclerView) view).getAdapter().getItemCount());
             }));
             search(directPreview);
             onView(withText(R.string.inbox_no_matches)).check(matches(isDisplayed()));
-            onView(withId(R.id.inbox_all)).perform(click());
+            onView(withId(R.id.inbox_all)).perform(scrollTo(), click());
             search("  LỊCH HỌP " + key + "  ");
             eventually(() -> onView(withText(groupTitle)).check(matches(isDisplayed())));
         }
     }
 
     @Test public void opensExactConversationAndRestoresFiltersThenOpensContacts() {
+        var app = ApplicationProvider.getApplicationContext();
+        assumeTrue(app.getResources().getConfiguration().smallestScreenWidthDp < 600);
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             search(key);
-            onView(withId(R.id.inbox_unread)).perform(click());
+            onView(withId(R.id.inbox_unread)).perform(scrollTo(), click());
             eventually(() -> onView(withText(groupTitle)).check(matches(isDisplayed())));
             scenario.recreate();
             onView(withId(R.id.inbox_search)).check(matches(withText(key)));

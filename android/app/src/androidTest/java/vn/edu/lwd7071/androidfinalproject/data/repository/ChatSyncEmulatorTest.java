@@ -140,6 +140,7 @@ public final class ChatSyncEmulatorTest {
                 first.setSession(null);
                 restarted.setSession(null);
             });
+            CompletableFuture.runAsync(() -> {}, executors.diskIO()).get(15, TimeUnit.SECONDS);
             db.close();
             auth.signOut();
         }
@@ -281,8 +282,9 @@ public final class ChatSyncEmulatorTest {
                 db.messages().insertIfAbsent(confirmed(String.format(Locale.ROOT, "m%03d", i)));
             }
 
+            var executors = new AppExecutors();
             var repository = new ChatRepository(app, auth, new ChatRemote(app.container().firestore()),
-                    db, new AppExecutors(), new HttpMessageApi(""));
+                    db, executors, new HttpMessageApi(""));
             try {
                 CompletableFuture<ApiResult<Void>> sync = new CompletableFuture<>();
                 instrumentation.runOnMainSync(() -> {
@@ -316,6 +318,7 @@ public final class ChatSyncEmulatorTest {
                 assertEquals(PEER, db.conversations().find(direct).peerUserId());
             } finally {
                 instrumentation.runOnMainSync(() -> repository.setSession(null));
+                CompletableFuture.runAsync(() -> {}, executors.diskIO()).get(15, TimeUnit.SECONDS);
             }
         } finally {
             db.close();

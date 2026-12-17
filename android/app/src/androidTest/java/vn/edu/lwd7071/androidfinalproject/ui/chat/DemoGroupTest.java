@@ -10,6 +10,7 @@ import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.ui.MainActivity;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -51,7 +52,7 @@ public final class DemoGroupTest {
             onView(withId(R.id.group_submit)).perform(click());
             TabletChatTest.eventually(() -> onView(withText("Bảo")).check(matches(isDisplayed())));
             TabletChatTest.capture(ApplicationProvider.getApplicationContext(), "phone-group-info");
-            onView(withId(R.id.group_leave)).perform(click());
+            onView(withId(R.id.group_leave)).perform(scrollTo(), click());
             onView(withId(android.R.id.button1)).perform(click());
             TabletChatTest.eventually(() -> onView(withId(R.id.inbox_list)).check(matches(isDisplayed())));
             onView(withText("TV3 local")).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
