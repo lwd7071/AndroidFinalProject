@@ -94,6 +94,7 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.google.play.services.location)
     implementation(libs.maplibre.android)
+    implementation(libs.androidx.biometric)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))
