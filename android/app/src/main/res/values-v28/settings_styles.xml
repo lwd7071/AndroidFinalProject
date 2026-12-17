@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.Chat.SettingsHeading" parent="Widget.Chat.SettingsHeading.Base">
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+</resources>

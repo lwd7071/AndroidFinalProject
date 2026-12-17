@@ -6,18 +6,24 @@ export const mediaLimit = 3 * 1024 * 1024;
 export const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const formats = new Set(['jpg', 'png', 'webp']);
+const playableTypes = { AUDIO: 'audio/mp4', VIDEO: 'video/mp4' };
+const rawTypes = new Set(['FILE', ...Object.keys(playableTypes)]);
 
 export function parseMedia(body) {
-  if (!['IMAGE', 'FILE'].includes(body.type) || typeof body.fileName !== 'string'
+  if ((body.type !== 'IMAGE' && !rawTypes.has(body.type)) || typeof body.fileName !== 'string'
       || typeof body.content !== 'string' || body.content.length > mediaLimit * 4 / 3) return null;
   const fileName = body.fileName.trim();
   if (!fileName || fileName.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(fileName)) return null;
   const bytes = Buffer.from(body.content, 'base64');
   if (!bytes.length || bytes.length > mediaLimit || bytes.toString('base64') !== body.content) return null;
-  const format = body.type === 'FILE' ? null : imageFormat(bytes);
+  const format = body.type === 'IMAGE' ? imageFormat(bytes) : null;
   const extension = format ?? /\.([a-z0-9]{1,12})$/i.exec(fileName)?.[1].toLowerCase();
   if ((body.type === 'IMAGE' && !format) || !extension) return null;
-  return { fileName, bytes, format, extension, digest: sha256(bytes) };
+  const mimeType = Object.hasOwn(playableTypes, body.type) ? playableTypes[body.type] : null;
+  if (mimeType && (bytes.length < 16 || bytes.toString('ascii', 4, 8) !== 'ftyp'
+      || bytes.readUInt32BE(0) < 16 || bytes.readUInt32BE(0) > bytes.length
+      || extension !== (body.type === 'AUDIO' ? 'm4a' : 'mp4'))) return null;
+  return { fileName, bytes, format, extension, mimeType, digest: sha256(bytes) };
 }
 
 function imageFormat(bytes) {
@@ -96,13 +102,19 @@ export function createChatMediaHandler(getFirebase, getCloud) {
         const members = (await tx.get(room)).get('participantIds');
         if (!Array.isArray(members) || !members.includes(uid)) return null;
         const row = await tx.get(message);
-        if (row.get('unsentAt') || !['IMAGE', 'FILE'].includes(row.get('type'))) return null;
+        const type = row.get('type');
+        if (row.get('unsentAt') || (type !== 'IMAGE' && !rawTypes.has(type))) return null;
         const asset = await tx.get(assetRef);
         const format = asset.get('format');
         const key = asset.get('assetId');
         if (typeof key !== 'string' || asset.get('uid') !== row.get('senderId')) return null;
-        if (row.get('type') === 'IMAGE' && formats.has(format) && /^convo_chat_[a-f0-9]{64}$/.test(key)) return { key, format };
-        if (row.get('type') === 'FILE' && format === null && /^convo_chat_[a-f0-9]{64}\.[a-z0-9]{1,12}$/.test(key)) return { key, format };
+        if (type === 'IMAGE' && formats.has(format) && /^convo_chat_[a-f0-9]{64}$/.test(key)) {
+          return { key, format, contentType: `image/${format === 'jpg' ? 'jpeg' : format}` };
+        }
+        if (rawTypes.has(type) && format === null && /^convo_chat_[a-f0-9]{64}\.[a-z0-9]{1,12}$/.test(key)) {
+          const contentType = Object.hasOwn(playableTypes, type) ? playableTypes[type] : 'application/octet-stream';
+          return { key, format, contentType };
+        }
         return null;
       });
       const asset = await authorized();
@@ -111,8 +123,8 @@ export function createChatMediaHandler(getFirebase, getCloud) {
       if (!cloud) return writeJson(response, 503, { code: 'ATTACHMENT_UNAVAILABLE' });
       const bytes = await cloud.get(asset.key, asset.format);
       if ((await authorized())?.key !== asset.key) return denied();
-      response.writeHead(200, { 'Content-Type': asset.format ? `image/${asset.format === 'jpg' ? 'jpeg' : asset.format}` : 'application/octet-stream',
-        'Content-Disposition': asset.format ? 'inline' : 'attachment', 'Content-Length': bytes.length,
+      response.writeHead(200, { 'Content-Type': asset.contentType,
+        'Content-Disposition': asset.contentType === 'application/octet-stream' ? 'attachment' : 'inline', 'Content-Length': bytes.length,
         'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
       response.end(bytes);
     } catch {

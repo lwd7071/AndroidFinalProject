@@ -61,7 +61,8 @@ public final class HttpMessageApi implements MessageApi {
             json.put("conversationId", message.conversationId());
             json.put("clientId", message.clientId());
             json.put("type", message.type());
-            if ("IMAGE".equals(message.type()) || "FILE".equals(message.type())) {
+            if ("IMAGE".equals(message.type()) || "FILE".equals(message.type())
+                    || "AUDIO".equals(message.type()) || "VIDEO".equals(message.type())) {
                 if (message.localMediaPath() == null || !Files.isRegularFile(Paths.get(message.localMediaPath()))) {
                     return new Reply(400, null);
                 }
@@ -70,6 +71,9 @@ public final class HttpMessageApi implements MessageApi {
                 connection.setRequestProperty("X-Convo-Media", "1");
                 json.put("fileName", message.fileName());
                 json.put("content", android.util.Base64.encodeToString(Files.readAllBytes(path), android.util.Base64.NO_WRAP));
+            } else if ("LOCATION".equals(message.type())) {
+                json.put("latitude", message.latitude());
+                json.put("longitude", message.longitude());
             } else if ("POLL".equals(message.type()) && message.pollData() != null) {
                 var poll = new JSONObject(message.pollData());
                 var payloadPoll = new JSONObject();

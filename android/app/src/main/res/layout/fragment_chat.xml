@@ -2,98 +2,275 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:paddingHorizontal="16dp">
-    <TextView android:id="@+id/chat_pane_title" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:paddingVertical="@dimen/spacing_8"
-        android:accessibilityHeading="true" android:textAppearance="?attr/textAppearanceTitleLarge"
-        android:textColor="?attr/colorOnSurface"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/convo_canvas"
+    android:orientation="vertical">
+
+    <!-- Header inline cho chế độ 2 cột trên tablet -->
+    <LinearLayout
+        android:id="@+id/chat_pane_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/convo_canvas"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/screen_margin_horizontal"
+        android:paddingEnd="@dimen/spacing_8"
+        android:paddingVertical="@dimen/spacing_4"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/chat_pane_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/convo_text"
+            android:textSize="20sp"
+            android:visibility="gone" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/chat_pane_search"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/chat_search"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:tooltipText="@string/chat_search"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_convo_search"
+            app:tint="@color/convo_text" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/chat_pane_info"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/chat_info"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:tooltipText="@string/chat_info"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_chat_info"
+            app:tint="@color/convo_accent" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/chat_notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:background="@color/convo_card"
+        android:paddingHorizontal="@dimen/screen_margin_horizontal"
+        android:paddingVertical="@dimen/spacing_8"
+        android:textColor="@color/convo_secondary"
+        android:textSize="@dimen/compact_meta"
         android:visibility="gone" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="horizontal" android:gravity="end">
-    <com.google.android.material.button.MaterialButton android:id="@+id/chat_group_info"
-        style="?attr/borderlessButtonStyle" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:minHeight="48dp"
-        android:text="@string/group_info" android:visibility="gone" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/chat_search"
-        style="?attr/borderlessButtonStyle" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:minHeight="@dimen/touch_target_min"
-        android:text="@string/chat_search" android:visibility="gone" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/chat_appearance"
-        style="?attr/borderlessButtonStyle" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:minHeight="@dimen/touch_target_min"
-        android:text="@string/chat_appearance" android:visibility="gone" />
-    </LinearLayout>
-    <TextView android:id="@+id/chat_typing" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:visibility="gone"
-        android:textColor="?attr/colorOnSurfaceVariant" android:accessibilityLiveRegion="polite"/>
-    <TextView android:id="@+id/chat_notice" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:paddingVertical="8dp"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:accessibilityLiveRegion="polite" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/chat_pinned"
-        style="?attr/borderlessButtonStyle" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:minHeight="@dimen/touch_target_min"
-        android:singleLine="true" android:ellipsize="end" android:visibility="gone" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/chat_selection"
-        style="?attr/borderlessButtonStyle" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:visibility="gone" />
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/chat_messages"
-        android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:clipToPadding="false"
-        android:paddingTop="@dimen/spacing_4" android:paddingBottom="@dimen/spacing_8" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/chat_latest"
-        style="?attr/borderlessButtonStyle" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:layout_gravity="end"
-        android:minHeight="@dimen/touch_target_min" android:visibility="gone" />
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/chat_mention_list"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:background="?attr/colorSurface" android:visibility="gone" />
-    <LinearLayout android:id="@+id/chat_reply_composer" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:layout_marginBottom="@dimen/spacing_4"
-        android:background="@drawable/bg_convo_search_inset"
-        android:gravity="center_vertical" android:paddingStart="@dimen/spacing_8"
-        android:paddingEnd="@dimen/spacing_4" android:visibility="gone">
-        <View android:layout_width="3dp" android:layout_height="28dp"
-            android:layout_marginEnd="@dimen/spacing_8" android:background="?attr/colorPrimary" />
-        <TextView android:id="@+id/chat_reply_label" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1"
-            android:ellipsize="end" android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/chat_reply_cancel"
-            style="?attr/borderlessButtonStyle"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:minHeight="@dimen/touch_target_min"
-            android:text="@android:string/cancel"
-            tools:ignore="ButtonOrder" />
-    </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false"
-        android:paddingTop="@dimen/spacing_4" android:paddingBottom="@dimen/spacing_8">
-        <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/chat_attach"
-            android:layout_width="@dimen/touch_target_min" android:layout_height="@dimen/touch_target_min"
-            android:layout_marginEnd="@dimen/spacing_4" android:padding="12dp"
-            android:background="?attr/selectableItemBackgroundBorderless" android:scaleType="centerInside"
-            android:contentDescription="@string/chat_attach" android:tooltipText="@string/chat_attach"
-            app:srcCompat="@drawable/ic_convo_add" android:visibility="gone" />
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Chat.Input" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1"
-            app:boxBackgroundMode="none" app:hintEnabled="false">
-            <com.google.android.material.textfield.TextInputEditText android:id="@+id/chat_input"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:background="@drawable/bg_chat_input" android:hint="@string/chat_message_hint"
-                android:paddingHorizontal="@dimen/spacing_12"
-                android:paddingVertical="@dimen/spacing_8"
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/chat_pinned"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:backgroundTint="@color/convo_card"
+        android:ellipsize="end"
+        android:gravity="start|center_vertical"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minHeight="@dimen/touch_target_min"
+        android:paddingHorizontal="@dimen/screen_margin_horizontal"
+        android:singleLine="true"
+        android:textColor="@color/convo_text"
+        android:textSize="@dimen/compact_body"
+        android:visibility="gone"
+        app:cornerRadius="0dp"
+        app:icon="@drawable/ic_chat_pin"
+        app:iconPadding="@dimen/spacing_8"
+        app:iconSize="18dp"
+        app:iconTint="@color/convo_accent" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/chat_selection"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:backgroundTint="@color/convo_selection"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minHeight="@dimen/touch_target_min"
+        android:textColor="@color/convo_selected_text"
+        android:visibility="gone"
+        app:cornerRadius="0dp" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- Wallpaper tràn viền edge-to-edge -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/chat_messages"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingHorizontal="@dimen/screen_margin_horizontal"
+            android:paddingTop="@dimen/spacing_8"
+            android:paddingBottom="@dimen/spacing_12" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/chat_latest"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="@dimen/screen_margin_horizontal"
+            android:layout_marginBottom="@dimen/spacing_12"
+            android:minHeight="40dp"
+            android:paddingHorizontal="@dimen/spacing_16"
+            android:textColor="@color/convo_accent"
+            android:textSize="@dimen/compact_meta"
+            android:visibility="gone"
+            app:backgroundTint="@color/convo_card"
+            app:cornerRadius="999dp"
+            app:strokeColor="@color/floating_nav_outline"
+            app:strokeWidth="1dp" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/chat_typing"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:background="@color/convo_canvas"
+        android:paddingHorizontal="@dimen/screen_margin_horizontal"
+        android:paddingTop="@dimen/spacing_4"
+        android:textColor="@color/convo_secondary"
+        android:textSize="@dimen/compact_meta"
+        android:visibility="gone" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/chat_mention_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/convo_card"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/floating_nav_outline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/convo_canvas"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/spacing_12"
+        android:paddingTop="@dimen/spacing_8"
+        android:paddingBottom="@dimen/spacing_8">
+
+        <LinearLayout
+            android:id="@+id/chat_reply_composer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_8"
+            android:background="@drawable/bg_convo_search_inset"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/spacing_12"
+            android:paddingEnd="@dimen/spacing_4"
+            android:visibility="gone">
+
+            <View
+                android:layout_width="3dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="@dimen/spacing_8"
+                android:background="@color/convo_accent" />
+
+            <TextView
+                android:id="@+id/chat_reply_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/convo_secondary"
+                android:textSize="@dimen/compact_body" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/chat_reply_cancel"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:minHeight="@dimen/touch_target_min"
-                android:inputType="textCapSentences|textMultiLine" android:maxLength="4001"
-                android:minLines="1" android:maxLines="4" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/chat_send"
-            android:layout_width="@dimen/touch_target_min" android:layout_height="@dimen/touch_target_min"
-            android:layout_marginStart="@dimen/spacing_8" android:padding="12dp"
-            android:background="@drawable/bg_convo_icon_primary" android:scaleType="centerInside"
-            android:contentDescription="@string/chat_send" android:tooltipText="@string/chat_send"
-            app:srcCompat="@drawable/ic_convo_send" app:tint="@color/convo_icon_primary" />
+                android:text="@android:string/cancel"
+                android:textColor="@color/convo_accent"
+                tools:ignore="ButtonOrder" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/chat_attach"
+                android:layout_width="@dimen/touch_target_min"
+                android:layout_height="@dimen/touch_target_min"
+                android:layout_marginEnd="@dimen/spacing_4"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/chat_attach"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:tooltipText="@string/chat_attach"
+                android:visibility="gone"
+                app:srcCompat="@drawable/ic_convo_add"
+                app:tint="@color/convo_text" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Chat.Input"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                app:boxBackgroundMode="none"
+                app:hintEnabled="false">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/chat_input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_chat_input"
+                    android:hint="@string/chat_message_hint"
+                    android:inputType="textCapSentences|textMultiLine"
+                    android:maxLength="4001"
+                    android:maxLines="4"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:minLines="1"
+                    android:paddingHorizontal="@dimen/spacing_16"
+                    android:paddingVertical="@dimen/spacing_8"
+                    android:textColor="@color/convo_text"
+                    android:textColorHint="@color/convo_secondary"
+                    android:textSize="15sp" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/chat_send"
+                android:layout_width="@dimen/touch_target_min"
+                android:layout_height="@dimen/touch_target_min"
+                android:layout_marginStart="@dimen/spacing_8"
+                android:background="@drawable/bg_convo_icon_primary"
+                android:contentDescription="@string/chat_send"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:tooltipText="@string/chat_send"
+                app:srcCompat="@drawable/ic_convo_send"
+                app:tint="@color/convo_icon_primary" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

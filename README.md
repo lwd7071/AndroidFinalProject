@@ -75,6 +75,8 @@ npm.cmd test
 
 Để dùng **Tiếp tục với Google** trên Firebase thật, bật provider Google, đăng ký SHA-1 của khóa ký APK qua `android/gradlew :app:signingReport`, rồi tải lại `android/app/google-services.json` cho cùng project. File cần có Web OAuth client (loại 3) để Gradle tạo `default_web_client_id`. Tài khoản Google mới hoàn tất hồ sơ với tên và số điện thoại sau khi đăng nhập.
 
+Luồng **Quên mật khẩu** và **Xác minh email** dùng mẫu thư trong **Firebase Authentication → Templates**. Trên Firebase Auth Emulator, mở link trong log của emulator để kiểm thử. Trên Firebase thật, kiểm tra việc nhận thư và mở link bằng tài khoản thử. [Tài liệu Firebase Auth](https://firebase.google.com/docs/auth/android/manage-users#send_a_user_a_verification_email)
+
 ## Bàn giao nền Phase 1
 
 `AppContainer.accounts()` cấp triển khai tài khoản Firebase/Room; `userRepository()` cấp interface dùng chung cho Danh bạ. [CONTRACTS](docs/CONTRACTS.md) quy định điều hướng phiên và cách hoàn tất hồ sơ.

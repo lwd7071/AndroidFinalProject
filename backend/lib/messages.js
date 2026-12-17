@@ -1,5 +1,5 @@
 import { conversationPreference, mutedAt } from './conversation-preferences.js';
-import { originalPayload } from './message-payload.js';
+import { locationPayload, originalPayload } from './message-payload.js';
 import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
 import { mediaAssetId, parseMedia, uuidV4 } from './chat-media.js';
 
@@ -9,9 +9,11 @@ const errors = {
   invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid message payload.'],
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
   forbidden: [403, 'NOT_PARTICIPANT', 'You cannot send messages to this conversation.'],
+  blocked: [403, 'USER_BLOCKED', 'You cannot send messages because one of you has blocked the other.'],
   profileRequired: [403, 'PROFILE_REQUIRED', 'Complete your profile before sending messages.'],
   conflict: [409, 'CLIENT_ID_CONFLICT', 'This clientId already belongs to a different message.'],
   mediaThrottle: [429, 'ATTACHMENT_RATE_LIMITED', 'Please wait before sending another attachment.'],
+  rateLimited: [429, 'RATE_LIMITED', 'Too many messages sent. Please wait before trying again.'],
   unavailable: [503, 'TEMPORARY_UNAVAILABLE', 'Message service is temporarily unavailable.'],
   method: [405, 'METHOD_NOT_ALLOWED', 'Use POST to send messages.'],
 };
@@ -53,6 +55,15 @@ function messagePayload(body, allowMedia) {
     return { ...common, text: question, poll,
       fingerprint: originalPayload(['POLL', question, options], common.replyToId) };
   }
+  if (body.type === 'LOCATION') {
+    const { latitude, longitude } = body;
+    if (body.content != null || body.poll != null || body.text != null
+        || optionalMedia.some(field => field !== 'latitude' && field !== 'longitude' && body[field] != null)
+        || !Number.isFinite(latitude) || Math.abs(latitude) > 90
+        || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return null;
+    return { ...common, latitude, longitude, text: '',
+      fingerprint: locationPayload(latitude, longitude, forwardedFrom, common.replyToId) };
+  }
   if (!allowMedia || body.text != null || body.poll != null || optionalMedia.some(field => field !== 'fileName' && body[field] != null)) return null;
   const media = parseMedia(body);
   return media ? { ...common, text: media.fileName, media,
@@ -65,7 +76,8 @@ function profileName(snapshot) {
 }
 
 async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false) {
-  const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media, fingerprint } = payload;
+  const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media,
+    latitude, longitude, fingerprint } = payload;
   const conversations = db.collection('conversations');
   const users = db.collection('users');
   const room = conversations.doc(conversationId);
@@ -98,7 +110,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       const original = await tx.get(request);
       const existingFwd = existing.get('forwardedFrom') ?? null;
       const originalFingerprint = original.exists ? original.get('fingerprint')
-        : originalPayload(existingFwd == null ? existing.get('text') : [existing.get('text'), existingFwd], existing.get('replyToId'));
+        : type === 'LOCATION'
+          ? locationPayload(existing.get('latitude'), existing.get('longitude'), existingFwd, existing.get('replyToId'))
+          : originalPayload(existingFwd == null ? existing.get('text') : [existing.get('text'), existingFwd], existing.get('replyToId'));
       if (originalFingerprint !== fingerprint) return { error: errors.conflict };
       return { created: false, timestamp: existing.get('createdAt') };
     }
@@ -110,6 +124,17 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     }
     const senderName = profileName(await tx.get(users.doc(senderId)));
     if (!senderName) return { error: errors.profileRequired };
+
+    // Enforce two-way block check on direct conversations (excluding self Saved Messages).
+    const isDirect = currentRoom.exists ? currentRoom.get('type') === 'DIRECT' : true;
+    const otherUid = isDirect ? participantIds.find(id => id !== senderId) : null;
+    if (otherUid) {
+      const [iBlocked, blockedByOther] = await Promise.all([
+        tx.get(users.doc(senderId).collection('blocked').doc(otherUid)),
+        tx.get(users.doc(senderId).collection('blockedBy').doc(otherUid)),
+      ]);
+      if (iBlocked.exists || blockedByOther.exists) return { error: errors.blocked };
+    }
 
     const stamp = serverTimestamp();
     const preview = { lastMessageText: text, lastMessageType: type, lastMessageSenderId: senderId, lastMessageAt: stamp, lastMessageId: clientId };
@@ -156,7 +181,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
         memberNames, createdAt: stamp, ...preview });
     }
     tx.create(message, { clientId, conversationId, senderId, senderName, type, text, createdAt: stamp, version: 0, recipientIds: recipients,
-      ...(media ? { fileName: media.fileName, fileSize: media.bytes.length } : {}),
+      ...(media ? { fileName: media.fileName, fileSize: media.bytes.length,
+        ...(media.mimeType ? { mimeType: media.mimeType } : {}) } : {}),
+      ...(type === 'LOCATION' ? { latitude, longitude } : {}),
       ...(replyToId == null ? {} : { replyToId }),
       ...(forwardedFrom == null ? {} : { forwardedFrom }),
       ...(poll == null ? {} : { poll }) });
@@ -218,7 +245,7 @@ async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
   if (failed) logger.warn('Message push partially or fully failed', { failed });
 }
 
-export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {}) {
+export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {}, rateLimiter = null) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
@@ -232,6 +259,14 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
       const firebase = getFirebase();
       const senderId = await authenticatedUid(request, firebase.auth);
       if (!senderId) return fail(response, errors.unauthorized);
+
+      if (rateLimiter) {
+        const limit = await rateLimiter(firebase, { uid: senderId, bucket: 'messages_send', limit: 30, windowMs: 60_000 });
+        if (!limit.allowed) {
+          response.setHeader('Retry-After', String(limit.retryAfterSeconds));
+          return fail(response, errors.rateLimited);
+        }
+      }
 
       const allowMedia = request.headers['x-convo-media'] === '1';
       const payload = messagePayload(await readJson(request, allowMedia ? 4_220_000 : undefined), allowMedia);

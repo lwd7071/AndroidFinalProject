@@ -1,6 +1,7 @@
 package vn.edu.lwd7071.androidfinalproject.ui.account;
 
 import android.content.Context;
+import android.os.CancellationSignal;
 
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
@@ -8,18 +9,71 @@ import androidx.core.os.LocaleListCompat;
 import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.data.repository.FirebaseAccounts;
+import vn.edu.lwd7071.androidfinalproject.data.repository.ResultCallback;
 
 final class AccountUiActions {
     private AccountUiActions() {}
+
+    @android.annotation.SuppressLint("DiscouragedApi")
+    static void pickGoogleIdToken(Fragment host, CancellationSignal signal, ResultCallback<String> callback) {
+        var activity = host.requireActivity();
+        int clientId = activity.getResources().getIdentifier("default_web_client_id", "string", activity.getPackageName());
+        if (clientId == 0 || activity.getString(clientId).isBlank()) {
+            callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_CONFIGURATION", null));
+            return;
+        }
+        var request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(activity.getString(clientId)).build())
+                .build();
+        CredentialManager.create(activity).getCredentialAsync(activity, request, signal,
+                ContextCompat.getMainExecutor(activity),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override public void onResult(GetCredentialResponse response) {
+                        if (signal.isCanceled()) return;
+                        if (response.getCredential() instanceof CustomCredential credential
+                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                            String idToken;
+                            try {
+                                idToken = GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken();
+                            } catch (Exception invalidToken) {
+                                callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                                return;
+                            }
+                            callback.onResult(new ApiResult.Success<>(idToken));
+                            return;
+                        }
+                        callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                    }
+
+                    @Override public void onError(GetCredentialException error) {
+                        if (signal.isCanceled()) return;
+                        if (error instanceof GetCredentialCancellationException) {
+                            callback.onResult(new ApiResult.Success<>(null));
+                        } else {
+                            String code = error instanceof NoCredentialException
+                                    ? "GOOGLE_SIGN_IN_NO_CREDENTIAL" : "GOOGLE_SIGN_IN_FAILED";
+                            callback.onResult(new ApiResult.Failure<>(code, null));
+                        }
+                    }
+                });
+    }
 
     static void signOut(Context context, FirebaseAccounts repo) {
         Context app = context.getApplicationContext();

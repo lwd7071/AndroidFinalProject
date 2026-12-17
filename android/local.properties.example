@@ -1,5 +1,4 @@
 # Android Studio generates sdk.dir for each machine.
-MAPS_API_KEY=
 MESSAGE_API_BASE_URL=
 
 # Enable only after the private Cloudinary wallpaper flow passes in the test environment.

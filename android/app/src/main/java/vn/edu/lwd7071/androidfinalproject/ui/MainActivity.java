@@ -21,10 +21,12 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 import com.google.android.material.navigation.NavigationBarView;
+import com.google.android.material.snackbar.Snackbar;
 
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
+import vn.edu.lwd7071.androidfinalproject.data.repository.AuthRepository.SessionState;
 import vn.edu.lwd7071.androidfinalproject.databinding.ActivityMainBinding;
 
 public final class MainActivity extends AppCompatActivity {
@@ -34,6 +36,8 @@ public final class MainActivity extends AppCompatActivity {
     private boolean compactNavigation;
     private int currentDestinationId;
     private ValueAnimator navigationAnimator;
+    private boolean appLockPromptActive;
+    private View appLockOverlay;
 
     public void setInboxNavigationCompact(boolean compact) {
         if (!floatingNavigation || binding == null || currentDestinationId != R.id.inboxFragment
@@ -80,12 +84,14 @@ public final class MainActivity extends AppCompatActivity {
     private void updateBottomNavigation(ActivityMainBinding binding) {
         boolean topLevel = currentDestinationId == R.id.inboxFragment
                 || currentDestinationId == R.id.contactsFragment
-                || currentDestinationId == R.id.profileFragment;
+                || currentDestinationId == R.id.profileFragment
+                || currentDestinationId == R.id.settingsFragment;
         boolean visible = topLevel && (!floatingNavigation || !keyboardVisible);
         binding.bottomNavigation.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (floatingNavigation) {
-            // Inbox and Profile own their scroll padding. Contacts keeps its content above the pill.
-            int clearance = visible && currentDestinationId == R.id.contactsFragment
+            // Inbox and Profile own their scroll padding.
+            int clearance = visible && (currentDestinationId == R.id.contactsFragment
+                    || currentDestinationId == R.id.settingsFragment)
                     ? getResources().getDimensionPixelSize(R.dimen.floating_nav_clearance) : 0;
             var host = (ConstraintLayout.LayoutParams) binding.navHost.getLayoutParams();
             if (host.bottomMargin != clearance) {
@@ -115,6 +121,20 @@ public final class MainActivity extends AppCompatActivity {
     @Override protected void onStart() {
         super.onStart();
         var container = ((ChatApplication) getApplication()).container();
+        var appLock = container.appLock();
+        boolean signedIn = BuildConfig.DEMO_INBOX
+                || (container.isFirebaseConfigured() && container.auth().getCurrentUser() != null);
+        if (signedIn && appLock.isEnabled()) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        if (signedIn && appLock.shouldRequireUnlock(System.currentTimeMillis())) {
+            showAppLockOverlay();
+            triggerBiometricUnlock();
+        } else {
+            hideAppLockOverlay();
+        }
         var chat = container.chat();
         if (chat != null && chat.hasSession()) chat.syncAll(null);
         var presence = container.presence();
@@ -122,9 +142,96 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     @Override protected void onStop() {
-        var presence = ((ChatApplication) getApplication()).container().presence();
+        var container = ((ChatApplication) getApplication()).container();
+        container.appLock().onBackground(System.currentTimeMillis());
+        var presence = container.presence();
         if (presence != null) presence.setOnline(false);
         super.onStop();
+    }
+
+    private void showAppLockOverlay() {
+        if (appLockOverlay == null) {
+            var root = (android.view.ViewGroup) findViewById(android.R.id.content);
+            var overlay = new android.widget.LinearLayout(this);
+            overlay.setOrientation(android.widget.LinearLayout.VERTICAL);
+            overlay.setGravity(android.view.Gravity.CENTER);
+            overlay.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.convo_canvas));
+            overlay.setClickable(true);
+            overlay.setFocusable(true);
+            int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+            overlay.setPadding(pad, pad, pad, pad);
+
+            var icon = new android.widget.ImageView(this);
+            icon.setImageResource(R.drawable.ic_settings_lock);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int iconSize = Math.round(48 * getResources().getDisplayMetrics().density);
+            overlay.addView(icon, new android.widget.LinearLayout.LayoutParams(iconSize, iconSize));
+
+            var title = new android.widget.TextView(this);
+            title.setText(R.string.app_lock_prompt_title);
+            title.setTextSize(20);
+            title.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.convo_text));
+            var titleParams = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            titleParams.topMargin = pad / 2;
+            overlay.addView(title, titleParams);
+
+            var unlockBtn = new com.google.android.material.button.MaterialButton(this);
+            unlockBtn.setText(R.string.app_lock_unlock_button);
+            unlockBtn.setMinHeight(getResources().getDimensionPixelSize(R.dimen.touch_target_min));
+            unlockBtn.setOnClickListener(v -> triggerBiometricUnlock());
+            var btnParams = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            btnParams.topMargin = pad;
+            overlay.addView(unlockBtn, btnParams);
+
+            root.addView(overlay, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            appLockOverlay = overlay;
+        }
+        appLockOverlay.setVisibility(View.VISIBLE);
+        appLockOverlay.bringToFront();
+    }
+
+    private void hideAppLockOverlay() {
+        if (appLockOverlay != null) appLockOverlay.setVisibility(View.GONE);
+    }
+
+    private void triggerBiometricUnlock() {
+        if (appLockPromptActive) return;
+        var appLock = ((ChatApplication) getApplication()).container().appLock();
+        int authenticators = vn.edu.lwd7071.androidfinalproject.core.AppLockManager.allowedAuthenticators(
+                android.os.Build.VERSION.SDK_INT);
+        if (androidx.biometric.BiometricManager.from(this).canAuthenticate(authenticators)
+                != androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS) {
+            appLock.setEnabled(false);
+            hideAppLockOverlay();
+            return;
+        }
+        appLockPromptActive = true;
+        var executor = androidx.core.content.ContextCompat.getMainExecutor(this);
+        var prompt = new androidx.biometric.BiometricPrompt(this, executor,
+                new androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(
+                            @androidx.annotation.NonNull androidx.biometric.BiometricPrompt.AuthenticationResult result) {
+                        appLockPromptActive = false;
+                        appLock.onUnlocked(System.currentTimeMillis());
+                        hideAppLockOverlay();
+                    }
+
+                    @Override public void onAuthenticationError(int errorCode, @androidx.annotation.NonNull CharSequence errString) {
+                        appLockPromptActive = false;
+                    }
+                });
+        var info = new androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.app_lock_prompt_title))
+                .setSubtitle(getString(R.string.app_lock_prompt_subtitle))
+                .setAllowedAuthenticators(authenticators)
+                .build();
+        prompt.authenticate(info);
     }
     private static void reset(NavController nav, int destination) {
         nav.navigate(destination, null, new NavOptions.Builder()
@@ -162,7 +269,8 @@ public final class MainActivity extends AppCompatActivity {
         NavController navigation = host.getNavController();
         NavigationUI.setupWithNavController(binding.toolbar, navigation,
                 new AppBarConfiguration.Builder(R.id.inboxFragment, R.id.contactsFragment,
-                        R.id.profileFragment, R.id.sessionFragment, R.id.loginFragment, R.id.completeProfileFragment).build());
+                        R.id.profileFragment, R.id.settingsFragment, R.id.sessionFragment,
+                        R.id.loginFragment, R.id.completeProfileFragment).build());
         NavigationUI.setupWithNavController(binding.bottomNavigation, navigation);
         // The graph starts at the session check, which is removed from the authenticated stack.
         binding.bottomNavigation.setOnItemSelectedListener(item -> {
@@ -188,18 +296,33 @@ public final class MainActivity extends AppCompatActivity {
         }
         var container = ((ChatApplication) getApplication()).container();
         if (!container.isFirebaseConfigured()) return;
-        container.accounts().observeSession().observe(this, state -> {
+        var accounts = container.accounts();
+        Runnable showRegistrationEmailNotice = () -> {
+            Boolean sent = accounts.observeRegistrationEmailSent().getValue();
+            if (sent == null || accounts.observeSession().getValue() != SessionState.READY) return;
+            accounts.clearRegistrationEmailNotice();
+            var snackbar = Snackbar.make(binding.getRoot(), sent ? R.string.account_verification_sent
+                    : R.string.account_verification_send_failed, Snackbar.LENGTH_LONG);
+            if (binding.bottomNavigation.isShown()) snackbar.setAnchorView(binding.bottomNavigation);
+            snackbar.show();
+        };
+        accounts.observeSession().observe(this, state -> {
             int current = navigation.getCurrentDestination().getId();
             if (current == R.id.messageNotificationFragment) return;
-            boolean signedOut = current == R.id.loginFragment || current == R.id.registerFragment;
+            boolean signedOut = current == R.id.loginFragment || current == R.id.registerFragment
+                    || current == R.id.resetPasswordFragment;
             boolean gate = current == R.id.sessionFragment;
             boolean incomplete = current == R.id.completeProfileFragment;
             switch (state) {
                 case CHECKING_PROFILE -> { if (!gate) reset(navigation, R.id.sessionFragment); }
                 case SIGNED_OUT -> { if (!signedOut) reset(navigation, R.id.loginFragment); }
                 case NEEDS_PROFILE -> { if (!incomplete) reset(navigation, R.id.completeProfileFragment); }
-                case READY -> { if (signedOut || gate || incomplete) reset(navigation, R.id.inboxFragment); }
+                case READY -> {
+                    if (signedOut || gate || incomplete) reset(navigation, R.id.inboxFragment);
+                    showRegistrationEmailNotice.run();
+                }
             }
         });
+        accounts.observeRegistrationEmailSent().observe(this, sent -> showRegistrationEmailNotice.run());
     }
 }

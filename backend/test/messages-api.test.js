@@ -513,6 +513,62 @@ test('attachment download denies outsiders, removed members and tombstones', asy
   assert.equal(gets, 2);
 });
 
+test('voice and video are private raw assets with playable content types', async () => {
+  for (const [type, fileName, mimeType] of [
+    ['AUDIO', 'voice.m4a', 'audio/mp4'], ['VIDEO', 'clip.mp4', 'video/mp4'],
+  ]) {
+    const f = fixture();
+    const bytes = Buffer.from('000000186674797069736f6d0000000069736f6d6d703431', 'hex');
+    const assets = new Map();
+    const cloud = { put: async (key, media) => assets.set(key, media.bytes), get: async key => assets.get(key) };
+    const upload = createMessageHandler(f.getFirebase, { warn() {}, error() {} }, () => cloud, f.schedule);
+    const body = { conversationId: 'group', clientId, type, fileName, content: bytes.toString('base64') };
+    const send = payload => f.post({ handler: upload, media: true, body: payload });
+    assert.equal((await send({ ...body, content: 'YQ==' })).status, 400);
+    assert.equal((await send({ ...body, fileName: 'unrecognized.txt' })).status, 400);
+    assert.equal((await send(body)).status, 200);
+    assert.equal((await send(body)).body.created, false);
+    assert.equal(assets.size, 1);
+    const message = f.documents.get(`conversations/group/messages/${clientId}`);
+    assert.equal(message.mimeType, mimeType);
+    assert.equal(message.mediaUrl, undefined);
+    const handler = createChatMediaHandler(f.getFirebase, () => cloud);
+    const download = token => f.post({ handler, method: 'GET', token, query: { id: 'group', clientId } });
+    assert.equal((await download('outsider')).status, 403);
+    const received = await download('bob');
+    assert.equal(received.status, 200);
+    assert.equal(received.headers['Content-Type'], mimeType);
+    assert.deepEqual(received.body, bytes);
+    const actions = createMessageActionsHandler(f.getFirebase, () => savedAt.toMillis());
+    assert.equal((await f.post({ handler: actions, body: { id: 'group', clientId, operationId: 'unsend-media',
+      action: 'unsend', expectedVersion: 0 } })).status, 200);
+    assert.equal((await download('bob')).status, 403);
+  }
+});
+
+test('location validates coordinates and retries without recreating an unsent pin on the map', async () => {
+  const f = fixture();
+  const body = { conversationId: 'group', clientId, type: 'LOCATION', latitude: 10.8, longitude: 106.7 };
+  for (const fields of [{ latitude: 91 }, { longitude: -181 }, { latitude: null },
+    { longitude: '106.7' }, { mediaUrl: 'https://example.test' }]) {
+    assert.equal((await f.post({ body: { ...body, ...fields } })).status, 400);
+  }
+  assert.equal((await f.post({ token: 'outsider', body })).status, 403);
+  assert.equal((await f.post({ body })).status, 200);
+  const row = () => f.documents.get(`conversations/group/messages/${clientId}`);
+  assert.equal(row().latitude, body.latitude);
+  assert.equal(row().longitude, body.longitude);
+  assert.equal((await f.post({ body })).body.created, false);
+  assert.equal((await f.post({ body: { ...body, longitude: 0 } })).status, 409);
+  const handler = createMessageActionsHandler(f.getFirebase, () => savedAt.toMillis());
+  assert.equal((await f.post({ handler, body: { id: 'group', clientId, operationId: 'unsend-location',
+    action: 'unsend', expectedVersion: 0 } })).status, 200);
+  assert.equal((await f.post({ body })).body.created, false);
+  assert.equal(row().latitude, null);
+  assert.equal(row().longitude, null);
+  assert.ok(row().unsentAt);
+});
+
 test('file storage uses authenticated Cloudinary raw upload and server-side signed download', async () => {
   const id = `convo_chat_${'a'.repeat(64)}.txt`;
   const bytes = Buffer.from('test attachment');

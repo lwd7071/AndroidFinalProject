@@ -13,21 +13,11 @@ import android.view.inputmethod.EditorInfo;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
-import androidx.credentials.CredentialManager;
-import androidx.credentials.CredentialManagerCallback;
-import androidx.credentials.CustomCredential;
-import androidx.credentials.GetCredentialRequest;
-import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.exceptions.GetCredentialCancellationException;
-import androidx.credentials.exceptions.GetCredentialException;
-import androidx.credentials.exceptions.NoCredentialException;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -85,10 +75,12 @@ public final class AccountFragment extends Fragment {
         NavController nav = NavHostFragment.findNavController(this);
         screen = nav.getCurrentDestination().getId();
         vm = new ViewModelProvider(this).get(AccountViewModel.class);
-        if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
+        if (screen == R.id.loginFragment || screen == R.id.registerFragment || screen == R.id.resetPasswordFragment) {
             applyAuthAppearance(screen == R.id.registerFragment);
         } else if (screen == R.id.editProfileFragment || screen == R.id.completeProfileFragment) {
             applyProfileAppearance(screen == R.id.completeProfileFragment);
+        } else if (screen == R.id.addContactFragment) {
+            applyAddContactAppearance();
         }
         var container = ((ChatApplication) requireActivity().getApplication()).container();
         FirebaseAccounts accounts;
@@ -107,21 +99,49 @@ public final class AccountFragment extends Fragment {
             action(binding.accountPrimary, R.string.account_retry, repo::retrySession);
             action(binding.accountSecondary, R.string.account_sign_out,
                     () -> AccountUiActions.signOut(requireContext(), repo));
+        } else if (screen == R.id.resetPasswordFragment) {
+            show(binding.fieldEmail, true);
+            if (saved == null) binding.inputEmail.setText(AccountFragmentArgs.fromBundle(requireArguments()).getEmail());
+            binding.inputEmail.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            binding.inputEmail.setOnEditorActionListener((v, id, event) -> {
+                if (id != EditorInfo.IME_ACTION_DONE) return false;
+                if (binding.accountPrimary.isEnabled()) binding.accountPrimary.performClick();
+                return true;
+            });
+            action(binding.accountPrimary, R.string.account_send_reset_link, () -> {
+                String email = text(binding.fieldEmail);
+                if (validate(binding.fieldEmail, Validators.isValidEmail(email), R.string.account_invalid_email)) {
+                    vm.<Void>perform(cb -> repo.requestPasswordReset(email, cb), false, false,
+                            R.string.account_reset_requested);
+                }
+            });
+            action(binding.accountSecondary, R.string.login_title, nav::popBackStack);
         } else if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
             boolean register = screen == R.id.registerFragment;
             show(binding.fieldEmail, true);
             show(binding.fieldPassword, true);
             show(binding.fieldName, register);
             show(binding.fieldPhone, register);
+            boolean usernameEnabled = !register && repo.supportsUsernameSignIn();
+            if (usernameEnabled) {
+                binding.fieldEmail.setHint(R.string.account_email_or_username);
+                binding.inputEmail.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
+            }
             action(binding.accountPrimary, register ? R.string.account_create : R.string.login_title, () -> {
                 String email = text(binding.fieldEmail), password = text(binding.fieldPassword);
-                if (!validate(binding.fieldEmail, Validators.isValidEmail(email), R.string.account_invalid_email)
+                boolean isEmail = Validators.isValidEmail(email);
+                if (!validate(binding.fieldEmail, isEmail || usernameEnabled && Validators.isValidUsername(email),
+                        usernameEnabled ? R.string.account_invalid_login_identifier : R.string.account_invalid_email)
                         | !validate(binding.fieldPassword, register ? Validators.isValidPassword(password) : !password.isEmpty(),
                         register ? R.string.account_short_password : R.string.account_required)) return;
                 if (register) {
                     if (!profileValid()) return;
                     vm.<User>perform(cb -> repo.register(email, password, text(binding.fieldName), text(binding.fieldPhone), cb), false, false);
-                } else vm.<User>perform(cb -> repo.signIn(email, password, cb), false, false);
+                } else if (isEmail) {
+                    vm.<User>perform(cb -> repo.signIn(email, password, cb), false, false);
+                } else {
+                    vm.<User>perform(cb -> repo.signInWithUsername(email, password, cb), false, false);
+                }
             });
             if (register) {
                 action(binding.accountSecondary, R.string.auth_switch_to_login, () -> {
@@ -130,6 +150,12 @@ public final class AccountFragment extends Fragment {
             } else {
                 action(binding.accountSecondary, R.string.auth_switch_to_register,
                         () -> nav.navigate(R.id.registerFragment));
+                show(binding.accountForgotPassword, true);
+                action(binding.accountForgotPassword, R.string.account_forgot_password, () -> {
+                    String email = text(binding.fieldEmail).trim();
+                    var args = new AccountFragmentArgs.Builder(Validators.isValidEmail(email) ? email : "").build();
+                    nav.navigate(R.id.resetPasswordFragment, args.toBundle());
+                });
             }
             boolean showGoogle = !register && !BuildConfig.USE_FIREBASE_EMULATORS;
             show(binding.authDivider, showGoogle);
@@ -207,7 +233,8 @@ public final class AccountFragment extends Fragment {
         binding.getRoot().setBackgroundColor(ContextCompat.getColor(context, R.color.convo_canvas));
         show(binding.loginBrand, true);
         show(binding.authSubtitle, true);
-        binding.authSubtitle.setText(register ? R.string.auth_register_subtitle : R.string.auth_login_subtitle);
+        binding.authSubtitle.setText(screen == R.id.resetPasswordFragment ? R.string.account_reset_description
+                : register ? R.string.auth_register_subtitle : R.string.auth_login_subtitle);
 
         var outline = AppCompatResources.getColorStateList(context, R.color.convo_login_outline);
         var hint = AppCompatResources.getColorStateList(context, R.color.convo_login_hint);
@@ -393,6 +420,147 @@ public final class AccountFragment extends Fragment {
         }
     }
 
+    // Thiết kế lại các trạng thái màn Thêm liên hệ theo Convo Design System & UI/UX Pro Max.
+    private void applyAddContactAppearance() {
+        var context = requireContext();
+        var resources = getResources();
+        var dm = resources.getDisplayMetrics();
+
+        // Nền canvas liền mạch với Toolbar ở cả Light và Dark mode.
+        binding.getRoot().setBackgroundColor(ContextCompat.getColor(context, R.color.convo_canvas));
+        show(binding.addContactHeader, true);
+        show(binding.addContactModeDivider, true);
+
+        // Card tìm kiếm bề mặt nổi đồng bộ Convo.
+        binding.profileFormCard.setBackgroundResource(R.drawable.bg_convo_settings);
+        int cardPad = resources.getDimensionPixelSize(R.dimen.spacing_16);
+        binding.profileFormCard.setPadding(cardPad, dp(12), cardPad, cardPad);
+        setTopMargin(binding.profileFormCard, 0);
+
+        var outline = AppCompatResources.getColorStateList(context, R.color.convo_login_outline);
+        var hint = AppCompatResources.getColorStateList(context, R.color.convo_login_hint);
+        var secondary = ContextCompat.getColorStateList(context, R.color.convo_secondary);
+        var accent = ContextCompat.getColor(context, R.color.convo_accent);
+        int radius = resources.getDimensionPixelSize(R.dimen.login_input_radius);
+        int textColor = ContextCompat.getColor(context, R.color.convo_text);
+        int mutedColor = ContextCompat.getColor(context, R.color.convo_muted);
+
+        for (TextInputLayout field : new TextInputLayout[]{binding.fieldName, binding.fieldPhone}) {
+            field.setBoxBackgroundColor(mutedColor);
+            field.setBoxStrokeColorStateList(outline);
+            field.setBoxStrokeWidthResource(R.dimen.login_input_outline);
+            field.setBoxStrokeWidthFocusedResource(R.dimen.login_input_outline_focused);
+            field.setBoxCornerRadii(radius, radius, radius, radius);
+            field.setDefaultHintTextColor(hint);
+            field.setHintTextColor(hint);
+            field.setHelperTextColor(secondary);
+            field.setStartIconTintList(secondary);
+            field.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+            field.setEndIconTintList(secondary);
+            if (field.getEditText() != null) field.getEditText().setTextColor(textColor);
+        }
+        binding.fieldPhone.setStartIconDrawable(R.drawable.ic_call_phone);
+        binding.fieldName.setStartIconDrawable(R.drawable.ic_convo_search);
+        binding.fieldName.setHelperText(getString(R.string.add_contact_name_helper));
+        setTopMargin(binding.fieldName, 0);
+        setTopMargin(binding.fieldPhone, 0);
+
+        // Nối phím Search trên bàn phím ảo và inline validation khi blur số điện thoại.
+        binding.inputPhone.setAutofillHints(View.AUTOFILL_HINT_PHONE);
+        binding.inputPhone.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        binding.inputPhone.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus && binding != null && !binding.searchByName.isChecked()
+                    && !text(binding.fieldPhone).trim().isEmpty()) {
+                validate(binding.fieldPhone, Validators.normalizePhone(text(binding.fieldPhone)) != null,
+                        R.string.account_invalid_phone);
+            }
+        });
+        binding.inputName.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        android.widget.TextView.OnEditorActionListener searchSubmit = (v, id, event) -> {
+            if (id != EditorInfo.IME_ACTION_SEARCH && id != EditorInfo.IME_ACTION_DONE) return false;
+            if (binding.accountPrimary.isEnabled()) binding.accountPrimary.performClick();
+            return true;
+        };
+        binding.inputPhone.setOnEditorActionListener(searchSubmit);
+        binding.inputName.setOnEditorActionListener(searchSubmit);
+
+        // Nút Tìm chuẩn touch target 52dp, bo góc 14dp, kèm icon tìm kiếm.
+        int primaryHeight = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 52, dm));
+        var primaryBg = AppCompatResources.getColorStateList(context, R.color.convo_login_button_background);
+        var primaryText = AppCompatResources.getColorStateList(context, R.color.convo_login_button_text);
+        binding.accountPrimary.setCornerRadius(radius);
+        binding.accountPrimary.setMinHeight(primaryHeight);
+        binding.accountPrimary.setBackgroundTintList(primaryBg);
+        binding.accountPrimary.setTextColor(primaryText);
+        binding.accountPrimary.setIconResource(R.drawable.ic_convo_search);
+        binding.accountPrimary.setIconSize(dp(18));
+        binding.accountPrimary.setIconPadding(dp(8));
+        binding.accountPrimary.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START);
+        binding.accountPrimary.setIconTint(primaryText);
+        setTopMargin(binding.accountPrimary, resources.getDimensionPixelSize(R.dimen.spacing_16));
+
+        setTopMargin(binding.accountStatus, resources.getDimensionPixelSize(R.dimen.spacing_12));
+        binding.accountStatus.setPadding(dp(4), 0, dp(4), 0);
+
+        // Nút chọn danh sách kết quả khi tìm theo tên.
+        int secondaryHeight = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 50, dm));
+        binding.accountResults.setCornerRadius(radius);
+        binding.accountResults.setMinHeight(secondaryHeight);
+        binding.accountResults.setBackgroundTintList(
+                ColorStateList.valueOf(ContextCompat.getColor(context, R.color.convo_card)));
+        binding.accountResults.setStrokeColor(ColorStateList.valueOf(accent));
+        binding.accountResults.setStrokeWidth(resources.getDimensionPixelSize(R.dimen.login_input_outline));
+        binding.accountResults.setTextColor(accent);
+        binding.accountResults.setIconResource(R.drawable.ic_contacts);
+        binding.accountResults.setIconSize(dp(18));
+        binding.accountResults.setIconPadding(dp(8));
+        binding.accountResults.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START);
+        binding.accountResults.setIconTint(ColorStateList.valueOf(accent));
+        setTopMargin(binding.accountResults, resources.getDimensionPixelSize(R.dimen.spacing_12));
+
+        // Gom avatar, thông tin người dùng và nút Thêm liên hệ vào thẻ kết quả thống nhất.
+        reparent(binding.profileHeader, binding.addContactResultCard);
+        binding.profileHeader.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        binding.profileHeader.setGravity(Gravity.CENTER_VERTICAL);
+        binding.profileHeader.setPadding(0, 0, 0, 0);
+
+        int avatarSize = dp(56);
+        var avatarParams = binding.accountAvatar.getLayoutParams();
+        avatarParams.width = avatarSize;
+        avatarParams.height = avatarSize;
+        binding.accountAvatar.setLayoutParams(avatarParams);
+
+        var infoParams = new android.widget.LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        infoParams.setMarginStart(dp(12));
+        binding.accountInfo.setLayoutParams(infoParams);
+        binding.accountInfo.setPadding(0, 0, 0, 0);
+        binding.accountInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        binding.accountInfo.setLineSpacing(0f, 1.3f);
+        binding.accountInfo.setTextColor(textColor);
+
+        reparent(binding.accountSecondary, binding.addContactResultCard);
+        binding.accountSecondary.setCornerRadius(radius);
+        binding.accountSecondary.setMinHeight(secondaryHeight);
+        binding.accountSecondary.setStrokeWidth(0);
+        binding.accountSecondary.setBackgroundTintList(primaryBg);
+        binding.accountSecondary.setTextColor(primaryText);
+        binding.accountSecondary.setIconResource(R.drawable.ic_convo_add_contact);
+        binding.accountSecondary.setIconSize(dp(18));
+        binding.accountSecondary.setIconPadding(dp(8));
+        binding.accountSecondary.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START);
+        binding.accountSecondary.setIconTint(primaryText);
+        setTopMargin(binding.accountSecondary, resources.getDimensionPixelSize(R.dimen.spacing_16));
+    }
+
+    private static void reparent(View child, ViewGroup target) {
+        if (child.getParent() instanceof ViewGroup parent) {
+            if (parent == target) return;
+            parent.removeView(child);
+        }
+        target.addView(child);
+    }
+
     private int dp(int value) {
         return Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
@@ -408,31 +576,40 @@ public final class AccountFragment extends Fragment {
         show(binding.accountProgress, state.busy());
         updatePrimary(state.busy());
         binding.accountSecondary.setEnabled(!state.busy());
+        binding.accountForgotPassword.setEnabled(!state.busy());
         binding.accountGoogle.setEnabled(!state.busy());
         binding.searchByName.setEnabled(!state.busy());
         binding.accountResults.setEnabled(!state.busy());
         for (TextInputLayout input : new TextInputLayout[]{binding.fieldName, binding.fieldEmail,
                 binding.fieldPhone, binding.fieldPassword, binding.fieldNewPassword}) input.setEnabled(!state.busy());
-        status(0);
+        status(state.notice());
+        binding.accountStatus.setTextColor(state.notice() != 0
+                ? ContextCompat.getColor(requireContext(), R.color.convo_secondary)
+                : MaterialColors.getColor(binding.accountStatus, androidx.appcompat.R.attr.colorError));
         if (state.error() != null) showError(state.error());
         if (screen == R.id.addContactFragment) {
             User match = state.match();
             boolean byName = binding.searchByName.isChecked();
             boolean visible = match != null && (byName || match.phone().equals(Validators.normalizePhone(text(binding.fieldPhone))));
-            show(binding.accountResults, byName && !state.results().isEmpty());
+            boolean hasResults = byName && !state.results().isEmpty();
+            show(binding.accountResults, hasResults);
+            if (hasResults) {
+                binding.accountResults.setText(getString(R.string.account_choose_result_count, state.results().size()));
+            }
             binding.accountResults.setOnClickListener(view -> {
                 var people = state.results();
-                String[] labels = people.stream().map(user -> getString(R.string.account_contact_info,
-                        user.displayName(), user.phone())).toArray(String[]::new);
+                String[] labels = people.stream().map(this::contactLabel).toArray(String[]::new);
                 new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.account_choose_result)
                         .setItems(labels, (dialog, which) -> vm.select(people.get(which)))
                         .setNegativeButton(android.R.string.cancel, null).show();
             });
+            show(binding.addContactResultCard, visible);
             show(binding.accountInfo, visible);
             show(binding.accountAvatar, visible);
             show(binding.accountSecondary, visible);
             if (visible) {
-                binding.accountInfo.setText(getString(R.string.account_contact_info, match.displayName(), match.phone()));
+                vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bind(binding.accountAvatar, match.avatarUrl());
+                binding.accountInfo.setText(contactLabel(match));
                 action(binding.accountSecondary, R.string.add_contact_title,
                         () -> vm.<Void>perform(cb -> repo.addContact(match.uid(), cb), true, false));
             }
@@ -466,6 +643,7 @@ public final class AccountFragment extends Fragment {
                             && s.length() > 0 && s.toString().trim().isEmpty())
                         field.setError(getString(R.string.account_invalid_name));
                     if (screen == R.id.addContactFragment && !vm.state().getValue().busy()) vm.clear();
+                    if (screen == R.id.resetPasswordFragment && vm.state().getValue().notice() != 0) vm.clear();
                     updatePrimary(vm.state().getValue().busy());
                 }
                 @Override public void afterTextChanged(android.text.Editable s) {}
@@ -474,9 +652,18 @@ public final class AccountFragment extends Fragment {
         updatePrimary(vm.state().getValue().busy());
     }
 
+    private String contactLabel(User user) {
+        return user.phone().isBlank() ? user.displayName()
+                : getString(R.string.account_contact_info, user.displayName(), user.phone());
+    }
+
     private void updateSearchMode(boolean byName) {
         show(binding.fieldName, byName);
         show(binding.fieldPhone, !byName);
+        binding.addContactSubtitle.setText(
+                byName ? R.string.add_contact_subtitle_name : R.string.add_contact_subtitle_phone);
+        if (byName) binding.fieldPhone.setError(null);
+        else binding.fieldName.setError(null);
     }
 
     private void updatePrimary(boolean busy) {
@@ -484,6 +671,7 @@ public final class AccountFragment extends Fragment {
         if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
             required = present(binding.fieldEmail) && binding.inputPassword.length() > 0;
         }
+        if (screen == R.id.resetPasswordFragment) required = present(binding.fieldEmail);
         if (screen == R.id.registerFragment || screen == R.id.editProfileFragment || screen == R.id.completeProfileFragment) {
             required &= present(binding.fieldName) && present(binding.fieldPhone);
         }
@@ -508,7 +696,9 @@ public final class AccountFragment extends Fragment {
                     screen == R.id.loginFragment ? R.string.account_required : R.string.account_short_password));
             case "PHONE_ALREADY_EXISTS" -> binding.fieldPhone.setError(getString(R.string.account_phone_taken));
             case "ERROR_EMAIL_ALREADY_IN_USE" -> binding.fieldEmail.setError(getString(R.string.account_email_taken));
-            case "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_LOGIN_CREDENTIALS" -> status(R.string.account_bad_credentials);
+            case "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_LOGIN_CREDENTIALS" ->
+                    status(screen == R.id.loginFragment && Validators.isValidUsername(text(binding.fieldEmail))
+                            ? R.string.account_bad_username_credentials : R.string.account_bad_credentials);
             case "ERROR_NETWORK_REQUEST_FAILED", "UNAVAILABLE", "DEADLINE_EXCEEDED" -> status(R.string.account_network);
             case "BUSY", "ABORTED" -> status(R.string.account_busy);
             case "UNAUTHENTICATED", "ERROR_USER_TOKEN_EXPIRED", "ERROR_INVALID_USER_TOKEN" ->
@@ -537,61 +727,32 @@ public final class AccountFragment extends Fragment {
         }
     }
 
-    @android.annotation.SuppressLint("DiscouragedApi")
     private void requestGoogleSignIn(FirebaseAccounts repo, ResultCallback<User> callback) {
-        var activity = requireActivity();
-        // Google Services generates the resource only for configs that contain a Web OAuth client.
-        int clientId = getResources().getIdentifier("default_web_client_id", "string", activity.getPackageName());
-        if (clientId == 0 || getString(clientId).trim().isEmpty()) {
-            callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_CONFIGURATION", null));
-            return;
-        }
-        var credentials = CredentialManager.create(activity);
-        var request = new GetCredentialRequest.Builder()
-                .addCredentialOption(new GetSignInWithGoogleOption.Builder(getString(clientId)).build())
-                .build();
         var signal = new CancellationSignal();
         Runnable cancel = () -> {
             signal.cancel();
             callback.onResult(new ApiResult.Success<>(null));
         };
         cancelGooglePicker = cancel;
-        credentials.getCredentialAsync(activity, request, signal, ContextCompat.getMainExecutor(activity),
-                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                    @Override public void onResult(GetCredentialResponse response) {
-                        if (cancelGooglePicker != cancel) return;
-                        cancelGooglePicker = null;
-                        if (response.getCredential() instanceof CustomCredential credential
-                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
-                            GoogleIdTokenCredential token;
-                            try {
-                                token = GoogleIdTokenCredential.createFrom(credential.getData());
-                            } catch (Exception invalidToken) {
-                                // googleid 1.1.1 throws a checked exception without a Java throws declaration.
-                                callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                                return;
-                            }
-                            repo.signInWithGoogle(token.getIdToken(), result -> {
-                                if (result instanceof ApiResult.Failure<?> error
-                                        && "ERROR_INVALID_CREDENTIAL".equals(error.code())) {
-                                    callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                                } else callback.onResult(result);
-                            });
-                            return;
-                        }
-                        callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                    }
-
-                    @Override public void onError(GetCredentialException error) {
-                        if (cancelGooglePicker != cancel) return;
-                        cancelGooglePicker = null;
-                        if (error instanceof GetCredentialCancellationException) {
-                            callback.onResult(new ApiResult.Success<>(null));
-                        } else if (error instanceof NoCredentialException) {
-                            callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_NO_CREDENTIAL", null));
-                        } else callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
-                    }
-                });
+        AccountUiActions.pickGoogleIdToken(this, signal, result -> {
+            if (cancelGooglePicker != cancel) return;
+            cancelGooglePicker = null;
+            if (result instanceof ApiResult.Failure<?> error) {
+                callback.onResult(new ApiResult.Failure<>(error.code(), null));
+                return;
+            }
+            String idToken = ((ApiResult.Success<String>) result).value();
+            if (idToken == null) {
+                callback.onResult(new ApiResult.Success<>(null));
+                return;
+            }
+            repo.signInWithGoogle(idToken, signedIn -> {
+                if (signedIn instanceof ApiResult.Failure<?> error
+                        && "ERROR_INVALID_CREDENTIAL".equals(error.code())) {
+                    callback.onResult(new ApiResult.Failure<>("GOOGLE_SIGN_IN_FAILED", null));
+                } else callback.onResult(signedIn);
+            });
+        });
     }
 
     private boolean profileValid() {

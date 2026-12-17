@@ -43,7 +43,7 @@ Kiến trúc Android bám sát giáo trình Session 1 → Session 7; Firebase, C
 | **API gửi tin & Push** | **Vercel Function** (Node.js, Firebase Admin SDK) + **Firebase Cloud Messaging** | Android gọi HTTPS API bằng Firebase ID token. Vercel ghi tin TEXT vào Firestore và gửi FCM ở Phase 2. Media và vị trí được bật ở Phase 3. |
 | **Upload ảnh và tệp Chat** | **Vercel API + Cloudinary REST API** | Vercel xác thực Firebase và ký upload loại `authenticated`. Giới hạn hiện tại 3 MiB mỗi tệp. |
 | **Ảnh, Audio, Video** | **Glide** (ảnh), `PickVisualMedia`, `TakePicture` (`FileProvider`), `MediaRecorder` (`.m4a`), `MediaPlayer` / **Media3 ExoPlayer** | Giải phóng recorder/player trong `onStop()` / `finally` |
-| **Bản đồ & Vị trí** | `play-services-location` (`FusedLocationProviderClient`) + `play-services-maps` (`SupportMapFragment`) | `MAPS_API_KEY` lưu trong `local.properties` |
+| **Bản đồ & Vị trí** | Android lấy tọa độ, MapLibre Native hiển thị dữ liệu OpenFreeMap | Màn xem vị trí dùng style OpenFreeMap và ghi nguồn dữ liệu bản đồ |
 | **Testing & Quality** | **JUnit 4**, **Mockito**, `InstantTaskExecutorRule`, **FakeRepository**, `room-testing`, **Espresso** (`espresso-contrib`), **StrictMode**, **LeakCanary** (debug), **Android Lint** | Không dùng `Thread.sleep()` trong test |
 
 ### 2.1 Môi trường phát triển chuẩn
@@ -81,7 +81,7 @@ d:\adrproject\
 │   ├── build.gradle.kts
 │   ├── settings.gradle.kts
 │   ├── gradle/libs.versions.toml
-│   ├── local.properties.example                 # BẮT BUỘC commit: MAPS_API_KEY, CLOUDINARY_*, MESSAGE_API_BASE_URL
+│   ├── local.properties.example                 # Cấu hình SDK Android và MESSAGE_API_BASE_URL
 │   ├── local.properties                         # KHÔNG commit: chứa key thực tế khi dev
 │   └── app/
 │       ├── google-services.json                 # Cấu hình Firebase client; không chứa Firebase Admin private key
@@ -155,7 +155,7 @@ d:\adrproject\
     ├── group/                       # CreateGroupFragment, GroupInfoFragment, AddMemberFragment, GroupViewModel
     ├── contacts/                    # ContactsFragment, AddContactDialog/Fragment, UserProfileFragment, ContactsViewModel
     ├── media/                       # ImageViewerFragment, VideoPlayerFragment (ExoPlayer)
-    ├── map/                         # LocationMapFragment (SupportMapFragment + Open external Maps)
+    ├── map/                         # LocationMapFragment (MapLibre Native + mở ứng dụng Bản đồ)
     └── profile/                     # ProfileFragment, EditProfileFragment, ChangePasswordDialog, ProfileViewModel
 ```
 
@@ -370,10 +370,12 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
   2. Gọi **`FirebaseAuth.createUserWithEmailAndPassword(email, password)` trước** để phiên đăng nhập có `request.auth != null`.
   3. Trước transaction, client đọc `users/{uid}` với `Source.SERVER` để báo lỗi sớm nếu Firestore đang offline, sau đó chạy **Firestore Transaction** đọc lại `users/{uid}` và `phone_index/{normalizedPhone}` để đảm bảo tính nguyên tử. Nếu chưa tồn tại index thì tạo index và `users/{uid}` trong cùng transaction. Nếu index đã thuộc `myUid` (tiếp tục đăng ký dở dang), **không ghi đè index** mà chỉ tạo hồ sơ còn thiếu. Index thuộc UID khác thì báo trùng SĐT.
   4. **Rollback khi trùng SĐT:** Nếu Transaction phát hiện `phone_index/{normalizedPhone}` đã thuộc về `uid` khác → ném mã lỗi `PHONE_ALREADY_EXISTS`, sau đó gọi `currentUser.delete()` rồi `FirebaseAuth.signOut()` để thu hồi tài khoản Auth vừa tạo và báo lỗi trùng SĐT lên UI. Nếu `currentUser.delete()` thất bại, ứng dụng vẫn gọi `FirebaseAuth.signOut()`, giữ màn Đăng ký và trả mã `ROLLBACK_INCOMPLETE` để báo người dùng đăng nhập lại hoàn tất hồ sơ (`NEEDS_PROFILE`).
+  5. Khi hồ sơ được tạo thành công, Firebase Auth gửi link xác minh cho tài khoản email và mật khẩu. Người dùng mở link trong trình duyệt. Hồ sơ hiển thị trạng thái xác minh và cho gửi lại email. Tài khoản có thể sử dụng app trong khi chờ xác minh hoặc khi lần gửi đầu thất bại.
 - **Đăng nhập (`LoginFragment` & Xử lý tài khoản dở dang):**
   - Email + Mật khẩu → `FirebaseAuth.signInWithEmailAndPassword` → Kiểm tra `users/{uid}` trên Firestore.
   - *(Phòng thủ rớt mạng lúc rollback)*: Nếu đăng nhập Auth thành công nhưng `users/{uid}` chưa tồn tại trên Firestore → yêu cầu người dùng nhập Tên hiển thị + SĐT để chạy lại Transaction hoàn tất hồ sơ trước khi vào `ConversationListFragment`.
   - Tải hồ sơ về Room → Chuyển sang `ConversationListFragment` (xóa back stack Auth). Dùng `AuthRepository.observeSession()` và `completeProfile()` theo CONTRACTS §3 để điều hướng tài khoản chưa hoàn tất.
+- **Quên mật khẩu.** Từ màn Đăng nhập, người dùng nhập email và yêu cầu Firebase Auth gửi link đặt lại mật khẩu. Phản hồi chung không tiết lộ email đã đăng ký hay chưa. Người dùng đặt mật khẩu mới qua link trong trình duyệt, rồi quay lại app để đăng nhập.
 - **Quản lý phiên đăng nhập:**
   - `FirebaseAuth` tự duy trì phiên và làm mới ID Token.
   - Đăng ký `FirebaseAuth.AuthStateListener` tập trung tại `MainActivity` / `AuthRepository`: nếu `currentUser == null` hoặc bắt lỗi `UNAUTHENTICATED` khi gọi Firestore → gọi `clearLocalSession()` và điều hướng ngay về `LoginFragment`.
@@ -386,7 +388,7 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
   - Đổi ngôn ngữ ngay trong app (Tiếng Việt / English).
 
 ### 6.2 Danh bạ & Tìm kiếm
-- **Tìm kiếm người dùng:** Nhập SĐT (tra cứu chính xác qua `phone_index/{normalizedPhone}`) hoặc từ khóa tên (truy vấn `displayNameLower` prefix trên Firestore).
+- **Tìm kiếm người dùng:** Nhập SĐT (tra cứu chính xác qua `phone_index/{normalizedPhone}`) hoặc từ khóa tên (gọi `POST /api/user-search` để tìm theo phần đầu tên hiển thị và áp dụng cài đặt quyền riêng tư).
 - **Thêm người dùng bằng SĐT:** Nhập SĐT → tìm `uid` → nếu thấy (và khác bản thân) → thêm vào `users/{myUid}/contacts/{targetUid}` và đồng bộ vào Room. Báo lỗi rõ nếu không tìm thấy SĐT.
 - **Xem hồ sơ người dùng khác (`UserProfileFragment`):** Truyền `userId` qua Safe Args; hiển thị avatar, tên, SĐT, nút **Nhắn tin** (mở hoặc tạo phòng `direct_{min}_{max}`) và nút **Gọi điện** (`Intent.ACTION_DIAL`).
 - **Tìm kiếm cuộc trò chuyện:** Thanh tìm kiếm ngay trên `ConversationListFragment`, lọc realtime bằng câu SQL Room `WHERE title LIKE '%' || :q || '%' OR lastMessageText LIKE '%' || :q || '%'`.
@@ -433,7 +435,7 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
   - Lấy tọa độ 1 lần bằng `FusedLocationProviderClient.getCurrentLocation(PRIORITY_BALANCED_POWER_ACCURACY, cancellationToken)`. Hủy `CancellationTokenSource` trong `onDestroyView()`. Kiểm tra `location == null` trước khi gửi.
 - **Xem vị trí (`LocationMapFragment`):**
   - Nhận `latitude`, `longitude` qua Safe Args.
-  - Hiển thị `SupportMapFragment` với 1 Marker (`MarkerOptions`) và `CameraUpdateFactory.newLatLngZoom(pos, 16f)`.
+  - Hiển thị bản đồ OpenFreeMap bằng MapLibre Native và đánh dấu tọa độ nhận được. Khi bản đồ chưa tải được, màn hình vẫn hiển thị tọa độ và nút mở ứng dụng Bản đồ.
   - Nút **"Mở bằng Bản đồ"** gọi `Intent(Intent.ACTION_VIEW, Uri.parse("geo:lat,lng?q=lat,lng"))` bọc `try/catch (ActivityNotFoundException)`.
 - **Gọi điện (Sáng tạo):** Từ `UserProfileFragment` hoặc thanh Toolbar của phòng chat 1-1, bấm gọi mở trình quay số bằng `Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone))` — **không xin quyền `CALL_PHONE`**, bọc `try/catch (ActivityNotFoundException)` (phòng máy tính bảng không có dialer).
 - **Chia sẻ tin nhắn (Sáng tạo):** Nhấn giữ (long-click) bong bóng tin nhắn → Popup/Context menu chọn *"Chia sẻ"* (text hoặc media URL) qua `Intent.createChooser(sendIntent, null)` và *"Sao chép"* qua `ClipboardManager`.
@@ -516,7 +518,7 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
    - Toàn bộ request Firebase & Cloudinary bắt buộc chạy qua **HTTPS** (`cleartextTrafficPermitted="false"`).
    - Firebase Admin private key chỉ đặt trong biến môi trường Vercel; không đưa vào `android/`, Git, `.zip` hoặc response API. Vercel xác thực ID token cho mọi request và không tin `senderId` do client gửi. Vercel Function chạy theo HTTP request, không phải Firestore trigger; Firebase Spark không cần bật Cloud Functions.
    - **Quản lý `local.properties` không làm gãy Gradle khi nộp bài:**
-     - Commit sẵn file mẫu `android/local.properties.example` với `MAPS_API_KEY` và `MESSAGE_API_BASE_URL`. Cấu hình Cloudinary dành cho Chat đặt trên Vercel.
+     - Commit sẵn file mẫu `android/local.properties.example` với `MESSAGE_API_BASE_URL`. Cấu hình Cloudinary dành cho Chat đặt trên Vercel.
      - File thật `android/local.properties` nằm trong `.gitignore` (không nộp trong `.zip`).
      - Trong `android/app/build.gradle.kts`, mọi lệnh đọc `localProperties.getProperty(...)` **bắt buộc có fallback chuỗi rỗng `?: ""`** để khi giảng viên giải nén `.zip` và chạy `./gradlew testDebugUnitTest` hoặc `./gradlew lint` thì project vẫn Sync và Pass 100% mà không cần tạo `local.properties`.
      - Khi nhóm đăng ký Firebase thật, dùng `android/app/google-services.json` khớp `applicationId` và cấu hình API key theo hướng dẫn Firebase. Gradle chỉ áp dụng plugin Google Services khi có file này. Bản debug có thể bật Emulator Suite bằng `-PuseFirebaseEmulators=true` để kiểm thử trước khi có cấu hình Firebase thật.

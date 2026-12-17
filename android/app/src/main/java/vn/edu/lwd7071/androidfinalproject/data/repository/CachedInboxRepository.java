@@ -1,19 +1,23 @@
 package vn.edu.lwd7071.androidfinalproject.data.repository;
 
+import android.content.Context;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.Transformations;
 import java.util.List;
+import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.core.UiState;
 import vn.edu.lwd7071.androidfinalproject.data.local.dao.ConversationDao;
 import vn.edu.lwd7071.androidfinalproject.model.InboxItem;
 
 public final class CachedInboxRepository implements InboxRepository {
     private final ConversationDao dao;
+    private final Context context;
     private ChatRepository chat;
 
-    public CachedInboxRepository(ConversationDao dao) {
+    public CachedInboxRepository(ConversationDao dao, Context context) {
         this.dao = dao;
+        this.context = context;
     }
 
     public void setChat(ChatRepository chat) { this.chat = chat; }
@@ -33,8 +37,13 @@ public final class CachedInboxRepository implements InboxRepository {
                     String title = group ? conversation.title()
                             : (conversation.title() != null && !conversation.title().isEmpty()
                                     ? conversation.title() : row.peerName());
-                    return new InboxItem(conversation.id(), title,
-                            row.hiddenPreview() ? null : conversation.lastMessageText(), group ? row.senderName() : null,
+                    String preview = row.hiddenPreview() ? null : conversation.lastMessageText();
+                    if (preview != null && "LOCATION".equals(conversation.lastMessageType()) && preview.isEmpty()) {
+                        preview = context.getString(R.string.chat_location_bubble);
+                    } else if (preview != null && "AUDIO".equals(conversation.lastMessageType())) {
+                        preview = context.getString(R.string.chat_audio_bubble);
+                    }
+                    return new InboxItem(conversation.id(), title, preview, group ? row.senderName() : null,
                             conversation.lastMessageAt(), conversation.unreadCount(), row.archived(),
                             row.pinnedAtMs(), row.muteUntilMs(), conversation.type(),
                             group ? conversation.avatarUrl() : row.peerAvatarUrl());

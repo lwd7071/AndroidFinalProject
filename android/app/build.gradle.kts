@@ -39,7 +39,6 @@ android {
         buildConfigField("boolean", "PHASE2_LOCAL_API", "false")
         buildConfigField("boolean", "DEMO_INBOX", "false")
         buildConfigField("boolean", "PHOTO_WALLPAPERS", (localProperties.getProperty("PHOTO_WALLPAPERS") == "true").toString())
-        manifestPlaceholders["mapsApiKey"] = localProperties.getProperty("MAPS_API_KEY") ?: ""
     }
 
     buildTypes {
@@ -94,7 +93,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
     implementation(libs.google.play.services.location)
-    implementation(libs.google.play.services.maps)
+    implementation(libs.maplibre.android)
+    implementation(libs.androidx.biometric)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))

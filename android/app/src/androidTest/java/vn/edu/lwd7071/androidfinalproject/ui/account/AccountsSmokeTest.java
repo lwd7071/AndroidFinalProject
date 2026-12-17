@@ -7,6 +7,7 @@ import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -19,14 +20,19 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.lifecycle.Lifecycle;
 
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.Source;
 
+import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.ByteArrayOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
@@ -51,6 +57,106 @@ public final class AccountsSmokeTest {
     private static final String NEW_PASSWORD = "new-demo-password";
     private AppContainer container;
     private FirebaseAccounts accounts;
+
+    @Test public void verifiesEmailAndResetsPasswordThroughFirebase() throws Exception {
+        assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && !BuildConfig.DEMO_INBOX);
+        ChatApplication app = ApplicationProvider.getApplicationContext();
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            shell("pm grant " + app.getPackageName() + " android.permission.POST_NOTIFICATIONS");
+        }
+        container = app.container();
+        onMain(() -> accounts = container.accounts());
+        success(call(accounts::signOut));
+        String email = email();
+        String phone = "0" + ThreadLocalRandom.current().nextInt(100_000_000, 990_000_000);
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitView(scenario, R.id.account_forgot_password, android.view.View::isShown);
+            onView(withId(R.id.account_secondary)).perform(scrollTo(), click());
+            input(R.id.input_name, "Email Verification");
+            input(R.id.input_email, email);
+            input(R.id.input_phone, phone);
+            input(R.id.input_password, PASSWORD);
+            onView(withId(R.id.account_primary)).perform(scrollTo(), click());
+            awaitView(scenario, R.id.bottom_navigation, android.view.View::isShown, 45);
+            emailActionCode(email, "VERIFY_EMAIL");
+
+            onView(withId(R.id.profileFragment)).perform(click());
+            awaitView(scenario, R.id.profile_email_verification, android.view.View::isShown);
+            onView(withId(R.id.profile_email_verification)).check(matches(withText(R.string.account_email_unverified)));
+            onView(withId(R.id.account_resend_verification)).perform(scrollTo(), click());
+            awaitView(scenario, R.id.account_resend_verification, android.view.View::isEnabled);
+            String verification = emailActionCode(email, "VERIFY_EMAIL");
+            scenario.moveToState(Lifecycle.State.STARTED);
+            Tasks.await(container.auth().applyActionCode(verification), 30, TimeUnit.SECONDS);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            awaitView(scenario, R.id.profile_email_verification, view -> view.getContext()
+                    .getString(R.string.account_email_verified).contentEquals(((android.widget.TextView) view).getText()));
+            onView(withId(R.id.account_resend_verification)).check(matches(not(isDisplayed())));
+
+            success(call(accounts::signOut));
+            awaitView(scenario, R.id.account_forgot_password, android.view.View::isShown);
+            input(R.id.input_email, email);
+            onView(withId(R.id.account_forgot_password)).perform(scrollTo(), click());
+            onView(withId(R.id.input_email)).check(matches(withText(email)));
+            onView(withId(R.id.input_password)).check(matches(not(isDisplayed())));
+            onView(withId(R.id.account_primary)).perform(scrollTo(), click());
+            status(scenario, R.string.account_reset_requested);
+            String reset = emailActionCode(email, "PASSWORD_RESET");
+            Tasks.await(container.auth().confirmPasswordReset(reset, NEW_PASSWORD), 30, TimeUnit.SECONDS);
+
+            input(R.id.input_email, email());
+            onView(withId(R.id.account_primary)).perform(scrollTo(), click());
+            status(scenario, R.string.account_reset_requested);
+            onView(withId(R.id.account_secondary)).perform(scrollTo(), click());
+            input(R.id.input_email, email);
+            input(R.id.input_password, NEW_PASSWORD);
+            onView(withId(R.id.account_primary)).perform(scrollTo(), click());
+            awaitView(scenario, R.id.bottom_navigation, android.view.View::isShown, 45);
+
+            onView(withId(R.id.settingsFragment)).perform(click());
+            onView(withId(R.id.settings_reset_password)).perform(scrollTo(), click());
+            onView(withId(android.R.id.message)).check(matches(withText(
+                    app.getString(R.string.settings_reset_confirmation, email))));
+            onView(withId(android.R.id.button1)).perform(click());
+            emailActionCode(email, "PASSWORD_RESET");
+            onView(withText(R.string.account_reset_requested)).check(matches(isDisplayed()));
+            onView(withId(android.R.id.button2)).perform(click());
+            onView(withId(R.id.settings_reset_password)).check(matches(isDisplayed()));
+        } finally {
+            call(accounts::signOut);
+        }
+    }
+
+    private static String emailActionCode(String email, String type) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        do {
+            String code = findEmailActionCode(email, type);
+            if (code != null) return code;
+            Thread.sleep(250);
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("No " + type + " email action generated by Firebase Auth Emulator");
+    }
+
+    private static String findEmailActionCode(String email, String type) throws Exception {
+        var endpoint = URI.create("http://10.0.2.2:9099/emulator/v1/projects/demo-android-final-project/oobCodes");
+        var connection = (HttpURLConnection) endpoint.toURL().openConnection();
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(5000);
+        try (var stream = connection.getInputStream(); var data = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            for (int size; (size = stream.read(buffer)) != -1;) data.write(buffer, 0, size);
+            var codes = new JSONObject(new String(data.toByteArray(), StandardCharsets.UTF_8)).getJSONArray("oobCodes");
+            for (int i = codes.length() - 1; i >= 0; i--) {
+                var code = codes.getJSONObject(i);
+                if (email.equals(code.getString("email")) && type.equals(code.getString("requestType"))) {
+                    return code.getString("oobCode");
+                }
+            }
+        } finally {
+            connection.disconnect();
+        }
+        return null;
+    }
 
     @Test public void loginRetainsInputAfterRecreation() throws Exception {
         assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && !BuildConfig.DEMO_INBOX);
@@ -222,38 +328,68 @@ public final class AccountsSmokeTest {
         }
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             waitForAppearance(scenario, null, null, null);
-            onView(withId(R.id.profileFragment)).perform(click());
+            awaitView(scenario, R.id.bottom_navigation, android.view.View::isShown);
+            for (int tab : new int[]{R.id.inboxFragment, R.id.contactsFragment, R.id.profileFragment,
+                    R.id.settingsFragment}) {
+                onView(withId(tab)).check(matches(isCompletelyDisplayed()));
+            }
+            scenario.onActivity(activity -> activity.setInboxNavigationCompact(true));
+            onView(withId(R.id.settingsFragment)).perform(click());
             onView(withId(R.id.account_language)).perform(click());
             onView(withText("English")).perform(click());
             waitForAppearance(scenario, "en", null, null);
             onView(withId(R.id.account_theme)).perform(click());
             onView(withText("Light")).perform(click());
             waitForAppearance(scenario, "en", false, null);
+            scenario.recreate();
+            waitForAppearance(scenario, "en", false, null);
+            scenario.onActivity(activity -> {
+                android.widget.TextView version = activity.findViewById(R.id.settings_version);
+                android.view.View password = activity.findViewById(R.id.settings_change_password);
+                android.view.View language = activity.findViewById(R.id.account_language);
+                android.view.View theme = activity.findViewById(R.id.account_theme);
+                int minimumRowHeight = Math.round(52 * activity.getResources().getDisplayMetrics().density);
+                assertEquals(activity.getString(R.string.settings_version, BuildConfig.VERSION_NAME),
+                        version.getText().toString());
+                assertTrue(password.getHeight() >= minimumRowHeight);
+                assertTrue(language.getHeight() >= minimumRowHeight);
+                assertTrue(theme.getHeight() >= minimumRowHeight);
+            });
+            onView(withId(R.id.profileFragment)).perform(click());
             capture(app, "profile-light-en", () -> {
                 onView(withId(R.id.profile_name)).check(matches(withText("TV2 Demo")));
                 scenario.onActivity(activity -> {
                     android.view.View edit = activity.findViewById(R.id.account_primary);
-                    android.view.View password = activity.findViewById(R.id.account_secondary);
-                    android.view.View language = activity.findViewById(R.id.account_language);
-                    android.view.View theme = activity.findViewById(R.id.account_theme);
                     int minimumRowHeight = Math.round(52 * activity.getResources().getDisplayMetrics().density);
                     assertTrue(edit.getHeight() >= minimumRowHeight);
-                    assertTrue(password.getHeight() >= minimumRowHeight);
-                    assertTrue(language.getHeight() >= minimumRowHeight);
-                    assertTrue(theme.getHeight() >= minimumRowHeight);
+                    assertNull(activity.findViewById(R.id.account_theme));
                 });
             });
+            onView(withId(R.id.account_saved_messages)).perform(click());
+            var savedMessagesOpened = new java.util.concurrent.atomic.AtomicBoolean();
+            await(() -> {
+                scenario.onActivity(activity -> {
+                    var host = (androidx.navigation.fragment.NavHostFragment) activity
+                            .getSupportFragmentManager().findFragmentById(R.id.nav_host);
+                    var destination = host.getNavController().getCurrentDestination();
+                    savedMessagesOpened.set(destination != null && destination.getId() == R.id.inboxChatFragment);
+                });
+                return savedMessagesOpened.get();
+            });
+            androidx.test.espresso.Espresso.pressBack();
             capture(app, "edit-profile-light-en", () -> {
                 onView(withId(R.id.account_primary)).perform(click());
                 onView(withId(R.id.account_info)).check(matches(withText(email)));
             });
             androidx.test.espresso.Espresso.pressBack();
+            onView(withId(R.id.settingsFragment)).perform(click());
             onView(withId(R.id.account_language)).perform(click());
             onView(withText("Tiếng Việt")).perform(click());
             waitForAppearance(scenario, "vi", false, null);
             onView(withId(R.id.account_theme)).perform(click());
             onView(withText("Tối")).perform(click());
             waitForAppearance(scenario, "vi", true, null);
+            onView(withId(R.id.profileFragment)).perform(click());
             capture(app, "profile-dark-vi", () ->
                     onView(withId(R.id.profile_name)).check(matches(withText("TV2 Demo"))));
             onView(withId(R.id.account_primary)).perform(click());
@@ -367,7 +503,8 @@ public final class AccountsSmokeTest {
             onView(withId(R.id.account_avatar)).check(matches(isDisplayed()));
             onView(withId(R.id.account_info)).check(matches(withText(ownEmail)));
             androidx.test.espresso.Espresso.pressBack();
-            onView(withId(R.id.account_secondary)).perform(click());
+            onView(withId(R.id.settingsFragment)).perform(click());
+            onView(withId(R.id.settings_change_password)).perform(click());
             capture(app, "09-password-dialog-empty", () -> onView(withId(android.R.id.button1)).check(matches(not(isEnabled()))));
             onView(withId(R.id.input_password)).perform(replaceText("wrong-password"));
             onView(withId(R.id.input_new_password)).perform(replaceText("123"), closeSoftKeyboard());
@@ -465,7 +602,8 @@ public final class AccountsSmokeTest {
             onView(withId(R.id.account_primary)).perform(scrollTo(), click());
             awaitView(scenario, R.id.profile_phone, v -> newPhone.contentEquals(((android.widget.TextView) v).getText()));
             awaitView(scenario, R.id.profile_name, v -> "TV2 Renamed".contentEquals(((android.widget.TextView) v).getText()));
-            capture(app, "16-profile-saved", () -> onView(withId(R.id.account_sign_out)).check(matches(isDisplayed())));
+            capture(app, "16-profile-saved", () -> onView(withId(R.id.profile_name)).check(matches(isDisplayed())));
+            onView(withId(R.id.settingsFragment)).perform(click());
             onView(withId(R.id.account_sign_out)).perform(click());
             capture(app, "17-sign-out-confirmation", () -> onView(withText(R.string.account_confirm_sign_out)).check(matches(isDisplayed())));
             onView(withId(android.R.id.button1)).perform(click());
@@ -529,7 +667,7 @@ public final class AccountsSmokeTest {
             awaitContacts(scenario);
             capture(app, "26-contacts-cached-offline", () -> onView(withText(peerName)).check(matches(isDisplayed())));
             Tasks.await(container.firestore().enableNetwork(), 10, TimeUnit.SECONDS);
-            onView(withId(R.id.profileFragment)).perform(click());
+            onView(withId(R.id.settingsFragment)).perform(click());
             onView(withId(R.id.account_sign_out)).perform(click());
             onView(withId(android.R.id.button1)).perform(click());
             awaitView(scenario, R.id.input_email, android.view.View::isShown);
@@ -586,6 +724,11 @@ public final class AccountsSmokeTest {
 
     private static void awaitView(ActivityScenario<MainActivity> scenario, int id,
             java.util.function.Predicate<android.view.View> condition) throws InterruptedException {
+        awaitView(scenario, id, condition, 15);
+    }
+
+    private static void awaitView(ActivityScenario<MainActivity> scenario, int id,
+            java.util.function.Predicate<android.view.View> condition, long timeoutSeconds) throws InterruptedException {
         var ready = new java.util.concurrent.atomic.AtomicBoolean();
         await(() -> {
             scenario.onActivity(activity -> {
@@ -602,11 +745,15 @@ public final class AccountsSmokeTest {
                 ready.set(view != null && condition.test(view));
             });
             return ready.get();
-        });
+        }, timeoutSeconds);
     }
 
     private static void await(Supplier<Boolean> condition) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        await(condition, 15);
+    }
+
+    private static void await(Supplier<Boolean> condition, long timeoutSeconds) throws InterruptedException {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         while (System.nanoTime() < end) {
             if (condition.get()) return;
             Thread.sleep(100);

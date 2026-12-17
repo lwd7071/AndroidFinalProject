@@ -22,7 +22,7 @@ public final class ConversationApi {
     }
 
     public byte[] attachment(String id, String clientId, FirebaseUser account, boolean image) throws Exception {
-        return download(id, "clientId", clientId, account, image ? "image/" : "application/octet-stream",
+        return download(id, "clientId", clientId, account, image ? "image/" : null,
                 vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile.MAX_BYTES);
     }
 
@@ -37,8 +37,7 @@ public final class ConversationApi {
             connection.setConnectTimeout(10_000);
             connection.setReadTimeout(15_000);
             connection.setRequestProperty("Authorization", "Bearer " + token);
-            if (connection.getResponseCode() != 200 || connection.getContentType() == null
-                    || !connection.getContentType().startsWith(contentType)) {
+            if (connection.getResponseCode() != 200 || !matchesContentType(connection.getContentType(), contentType)) {
                 throw new IOException("Asset unavailable");
             }
             try (var stream = connection.getInputStream(); var bytes = new java.io.ByteArrayOutputStream()) {
@@ -53,6 +52,12 @@ public final class ConversationApi {
         } finally {
             connection.disconnect();
         }
+    }
+
+    private static boolean matchesContentType(String actual, String expected) {
+        if (actual == null) return false;
+        if (expected != null) return actual.startsWith(expected);
+        return actual.equals("application/octet-stream") || actual.equals("audio/mp4") || actual.equals("video/mp4");
     }
 
     private String token(FirebaseUser account) throws Exception {

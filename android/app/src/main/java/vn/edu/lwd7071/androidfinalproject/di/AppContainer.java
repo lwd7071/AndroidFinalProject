@@ -38,6 +38,8 @@ public final class AppContainer {
     private final CachedInboxRepository inboxRepository;
     private ChatRepository chat;
     private PresenceRepository presence;
+    private vn.edu.lwd7071.androidfinalproject.data.repository.SecurityRepository security;
+    private vn.edu.lwd7071.androidfinalproject.core.AppLockManager appLock;
 
     public AppContainer(Context context) {
         this.context = context.getApplicationContext();
@@ -48,7 +50,7 @@ public final class AppContainer {
                                 ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5).build();
         if (BuildConfig.DEMO_INBOX) executors.diskIO().execute(() -> InboxDemoData.seed(database));
         userRepository = new CachedUserRepository(database);
-        inboxRepository = new CachedInboxRepository(database.conversations());
+        inboxRepository = new CachedInboxRepository(database.conversations(), this.context);
     }
 
     public InboxRepository inboxRepository() {
@@ -66,16 +68,30 @@ public final class AppContainer {
     public FirebaseAccounts accounts() {
         if (accounts == null) {
             accounts = new FirebaseAccounts(
-                    context, auth(), firestore(), database, executors.diskIO(), executors.mainThread());
+                    context, auth(), firestore(), database, executors.diskIO(), executors.mainThread(),
+                    executors.networkIO(),
+                    new vn.edu.lwd7071.androidfinalproject.data.remote.UsernameApi(
+                            BuildConfig.MESSAGE_API_BASE_URL, BuildConfig.PHASE2_LOCAL_API, executors.networkIO()));
+            var sec = security();
+            if (sec != null) {
+                accounts.setNameSearchDelegate(sec::searchUsersByName);
+                sec.observePrivacy().observeForever(settings -> {
+                    var p = presence();
+                    if (p != null) p.setShowOnlineStatus(settings != null && settings.showOnlineStatus());
+                    var c = chat();
+                    if (c != null) c.setSendReadReceipts(settings != null && settings.sendReadReceipts());
+                });
+            }
             var repository = chat();
             if (repository != null) {
                 accounts.observeSession().observeForever(state -> {
-                    repository.setSession(state == SessionState.READY ? auth().getCurrentUser() : null);
+                    var currentUser = state == SessionState.READY ? auth().getCurrentUser() : null;
+                    if (sec != null) sec.setOwner(currentUser == null ? null : currentUser.getUid());
+                    repository.setSession(currentUser);
                     if (!BuildConfig.USE_FIREBASE_EMULATORS) {
-                        var user = state == SessionState.READY ? auth().getCurrentUser() : null;
-                        if (user == null) context.getSystemService(android.app.NotificationManager.class).cancelAll();
+                        if (currentUser == null) context.getSystemService(android.app.NotificationManager.class).cancelAll();
                         if (state == SessionState.SIGNED_OUT) pushRegistration().signedOut();
-                        else pushRegistration().setOwner(user == null ? null : user.getUid());
+                        else pushRegistration().setOwner(currentUser == null ? null : currentUser.getUid());
                     }
                 });
             }
@@ -99,6 +115,23 @@ public final class AppContainer {
         return presence;
     }
 
+    public synchronized vn.edu.lwd7071.androidfinalproject.data.repository.SecurityRepository security() {
+        if (BuildConfig.DEMO_INBOX || !isFirebaseConfigured()) return null;
+        if (security == null) {
+            security = new vn.edu.lwd7071.androidfinalproject.data.repository.SecurityRepository(
+                    context, auth(), firestore(),
+                    new vn.edu.lwd7071.androidfinalproject.data.remote.SafetyApi(
+                            BuildConfig.MESSAGE_API_BASE_URL, BuildConfig.PHASE2_LOCAL_API),
+                    executors.networkIO(), executors.mainThread());
+        }
+        return security;
+    }
+
+    public synchronized vn.edu.lwd7071.androidfinalproject.core.AppLockManager appLock() {
+        if (appLock == null) appLock = vn.edu.lwd7071.androidfinalproject.core.AppLockManager.create(context);
+        return appLock;
+    }
+
     private vn.edu.lwd7071.androidfinalproject.data.remote.PushRegistration push;
 
     private vn.edu.lwd7071.androidfinalproject.data.remote.PushRegistration pushRegistration() {
@@ -120,7 +153,10 @@ public final class AppContainer {
                 var reference = vn.edu.lwd7071.androidfinalproject.data.remote.PushDevice.reference(context, firestore(), uid);
                 var fields = new java.util.HashMap<String, Object>();
                 fields.put("fcmToken", token);
+                fields.put("deviceName", vn.edu.lwd7071.androidfinalproject.data.remote.PushDevice.currentDeviceName());
+                fields.put("platform", "android");
                 fields.put("updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+                fields.put("lastActiveAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
                 var write = reference.set(fields);
                 com.google.android.gms.tasks.Tasks.withTimeout(write, 10, java.util.concurrent.TimeUnit.SECONDS)
                         .addOnCompleteListener(task -> done.accept(task.isSuccessful()));

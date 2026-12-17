@@ -61,6 +61,9 @@ Triển khai Vercel từ `backend/` với Firebase Admin của đúng môi trư�
 | `PATCH /api/appearance` | Áp dụng chủ đề và hình nền theo phiên bản. Android cũng có thể dùng POST. |
 | `POST /api/wallpaper` | Upload JPEG đã nén. Server trả ID asset dùng khi áp dụng giao diện. |
 | `GET /api/wallpaper?id=…&assetId=…` | Tải ảnh nền đang áp dụng qua xác thực Firebase của thành viên. |
+| `POST /api/user-search` | Tìm người dùng theo tiền tố tên (có rate limit, lọc quyền riêng tư & danh sách chặn, không trả SĐT). |
+| `POST /api/safety` | Chặn (`block`), bỏ chặn (`unblock`) hai chiều và báo cáo người dùng (`report`, có rate limit). |
+| `POST /api/username` | Đăng ký/đổi username duy nhất và hỗ trợ đăng nhập bằng username + mật khẩu (có rate limit). |
 
 ### API Nhóm (`POST /api/groups`)
 
@@ -111,7 +114,7 @@ Lỗi trả về định dạng chuẩn `{ "code": "...", "message": "..." }`:
 
 Android đặt `MESSAGE_API_BASE_URL` theo URL Vercel của môi trường test. Vercel dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` để upload kiểu `authenticated`. Hai thuộc tính Cloudinary cũ trong `android/local.properties` có thể bỏ. Luồng Chat dùng chữ ký do server tạo.
 
-Nút đính kèm chọn JPG, PNG, WebP hoặc tệp từ thiết bị. WorkManager gửi `IMAGE` hoặc `FILE` với header `X-Convo-Media: 1`, `fileName` và `content` Base64. Giới hạn 3 MiB mỗi tệp trên Android và backend để JSON nằm dưới giới hạn Vercel mặc định. Server giữ định danh asset nội bộ trong `messageRequests`. Firestore message và FCM không chứa URL Cloudinary. Khi bấm mở ảnh hoặc lưu tệp, Android gọi API qua Firebase ID token. Server kiểm tra quyền trước và sau khi lấy dữ liệu, chặn tin đã thu hồi và trả `Cache-Control: private, no-store`.
+WorkManager gửi `IMAGE` (JPG, PNG, WebP), `FILE`, `AUDIO` (M4A) và `VIDEO` (MP4) với header `X-Convo-Media: 1`, `fileName` và `content` Base64. Giới hạn 3 MiB mỗi tệp trên Android và backend để JSON nằm dưới giới hạn Vercel mặc định. Server giữ định danh asset nội bộ trong `messageRequests`. Firestore message và FCM không chứa URL Cloudinary. Android tải byte để xem ảnh, phát Media3 hoặc lưu tệp qua Firebase ID token. Server kiểm tra quyền trước và sau khi lấy dữ liệu, chặn tin đã thu hồi và trả `Cache-Control: private, no-store`. Tin `LOCATION` chỉ gửi tọa độ, không upload Cloudinary.
 
 Nghiệm thu trên môi trường test với hai thành viên và một tài khoản ngoài phòng. Xác nhận ảnh và tệp tải được với thành viên, nhận `403` với tài khoản ngoài phòng hoặc vừa bị xóa, và URL Cloudinary thông thường không truy cập được. Gửi lại cùng `clientId` phải giữ một tin. Việc thu hồi chặn truy cập trên API. Bản sao mà thành viên đã chủ động lưu trước đó vẫn nằm ngoài quyền gỡ của Convo. Chỉ vô hiệu hóa preset `unsigned` cũ sau khi xác nhận các bản cài đặt và tính năng đang dùng nó đã chuyển sang luồng mới.
 
@@ -128,3 +131,7 @@ TV4: xác nhận `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_
 Thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` vào biến môi trường server Vercel. Tạo `CRON_SECRET` cho lịch dọn khi triển khai. Chạy thử với ảnh mẫu để xác nhận asset là `authenticated`, thành viên tải được qua API, người ngoài hoặc thành viên vừa bị xóa nhận 403, và áp dụng lại cùng operation ID không tạo thêm ảnh hoặc tin hệ thống. Sau khi xác minh, đặt `PHOTO_WALLPAPERS=true` trong `android/local.properties` cho bản cần bật Photo Picker. Các preset màu và họa tiết hoạt động trước bước này.
 
 Cron `GET /api/wallpaper-cleanup` (xác thực `Authorization: Bearer <CRON_SECRET>`, trả `405 METHOD_NOT_ALLOWED` kèm `Allow: GET` nếu sai method) thử dọn tối đa 50 tài sản hết hạn mỗi ngày. Khi Cloudinary tạm lỗi, bản ghi vẫn tồn tại để tiếp tục dọn. Khi cần rollback, dừng mở rộng rollout ứng dụng và giữ endpoint đọc cùng schema dữ liệu tương thích.
+
+## Đăng nhập bằng tên đăng nhập
+
+`POST /api/username` hỗ trợ đọc và lưu tên đăng nhập qua Firebase ID token, và đăng nhập bằng tên đăng nhập và mật khẩu Convo. Thêm `FIREBASE_WEB_API_KEY` của cùng dự án với `FIREBASE_PROJECT_ID` vào môi trường Vercel trước khi dùng. Backend xác minh mật khẩu với Firebase và trả custom token cho cùng UID. Hai collection `loginUsernames` và `loginUsernameOwners` chỉ được backend truy cập. Tài khoản có MFA tiếp tục dùng luồng đăng nhập Firebase trực tiếp. Vercel chuyển tiếp route này qua cùng function với `/api/user-search`.

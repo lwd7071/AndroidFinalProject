@@ -5,10 +5,10 @@ Tài liệu này quy định **màn hình và hành vi nhìn thấy được** c
 ## 1. Khung chung và điều hướng
 
 - Giao diện Android XML Views + View Binding, Material 3 DayNight. Dùng palette, typography, spacing và component styles của `CONTRACTS.md` §5; dark mode dùng color roles tương ứng.
-- `MainActivity` chứa NavHost. Bottom navigation **Tin nhắn / Danh bạ / Cá nhân** chỉ xuất hiện ở ba màn gốc; màn form, chat, nhóm, media và map có toolbar với nút Quay lại. Khi đăng xuất, xóa back stack và về Đăng nhập.
-- Điện thoại có toolbar ở trên, vùng nội dung co giãn và thanh tab nổi ở các màn gốc. Thanh cao 58dp, rộng 86% vùng an toàn và cách mép dưới 10dp. Khi bàn phím mở, thanh ẩn. Cuộn Inbox xuống thu thanh còn ba biểu tượng có nhãn trợ năng và ẩn FAB, cuộn lên hiện lại. Với cửa sổ thấp dưới 500dp, Inbox ẩn FAB và dành khoảng cuộn dưới danh sách để hàng cuối vượt lên trên thanh. Tab Danh bạ vẫn mở luồng tạo chat. Trên tablet sw600dp, thanh rộng 440dp và nằm trong luồng bố cục để không che composer trong pane Chat. Khi chưa chọn phòng, pane phải hiện lời mời chọn cuộc trò chuyện.
-- Không vẽ giả status bar hoặc gesture bar trong layout Android; dùng edge-to-edge/insets thật. Không hiện trạng thái online/“Đang hoạt động” khi chưa có dữ liệu presence. Không tạo nút “Quên mật khẩu” trừ khi bổ sung nghiệp vụ đặt lại mật khẩu vào SPEC.
-- Điều hướng chỉ truyền `conversationId`, `userId`, `latitude`, `longitude` qua Safe Args. Nếu ID không còn tồn tại hoặc user không còn quyền xem, hiển thị lỗi có nút Quay lại; không để màn trắng.
+- `MainActivity` chứa NavHost. Bottom navigation **Tin nhắn / Danh bạ / Cá nhân / Cài đặt** chỉ xuất hiện ở bốn màn gốc; màn form, chat, nhóm, media và map có toolbar với nút Quay lại. Khi đăng xuất, xóa back stack và về Đăng nhập.
+- Điện thoại có toolbar ở trên, vùng nội dung co giãn và thanh tab nổi ở các màn gốc. Thanh cao 58dp, rộng 86% vùng an toàn và cách mép dưới 10dp. Khi bàn phím mở, thanh ẩn. Cuộn Inbox xuống thu thanh còn bốn biểu tượng có nhãn trợ năng và ẩn FAB, cuộn lên hiện lại. Với cửa sổ thấp dưới 500dp, Inbox ẩn FAB và dành khoảng cuộn dưới danh sách để hàng cuối vượt lên trên thanh. Tab Danh bạ vẫn mở luồng tạo chat. Trên tablet sw600dp, thanh rộng 440dp và nằm trong luồng bố cục để không che composer trong pane Chat. Khi chưa chọn phòng, pane phải hiện lời mời chọn cuộc trò chuyện.
+- Không vẽ giả status bar hoặc gesture bar trong layout Android; dùng edge-to-edge/insets thật. Không hiện trạng thái online/“Đang hoạt động” khi chưa có dữ liệu presence.
+- Điều hướng truyền `conversationId`, `userId`, `latitude`, `longitude` qua Safe Args. Màn Quên mật khẩu nhận `email` để điền sẵn. Nếu ID không còn tồn tại hoặc user không còn quyền xem, hiển thị lỗi có nút Quay lại; không để màn trắng.
 - Nội dung hiển thị tiếng Việt có dấu hoặc English theo cài đặt; các ví dụ bên dưới dùng tiếng Việt. Mọi chữ, plural, thông báo lỗi và `contentDescription` phải lấy từ resources. Không cắt dấu tiếng Việt; thử font scale 1.3 và tên dài.
 
 ### Quy tắc trạng thái chung
@@ -31,11 +31,12 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 - **Bố cục.** Thanh công cụ có tiêu đề “Đăng nhập”. Nền dùng `@color/convo_canvas` liền mạch với thanh công cụ; form cuộn rộng tối đa 480dp, gồm wordmark `Convo` 28sp + phụ đề ngắn, Email, Mật khẩu với nút hiện/ẩn, nút Đăng nhập bo 14dp màu nhấn `@color/convo_accent`, dải phân cách “hoặc” và nút Tiếp tục với Google theo theme (nếu khả dụng), cùng liên kết chuyển sang Đăng ký ở cuối. Ô nhập dùng nhãn nổi, bo 14dp, nền `@color/convo_muted`, viền 1dp khi thường và 2dp khi có tiêu điểm; lỗi có thông báo dưới trường nhập.
 - **Hành vi:** validate email/rỗng trước khi gửi; hỗ trợ autofill/password manager; Enter ở mật khẩu có thể submit. Đăng nhập thành công mở Tin nhắn, xóa back stack auth. Nếu hồ sơ Firestore chưa hoàn tất, mở màn 2.3.
 - **Trạng thái:** sai thông tin báo lỗi tại form; mất mạng giữ input và hiện Thử lại; nút có loading khi đang xác thực. Không hiển thị mật khẩu mẫu trong bản chạy thật.
+- **Quên mật khẩu.** Nút dưới trường mật khẩu mở form email, điền sẵn email từ màn Đăng nhập nếu có. Form hiển thị hướng dẫn kiểm tra hộp thư đến và thư rác sau khi gửi yêu cầu, cùng đường quay lại Đăng nhập.
 
 ### 2.2 Đăng ký — `RegisterFragment`
 
 - **Bố cục:** toolbar Quay lại trên nền `@color/convo_canvas` liền mạch; wordmark `Convo` + phụ đề tạo tài khoản mới; các field Tên hiển thị, Email, Số điện thoại Việt Nam, Mật khẩu dùng chung hệ thống ô nhập bo 14dp và luồng Next/Done; helper cho định dạng SĐT; nút “Tạo tài khoản” bo 14dp và liên kết quay về Đăng nhập.
-- **Hành vi:** trim tên/email, chuẩn hóa SĐT theo `Validators`, mật khẩu tối thiểu 6 ký tự. Thành công vào Tin nhắn; email/SĐT đã tồn tại báo ngay cạnh field tương ứng.
+- **Hành vi:** trim tên/email, chuẩn hóa SĐT theo `Validators`, mật khẩu tối thiểu 6 ký tự. Khi tạo hồ sơ thành công, Firebase Auth gửi email xác minh. Màn Tin nhắn báo kết quả gửi và mục Hồ sơ hiển thị trạng thái xác minh, kèm nút gửi lại khi cần. Email/SĐT đã tồn tại báo ngay cạnh field tương ứng.
 - **Trạng thái:** đang tạo tài khoản khóa submit; transaction lỗi/mất mạng giữ nguyên dữ liệu để thử lại. Nếu rollback Auth không hoàn tất, chỉ dẫn đăng nhập để hoàn tất hồ sơ; không nói “đăng ký thành công” khi chưa có user profile.
 
 ### 2.3 Hoàn tất hồ sơ — `CompleteProfileFragment`

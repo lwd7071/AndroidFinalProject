@@ -1,5 +1,5 @@
 import { authenticatedUid, isDocumentId, readJson, writeJson } from './http.js';
-import { originalPayload } from './message-payload.js';
+import { locationPayload, originalPayload } from './message-payload.js';
 
 const emojiChoices = new Set(['👍', '❤️', '😂', '😮', '😢', '🙏']);
 const editWindowMs = 48 * 60 * 60 * 1000;
@@ -79,7 +79,7 @@ async function changeMessage({ db, serverTimestamp }, uid, input, now) {
       return { version: version + 1 };
     }
     const type = message.get('type');
-    if (message.get('senderId') !== uid || !['TEXT', 'IMAGE', 'FILE'].includes(type)
+    if (message.get('senderId') !== uid || !['TEXT', 'IMAGE', 'FILE', 'AUDIO', 'VIDEO', 'LOCATION'].includes(type)
         || (input.action === 'edit' && type !== 'TEXT')) return denied;
     if (version !== input.expectedVersion) return conflict;
     const createdAt = message.get('createdAt');
@@ -90,10 +90,19 @@ async function changeMessage({ db, serverTimestamp }, uid, input, now) {
     if (editing && input.text === message.get('text')) return { version };
 
     const original = await tx.get(request);
-    if (!original.exists) tx.create(request, { fingerprint: originalPayload(message.get('text'), message.get('replyToId')) });
+    if (!original.exists) {
+      const forwardedFrom = message.get('forwardedFrom');
+      const text = message.get('text');
+      const replyToId = message.get('replyToId');
+      const fingerprint = type === 'LOCATION'
+        ? locationPayload(message.get('latitude'), message.get('longitude'), forwardedFrom, replyToId)
+        : originalPayload(forwardedFrom == null ? text : [text, forwardedFrom], replyToId);
+      tx.create(request, { fingerprint });
+    }
     const changes = editing ? { text: input.text, editedAt: stamp }
       : { text: null, unsentAt: stamp, replyToId: null, reactions: {}, pinnedAt: null,
-        ...(type === 'TEXT' ? {} : { fileName: null, fileSize: null, mediaUrl: null }) };
+        ...(type === 'LOCATION' ? { latitude: null, longitude: null }
+          : type === 'TEXT' ? {} : { fileName: null, fileSize: null, mediaUrl: null, mimeType: null, durationMs: null }) };
     tx.update(target, { ...changes, version: version + 1, updatedAt: stamp });
     const previewId = header.get('lastMessageId');
     const legacyPreview = previewId == null && header.get('lastMessageAt')?.isEqual(createdAt)

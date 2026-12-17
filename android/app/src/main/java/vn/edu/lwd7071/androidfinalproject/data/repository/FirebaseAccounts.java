@@ -9,6 +9,8 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.FirebaseNetworkException;
+import com.google.firebase.FirebaseTooManyRequestsException;
 import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
@@ -40,10 +42,13 @@ import vn.edu.lwd7071.androidfinalproject.core.Validators;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ContactEntity;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.UserEntity;
+import vn.edu.lwd7071.androidfinalproject.data.remote.FirebasePasswordLink;
 import vn.edu.lwd7071.androidfinalproject.model.Contact;
 import vn.edu.lwd7071.androidfinalproject.model.User;
 
-/** All public calls and Firebase callbacks run on main; only Room work runs on diskIO. */
+import vn.edu.lwd7071.androidfinalproject.data.remote.UsernameApi;
+
+/** All public calls and Firebase callbacks run on main. */
 public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private final Context context;
     private final FirebaseAuth auth;
@@ -51,8 +56,10 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private final ChatDatabase db;
     private final Executor disk;
     private final Executor main;
+    private final Executor network;
     private final SharedPreferences prefs;
     private final CachedUserRepository cache;
+    private final UsernameApi usernames;
     private final MutableLiveData<SessionState> session = new MutableLiveData<>(SessionState.CHECKING_PROFILE);
     private ListenerRegistration profileListener;
     private ListenerRegistration contactsListener;
@@ -63,17 +70,25 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private boolean initialized;
     private String activeUid;
     private RegistrationDraft registrationDraft;
+    private final MutableLiveData<Boolean> registrationEmailSent = new MutableLiveData<>();
+    private java.util.function.BiConsumer<String, ResultCallback<List<User>>> nameSearchDelegate;
+
+    public void setNameSearchDelegate(java.util.function.BiConsumer<String, ResultCallback<List<User>>> delegate) {
+        this.nameSearchDelegate = delegate;
+    }
 
     public record RegistrationDraft(String uid, String name, String phone) {}
 
     public FirebaseAccounts(Context context, FirebaseAuth auth, FirebaseFirestore firestore,
-            ChatDatabase db, Executor disk, Executor main) {
+            ChatDatabase db, Executor disk, Executor main, Executor network, UsernameApi usernames) {
         this.context = context.getApplicationContext();
         this.auth = auth;
         this.firestore = firestore;
         this.db = db;
         this.disk = disk;
         this.main = main;
+        this.network = network;
+        this.usernames = usernames;
         prefs = context.getSharedPreferences("room_session", Context.MODE_PRIVATE);
         cache = new CachedUserRepository(db);
         auth.addAuthStateListener(ignored -> {
@@ -108,6 +123,8 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private <T> void failure(ResultCallback<T> cb, Exception error) {
         AccountError known = accountError(error);
         if (known != null) fail(cb, known.getMessage());
+        else if (error instanceof UsernameApi.Failure apiError) fail(cb, apiError.getMessage());
+        else if (error instanceof FirebasePasswordLink.Failure linkError) fail(cb, linkError.getMessage());
         else if (error instanceof FirebaseAuthException e) {
             String code = e.getErrorCode();
             if (uid() != null && !cleaning && ("ERROR_USER_DISABLED".equals(code)
@@ -238,6 +255,70 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         authenticate(() -> auth.signInWithEmailAndPassword(email.trim(), password), cb);
     }
 
+    public void requestPasswordReset(String email, ResultCallback<Void> cb) {
+        if (!Validators.isValidEmail(email)) { fail(cb, "INVALID_EMAIL"); return; }
+        useEmailLanguage();
+        auth.sendPasswordResetEmail(email.trim()).addOnCompleteListener(result -> {
+            Exception error = result.getException();
+            if (result.isSuccessful() || (error instanceof FirebaseAuthException authError
+                    && ("ERROR_USER_NOT_FOUND".equals(authError.getErrorCode())
+                    || "ERROR_USER_DISABLED".equals(authError.getErrorCode())))) {
+                ok(cb, null);
+            } else emailFailure(cb, error);
+        });
+    }
+
+    public boolean isEmailVerified() {
+        FirebaseUser user = auth.getCurrentUser();
+        return user != null && user.isEmailVerified();
+    }
+
+    public void refreshEmailVerification(ResultCallback<Void> cb) {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null) { fail(cb, "UNAUTHENTICATED"); return; }
+        user.reload().addOnCompleteListener(result -> {
+            if (result.isSuccessful()) ok(cb, null); else emailFailure(cb, result.getException());
+        });
+    }
+
+    public void resendEmailVerification(ResultCallback<Boolean> cb) {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null || !canChangePassword()) { fail(cb, "UNAUTHENTICATED"); return; }
+        int ticket = epoch;
+        user.reload().onSuccessTask(ignored -> {
+            if (!current(ticket, user.getUid())) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+            if (isEmailVerified()) return Tasks.forResult(false);
+            return sendVerificationEmail(user).onSuccessTask(sent -> Tasks.forResult(true));
+        }).addOnCompleteListener(result -> {
+            if (result.isSuccessful()) ok(cb, result.getResult()); else emailFailure(cb, result.getException());
+        });
+    }
+
+    public LiveData<Boolean> observeRegistrationEmailSent() {
+        return registrationEmailSent;
+    }
+
+    public void clearRegistrationEmailNotice() {
+        registrationEmailSent.setValue(null);
+    }
+
+    private void useEmailLanguage() {
+        var locales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
+        Locale locale = locales.isEmpty() ? context.getResources().getConfiguration().getLocales().get(0) : locales.get(0);
+        auth.setLanguageCode(locale.getLanguage());
+    }
+
+    private Task<Void> sendVerificationEmail(FirebaseUser user) {
+        useEmailLanguage();
+        return user.sendEmailVerification();
+    }
+
+    private <T> void emailFailure(ResultCallback<T> cb, Exception error) {
+        if (error instanceof FirebaseNetworkException) fail(cb, "ERROR_NETWORK_REQUEST_FAILED");
+        else if (error instanceof FirebaseTooManyRequestsException) fail(cb, "ERROR_TOO_MANY_REQUESTS");
+        else failure(cb, error);
+    }
+
     public void signInWithGoogle(String idToken, ResultCallback<User> cb) {
         if (idToken == null || idToken.trim().isEmpty()) { fail(cb, "GOOGLE_SIGN_IN_FAILED"); return; }
         authenticate(() -> auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)), cb);
@@ -247,6 +328,92 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         FirebaseUser user = auth.getCurrentUser();
         return user != null && user.getProviderData().stream()
                 .anyMatch(provider -> EmailAuthProvider.PROVIDER_ID.equals(provider.getProviderId()));
+    }
+
+    public boolean supportsUsernameSignIn() { return usernames.configured(); }
+
+    public boolean canCreateConvoPassword() {
+        FirebaseUser user = auth.getCurrentUser();
+        return user != null && Validators.isValidEmail(user.getEmail()) && user.isEmailVerified()
+                && !canChangePassword() && user.getProviderData().stream()
+                .anyMatch(provider -> GoogleAuthProvider.PROVIDER_ID.equals(provider.getProviderId()));
+    }
+
+    public void createConvoPassword(String owner, String googleIdToken, String password, ResultCallback<Void> cb) {
+        FirebaseUser user = auth.getCurrentUser();
+        int ticket = epoch;
+        if (user == null || !current(ticket, owner) || !canCreateConvoPassword()) {
+            fail(cb, "UNAUTHENTICATED");
+            return;
+        }
+        if (!Validators.isValidPassword(password)) { fail(cb, "INVALID_PASSWORD"); return; }
+        String email = user.getEmail();
+        user.reauthenticate(GoogleAuthProvider.getCredential(googleIdToken, null))
+                .onSuccessTask(ignored -> {
+                    if (!current(ticket, owner) || !canCreateConvoPassword() || !email.equals(user.getEmail())) {
+                        return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    }
+                    return user.getIdToken(false);
+                }).onSuccessTask(token -> {
+                    if (!current(ticket, owner) || !canCreateConvoPassword() || !email.equals(user.getEmail())) {
+                        return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    }
+                    // Firebase supports linking email/password via signUp with an ID token
+                    // even when email enumeration protection is enabled.
+                    return FirebasePasswordLink.link(network, auth.getApp().getOptions().getApiKey(),
+                            token.getToken(), owner, email, password);
+                }).continueWithTask(linked -> {
+                    if (linked.isSuccessful()) return Tasks.forResult(null);
+                    Exception error = Objects.requireNonNull(linked.getException());
+                    if (error instanceof FirebasePasswordLink.Failure
+                            && "ERROR_EMAIL_ALREADY_IN_USE".equals(error.getMessage())
+                            && current(ticket, owner) && canCreateConvoPassword() && email.equals(user.getEmail())) {
+                        return user.linkWithCredential(EmailAuthProvider.getCredential(email, password))
+                                .onSuccessTask(ignored -> Tasks.forResult(null));
+                    }
+                    return Tasks.forException(error);
+                }).onSuccessTask(ignored -> {
+                    if (!current(ticket, owner)) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    return user.reauthenticate(EmailAuthProvider.getCredential(email, password));
+                }).onSuccessTask(ignored -> {
+                    if (!current(ticket, owner)) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+                    return user.reload();
+                }).addOnCompleteListener(result -> {
+                    if (!current(ticket, owner)) fail(cb, "UNAUTHENTICATED");
+                    else if (result.isSuccessful() && canChangePassword()) ok(cb, null);
+                    else if (result.getException() instanceof FirebaseNetworkException) {
+                        fail(cb, "ERROR_NETWORK_REQUEST_FAILED");
+                    } else failure(cb, result.getException());
+                });
+    }
+
+    public void signInWithUsername(String username, String password, ResultCallback<User> cb) {
+        if (!Validators.isValidUsername(username)) { fail(cb, "INVALID_USERNAME"); return; }
+        if (password == null || password.isEmpty()) { fail(cb, "ERROR_INVALID_CREDENTIAL"); return; }
+        authenticate(() -> usernames.signIn(username.trim(), password).onSuccessTask(token ->
+                token.isEmpty() ? Tasks.forException(new AccountError("ERROR_INVALID_CREDENTIAL"))
+                        : auth.signInWithCustomToken(token)), cb);
+    }
+
+    public void readUsername(ResultCallback<String> cb) { manageUsername(null, cb); }
+
+    public void saveUsername(String username, ResultCallback<String> cb) {
+        if (!Validators.isValidUsername(username)) { fail(cb, "INVALID_USERNAME"); return; }
+        manageUsername(username.trim(), cb);
+    }
+
+    private void manageUsername(String username, ResultCallback<String> cb) {
+        var user = auth.getCurrentUser();
+        if (user == null || !canChangePassword()) { fail(cb, "UNAUTHENTICATED"); return; }
+        int ticket = epoch;
+        user.getIdToken(false).onSuccessTask(result -> {
+            if (!current(ticket, user.getUid())) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+            return username == null ? usernames.read(result.getToken()) : usernames.save(result.getToken(), username);
+        }).addOnCompleteListener(result -> {
+            if (!current(ticket, user.getUid())) fail(cb, "UNAUTHENTICATED");
+            else if (result.isSuccessful()) ok(cb, result.getResult());
+            else failure(cb, result.getException());
+        });
     }
 
     private void authenticate(Supplier<Task<AuthResult>> operation, ResultCallback<User> cb) {
@@ -272,7 +439,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
             FirebaseUser user = created.getResult().getUser();
             registrationDraft = new RegistrationDraft(user.getUid(), name.trim(), normalized);
             createProfile(user.getUid(), name.trim(), normalized).addOnCompleteListener(result -> {
-                if (result.isSuccessful()) { authBusy = false; openSession(once(cb)); return; }
+                if (result.isSuccessful()) { finishRegistration(user, cb); return; }
                 Exception error = result.getException();
                 // Only roll back a definitive conflict, never an uncertain commit after network loss.
                 AccountError known = accountError(error);
@@ -292,6 +459,15 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
                     failure(cb, error);
                 }
             });
+        });
+    }
+
+    private void finishRegistration(FirebaseUser user, ResultCallback<User> cb) {
+        authBusy = false;
+        openSession(once(cb));
+        int ticket = epoch;
+        sendVerificationEmail(user).addOnCompleteListener(result -> {
+            if (current(ticket, user.getUid())) registrationEmailSent.setValue(result.isSuccessful());
         });
     }
 
@@ -341,6 +517,10 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         authBusy = true;
         int ticket = epoch;
         createProfile(owner, name.trim(), normalized).addOnCompleteListener(result -> {
+            if (current(ticket, owner) && result.isSuccessful() && canChangePassword() && !isEmailVerified()) {
+                finishRegistration(auth.getCurrentUser(), cb);
+                return;
+            }
             authBusy = false;
             if (!current(ticket, owner)) return;
             if (result.isSuccessful()) openSession(once(cb)); else failure(cb, result.getException());
@@ -370,6 +550,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         if (authBusy || cleaning) { fail(cb, "BUSY"); return; }
         cleaning = true;
         registrationDraft = null;
+        clearRegistrationEmailNotice();
         ++epoch;
         detach();
         session.setValue(SessionState.CHECKING_PROFILE);
@@ -440,20 +621,15 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
 
     @Override public void searchByNamePrefix(String query, ResultCallback<List<User>> cb) {
         String owner = uid();
-        int ticket = epoch;
         if (owner == null || session.getValue() != SessionState.READY) { fail(cb, "UNAUTHENTICATED"); return; }
-        String key = query.trim().toLowerCase(Locale.ROOT);
+        String key = query.trim();
         if (key.isEmpty()) { ok(cb, Collections.emptyList()); return; }
-        firestore.collection("users").orderBy("displayNameLower").startAt(key).endAt(key + "\uf8ff")
-                .limit(30).get(Source.SERVER).addOnCompleteListener(task -> {
-            if (!current(ticket, owner)) return;
-            if (!task.isSuccessful()) { failure(cb, task.getException()); return; }
-            List<User> users = new ArrayList<>();
-            for (var doc : task.getResult()) {
-                if (!owner.equals(doc.getId())) users.add(read(doc, null));
-            }
-            ok(cb, users);
-        });
+        if (nameSearchDelegate != null) {
+            // Route name search through /api/user-search because Firestore Rules block public users list.
+            nameSearchDelegate.accept(key, cb);
+            return;
+        }
+        fail(cb, "SEARCH_UNAVAILABLE");
     }
 
     @Override public void addContact(String target, ResultCallback<Void> cb) {
