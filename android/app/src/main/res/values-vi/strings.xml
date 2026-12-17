@@ -313,4 +313,6 @@
     <string name="chat_info_muted_on">Đang tắt thông báo</string>
     <string name="chat_info_manage_group">Quản lý nhóm &amp; thành viên</string>
     <string name="chat_info_updated">Đã cập nhật.</string>
+    <string name="chat_search_hint">Từ khóa cần tìm</string>
+    <string name="chat_search_empty">Nhập từ khóa để tìm và nhảy thẳng tới tin nhắn.</string>
 </resources>

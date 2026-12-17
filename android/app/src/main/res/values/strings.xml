@@ -315,4 +315,6 @@
     <string name="chat_info_muted_on">Notifications muted</string>
     <string name="chat_info_manage_group">Manage group &amp; members</string>
     <string name="chat_info_updated">Updated.</string>
+    <string name="chat_search_hint">Keyword to search</string>
+    <string name="chat_search_empty">Enter a keyword to jump straight to a message.</string>
 </resources>

@@ -22,6 +22,21 @@
         <item name="hintTextColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
+    <!-- Convo Styled Input (14dp rounded filled outline) -->
+    <style name="Widget.Chat.ConvoInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@color/convo_muted</item>
+        <item name="boxStrokeColor">@color/convo_login_outline</item>
+        <item name="boxStrokeWidth">@dimen/login_input_outline</item>
+        <item name="boxStrokeWidthFocused">@dimen/login_input_outline_focused</item>
+        <item name="boxCornerRadiusTopStart">@dimen/login_input_radius</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/login_input_radius</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/login_input_radius</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/login_input_radius</item>
+        <item name="boxStrokeErrorColor">?attr/colorError</item>
+        <item name="errorTextColor">?attr/colorError</item>
+        <item name="hintTextColor">@color/convo_login_hint</item>
+    </style>
+
     <!-- Outgoing Chat Bubble (Sender / Mình gửi) -->
     <style name="Widget.Chat.MessageOutgoing" parent="">
         <item name="android:background">@drawable/bg_message_outgoing</item>
