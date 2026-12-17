@@ -168,4 +168,4 @@ Nguồn quy ước role và typography: [Material 3 color roles](https://m3.mate
 - Thay đổi interface/API/rules hoặc UI token/component style phải cập nhật SPEC + CONTRACTS trong cùng PR; đổi bố cục/hành vi màn cập nhật `UI_SPEC.md`. PR có màn hình mới kèm ảnh light/dark và EN/VI ở kích thước điện thoại; màn chat/inbox thêm ảnh tablet.
 # Calls
 
-`POST /api/calls` accepts authenticated `start`, `answer`, `decline`, `end` and `ice` actions for one-to-one voice and video calls. The `start` payload contains `conversationId`, `recipientUid` and `kind` (`AUDIO` or `VIDEO`). Transitions use `callId`. Firebase clients exchange SDP and ICE candidates in the call's `signals` subcollection.
+`POST /api/calls` accepts authenticated `start`, `answer`, `decline`, `end`, `heartbeat` and `ice` actions for one-to-one voice and video calls. The `start` payload contains `conversationId`, `recipientUid` and `kind` (`AUDIO` or `VIDEO`). Transitions use `callId`; active clients renew busy locks with `heartbeat` every 30 seconds. Firebase clients exchange SDP and ICE candidates in the call's `signals` subcollection.

@@ -67,6 +67,7 @@ public final class CallActivity extends AppCompatActivity {
     private boolean remoteSet;
     private boolean closed;
     private boolean accepted;
+    private boolean heartbeatStarted;
     private TextView status;
     private TextView duration;
     private TextView peerName;
@@ -90,6 +91,9 @@ public final class CallActivity extends AppCompatActivity {
     private ListenerRegistration callListener;
     private ListenerRegistration signalsListener;
     private DocumentReference callRef;
+    private final FirebaseAuth.AuthStateListener authListener = auth -> {
+        if (auth.getCurrentUser() == null && !closed) finishCall("Signed out");
+    };
     private long connectedAt;
     private AudioManager audioManager;
     private int previousAudioMode;
@@ -100,6 +104,20 @@ public final class CallActivity extends AppCompatActivity {
             long seconds = (android.os.SystemClock.elapsedRealtime() - connectedAt) / 1000;
             duration.setText(String.format(java.util.Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60));
             main.postDelayed(this, 1000);
+        }
+    };
+    private final Runnable heartbeat = new Runnable() {
+        @Override public void run() {
+            if (closed || callId == null) return;
+            worker.execute(() -> {
+                try { CallApi.action("heartbeat", callId); }
+                catch (Exception error) {
+                    if ("INVALID_STATE".equals(error.getMessage()) || "NOT_FOUND".equals(error.getMessage())) {
+                        main.post(() -> finishCall("Call ended"));
+                    }
+                }
+            });
+            main.postDelayed(this, 30_000);
         }
     };
 
@@ -115,8 +133,10 @@ public final class CallActivity extends AppCompatActivity {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         incoming = getIntent().hasExtra(CALL_ID);
         callId = getIntent().getStringExtra(CALL_ID);
+        if (callId != null) CallSession.track(callId);
         video = "VIDEO".equals(getIntent().getStringExtra(KIND));
         buildScreen();
+        FirebaseAuth.getInstance().addAuthStateListener(authListener);
         if (incoming) {
             status.setText("Incoming call");
             acceptButton.setVisibility(View.VISIBLE);
@@ -229,11 +249,13 @@ public final class CallActivity extends AppCompatActivity {
                             .put("recipientUid", getIntent().getStringExtra(RECIPIENT_UID))
                             .put("kind", video ? "VIDEO" : "AUDIO");
                     callId = CallApi.send(body).getString("callId");
+                    CallSession.track(callId);
                 } else {
                     CallApi.action("answer", callId);
                     accepted = true;
                 }
                 if (closed) {
+                    CallSession.clear(callId);
                     CallApi.action("end", callId);
                     return;
                 }
@@ -431,14 +453,22 @@ public final class CallActivity extends AppCompatActivity {
             String state = snapshot.getString("state");
             if ("DECLINED".equals(state) || "ENDED".equals(state) || "MISSED".equals(state)) {
                 finishCall("Call ended");
-            } else if ("ACTIVE".equals(state)) status.setText("Connecting…");
+            } else if ("ACTIVE".equals(state)) {
+                status.setText("Connecting…");
+                if (!heartbeatStarted) {
+                    heartbeatStarted = true;
+                    main.postDelayed(heartbeat, 30_000);
+                }
+            }
         });
     }
 
     private void finishCall(String reason) {
         if (closed) return;
         closed = true;
+        CallSession.clear(callId);
         main.removeCallbacks(timer);
+        main.removeCallbacks(heartbeat);
         status.setText(reason);
         if (callId != null) worker.execute(() -> {
             try { CallApi.action(incoming && !accepted ? "decline" : "end", callId); }
@@ -451,6 +481,7 @@ public final class CallActivity extends AppCompatActivity {
     @Override public void onBackPressed() { finishCall("Call ended"); }
 
     @Override protected void onDestroy() {
+        FirebaseAuth.getInstance().removeAuthStateListener(authListener);
         if (isFinishing()) finishCall("Call ended");
         if (callListener != null) callListener.remove();
         if (signalsListener != null) signalsListener.remove();

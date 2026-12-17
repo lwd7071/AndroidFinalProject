@@ -77,7 +77,7 @@ final class AccountUiActions {
 
     static void signOut(Context context, FirebaseAccounts repo) {
         Context app = context.getApplicationContext();
-        repo.signOut(result -> {
+        vn.edu.lwd7071.androidfinalproject.ui.call.CallSession.endBeforeSignOut(() -> repo.signOut(result -> {
             if (!(result instanceof ApiResult.Success<?>) || BuildConfig.USE_FIREBASE_EMULATORS) return;
             CredentialManager.create(app).clearCredentialStateAsync(new ClearCredentialStateRequest(),
                     null, ContextCompat.getMainExecutor(app),
@@ -85,7 +85,7 @@ final class AccountUiActions {
                         @Override public void onResult(Void ignored) {}
                         @Override public void onError(ClearCredentialException ignored) {}
                     });
-        });
+        }));
     }
 
     static void confirmSignOut(Fragment host, FirebaseAccounts repo) {

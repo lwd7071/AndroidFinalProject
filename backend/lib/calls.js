@@ -140,12 +140,24 @@ export function createCallsHandler(getFirebase, options = {}) {
         }
         return writeJson(response, 200, { callId: id, expiresAt: expiresAt.toISOString() });
       }
-      if (['answer', 'decline', 'end'].includes(body.action) && isDocumentId(body.callId)) {
+      if (['answer', 'decline', 'end', 'heartbeat'].includes(body.action) && isDocumentId(body.callId)) {
         const call = firebase.db.collection('calls').doc(body.callId);
         const result = await firebase.db.runTransaction(async tx => {
           const snapshot = await tx.get(call);
           if (!snapshot.exists || ![snapshot.get('callerUid'), snapshot.get('recipientUid')].includes(uid)) return 'NOT_FOUND';
           const state = snapshot.get('state');
+          if (body.action === 'heartbeat') {
+            if (state !== 'ACTIVE') return 'INVALID_STATE';
+            const callerLock = firebase.db.collection('activeCalls').doc(snapshot.get('callerUid'));
+            const recipientLock = firebase.db.collection('activeCalls').doc(snapshot.get('recipientUid'));
+            const [a, b] = await Promise.all([tx.get(callerLock), tx.get(recipientLock)]);
+            if (!a.exists || !b.exists || a.get('callId') !== body.callId
+                || b.get('callId') !== body.callId) return 'INVALID_STATE';
+            const until = new Date(Date.now() + 90_000);
+            tx.set(callerLock, { callId: body.callId, expiresAt: until });
+            tx.set(recipientLock, { callId: body.callId, expiresAt: until });
+            return null;
+          }
           if (terminal.has(state)) return null;
           if (body.action === 'answer' && (uid !== snapshot.get('recipientUid')
               || state !== 'RINGING' || snapshot.get('expiresAt').toMillis() <= Date.now())) return 'EXPIRED';
@@ -171,7 +183,7 @@ export function createCallsHandler(getFirebase, options = {}) {
           const locks = next === 'ACTIVE' ? null : await Promise.all([tx.get(first), tx.get(second)]);
           tx.update(call, { state: next, updatedAt: new Date() });
           if (next === 'ACTIVE') {
-            const activeUntil = new Date(Date.now() + 6 * 60 * 60 * 1000);
+            const activeUntil = new Date(Date.now() + 90_000);
             tx.set(first, { callId: body.callId, expiresAt: activeUntil });
             tx.set(second, { callId: body.callId, expiresAt: activeUntil });
           } else {

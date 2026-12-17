@@ -46,6 +46,9 @@ test('call lifecycle serializes busy locks and releases them on end',
     assert.equal(overlapping.body.code, 'BUSY');
     assert.equal((await send(recipient, { action: 'answer', callId })).status, 200);
     assert.equal((await db.collection('calls').doc(callId).get()).get('state'), 'ACTIVE');
+    assert.equal((await send(caller, { action: 'heartbeat', callId })).status, 200);
+    const heartbeatLock = await db.collection('activeCalls').doc(caller).get();
+    assert.ok(heartbeatLock.get('expiresAt').toMillis() > Date.now() + 60_000);
     assert.equal((await send(caller, { action: 'end', callId })).status, 200);
     assert.equal((await db.collection('activeCalls').doc(caller).get()).exists, false);
     assert.equal((await db.collection('activeCalls').doc(recipient).get()).exists, false);
