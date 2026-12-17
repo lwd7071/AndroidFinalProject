@@ -44,9 +44,26 @@
     <fragment android:id="@+id/profileFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.account.ProfileFragment"
         android:label="@string/nav_profile" />
+    <fragment android:id="@+id/settingsFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.account.SettingsFragment"
+        android:label="@string/nav_settings" />
+    <fragment android:id="@+id/privacySecurityFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.account.PrivacySecurityFragment"
+        android:label="@string/privacy_security_title" />
+    <fragment android:id="@+id/blockedUsersFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.account.BlockedUsersFragment"
+        android:label="@string/blocked_users_title" />
+    <fragment android:id="@+id/activeDevicesFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.account.ActiveDevicesFragment"
+        android:label="@string/active_devices_title" />
     <fragment android:id="@+id/loginFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
         android:label="@string/login_title" />
+    <fragment android:id="@+id/resetPasswordFragment"
+        android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
+        android:label="@string/account_forgot_password">
+        <argument android:name="email" app:argType="string" />
+    </fragment>
     <fragment android:id="@+id/registerFragment"
         android:name="vn.edu.lwd7071.androidfinalproject.ui.account.AccountFragment"
         android:label="@string/register_title" />

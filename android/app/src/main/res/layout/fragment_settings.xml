@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/screen_margin_horizontal"
+            android:paddingBottom="@dimen/spacing_12"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintWidth_max="480dp">
+
+            <TextView
+                style="@style/Widget.Chat.SettingsHeading"
+                android:text="@string/profile_preferences_section" />
+            <LinearLayout style="@style/Widget.Chat.SettingsGroup">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/account_theme"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_theme"
+                    app:icon="@drawable/ic_settings_theme" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/account_language"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_language"
+                    app:icon="@drawable/ic_settings_language" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Widget.Chat.SettingsHeading"
+                android:text="@string/settings_notifications_section" />
+            <LinearLayout style="@style/Widget.Chat.SettingsGroup">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settings_notifications"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_notifications"
+                    app:icon="@drawable/ic_settings_notifications" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/settings_security"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    style="@style/Widget.Chat.SettingsHeading"
+                    android:text="@string/settings_security_section" />
+                <LinearLayout style="@style/Widget.Chat.SettingsGroup">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/settings_privacy_security"
+                        style="@style/Widget.Chat.SettingsRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/privacy_security_title"
+                        app:icon="@drawable/ic_shield_privacy" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/settings_change_password"
+                        style="@style/Widget.Chat.SettingsRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/change_password_title"
+                        app:icon="@drawable/ic_settings_lock" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/settings_reset_password"
+                        style="@style/Widget.Chat.SettingsRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_reset_password"
+                        app:icon="@drawable/ic_settings_reset_password" />
+                    <TextView
+                        android:id="@+id/settings_security_info"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/compact_settings_row"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="@dimen/spacing_8"
+                        android:textColor="@color/convo_secondary"
+                        android:textSize="@dimen/compact_title"
+                        android:visibility="gone" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/settings_google_security"
+                        style="@style/Widget.Chat.SettingsRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_google_security"
+                        android:visibility="gone"
+                        app:icon="@drawable/ic_settings_lock" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/settings_account"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    style="@style/Widget.Chat.SettingsHeading"
+                    android:text="@string/profile_account_section" />
+                <LinearLayout style="@style/Widget.Chat.SettingsGroup">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/account_sign_out"
+                        style="@style/Widget.Chat.SettingsRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/account_sign_out"
+                        android:textColor="?attr/colorError"
+                        app:icon="@drawable/ic_settings_sign_out" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Widget.Chat.SettingsHeading"
+                android:text="@string/settings_about_section" />
+            <LinearLayout style="@style/Widget.Chat.SettingsGroup">
+                <TextView
+                    android:id="@+id/settings_version"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/compact_settings_row"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="12dp"
+                    android:textColor="@color/convo_secondary"
+                    android:textSize="@dimen/compact_title" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</ScrollView>
