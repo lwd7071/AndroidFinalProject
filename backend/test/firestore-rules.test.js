@@ -237,3 +237,54 @@ test('delivery and typing markers are scoped to the authenticated member', async
   await assertFails(setDoc(typing('an'), { at: serverTimestamp() }));
   await assertFails(getDoc(doc(client('chi'), 'conversations/room/typing/an')));
 });
+
+test('users collection disallows public list while allowing targeted get, privacy settings, blocked read, and extended device metadata', async () => {
+  const an = client('an');
+  const bao = client('bao');
+  await assertSucceeds(register(an, 'an', firstPhone));
+  await assertSucceeds(register(bao, 'bao', secondPhone));
+
+  // Public list on users is denied to prevent PII enumeration
+  await assertFails(getDocs(collection(bao, 'users')));
+  await assertSucceeds(getDoc(user(bao, 'an')));
+
+  // Privacy settings are owner-only and schema-validated
+  const privacy = db => doc(db, 'users/an/settings/privacy');
+  const validPrivacy = {
+    showOnlineStatus: false,
+    sendReadReceipts: true,
+    discoverableByName: false,
+    groupInvitePolicy: 'CONTACTS_ONLY',
+    updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(privacy(an), validPrivacy));
+  await assertSucceeds(getDoc(privacy(an)));
+  await assertFails(getDoc(privacy(bao)));
+  await assertFails(setDoc(privacy(bao), validPrivacy));
+  await assertFails(setDoc(privacy(an), { ...validPrivacy, groupInvitePolicy: 'INVALID' }));
+  await assertFails(setDoc(privacy(an), { ...validPrivacy, extra: true }));
+
+  // Blocked list is owner-readable but server-only writable
+  const blocked = db => doc(db, 'users/an/blocked/bao');
+  await assertFails(setDoc(blocked(an), { targetUid: 'bao', blockedAt: serverTimestamp() }));
+  await environment.withSecurityRulesDisabled(context =>
+    setDoc(blocked(context.firestore()), { targetUid: 'bao', blockedAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(blocked(an)));
+  await assertSucceeds(getDocs(collection(an, 'users/an/blocked')));
+  await assertFails(getDoc(blocked(bao)));
+
+  // Extended device metadata for Active Devices management
+  const device = db => doc(db, 'users/an/devices/pixel');
+  await assertSucceeds(setDoc(device(an), {
+    fcmToken: 'tok-1',
+    deviceName: 'Google Pixel 8',
+    platform: 'android',
+    updatedAt: serverTimestamp(),
+    lastActiveAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(device(an), {
+    fcmToken: 'tok-1',
+    platform: 'invalid-os',
+    updatedAt: serverTimestamp(),
+  }));
+});

@@ -38,8 +38,29 @@ service cloud.firestore {
       return entry.uid == uid && entry.phone == phone;
     }
 
+    function validPrivacy(data) {
+      return data.keys().hasOnly([
+          'showOnlineStatus', 'sendReadReceipts', 'discoverableByName', 'groupInvitePolicy', 'updatedAt'
+        ])
+        && data.showOnlineStatus is bool
+        && data.sendReadReceipts is bool
+        && data.discoverableByName is bool
+        && data.groupInvitePolicy in ['EVERYONE', 'CONTACTS_ONLY']
+        && data.updatedAt == request.time;
+    }
+
+    function validDevice(data) {
+      return data.keys().hasOnly(['fcmToken', 'deviceName', 'platform', 'updatedAt', 'lastActiveAt'])
+        && data.fcmToken is string && data.fcmToken.size() > 0
+        && data.updatedAt == request.time
+        && (!('deviceName' in data) || (data.deviceName is string && data.deviceName.size() <= 100))
+        && (!('platform' in data) || data.platform in ['android', 'ios', 'web'])
+        && (!('lastActiveAt' in data) || data.lastActiveAt == request.time);
+    }
+
     match /users/{uid} {
-      allow get, list: if signedIn();
+      // Disallow public list to prevent PII/phone enumeration; use /api/user-search for name lookup.
+      allow get: if signedIn();
       allow create: if owner(uid) && validProfile(request.resource.data, uid)
         && request.resource.data.get('avatarUrl', null) == null
         && request.resource.data.createdAt == request.time
@@ -61,6 +82,16 @@ service cloud.firestore {
           && request.resource.data.addedAt == request.time;
       }
 
+      match /settings/{settingId} {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && settingId == 'privacy'
+          && validPrivacy(request.resource.data);
+      }
+
+      match /blocked/{targetUid} {
+        allow get, list: if owner(uid);
+      }
+
       match /conversationPrefs/{conversationId} {
         allow get, list: if owner(uid);
         match /hidden/{clientId} {
@@ -71,11 +102,7 @@ service cloud.firestore {
 
       match /devices/{deviceId} {
         allow get, list, delete: if owner(uid);
-        allow create, update: if owner(uid)
-          && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt'])
-          && request.resource.data.fcmToken is string
-          && request.resource.data.fcmToken.size() > 0
-          && request.resource.data.updatedAt == request.time;
+        allow create, update: if owner(uid) && validDevice(request.resource.data);
       }
     }
 
