@@ -33,9 +33,12 @@ const errors = {
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
   invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid group request payload.'],
   forbidden: [403, 'GROUP_FORBIDDEN', 'You do not have permission for this group action.'],
+  blocked: [403, 'USER_BLOCKED', 'Cannot add a user when a block exists between you.'],
+  privacyRestricted: [403, 'PRIVACY_RESTRICTED', 'This user only allows contacts to add them to groups.'],
   conflict: [409, 'GROUP_ID_CONFLICT', 'This group ID already exists.'],
   capacity: [409, 'GROUP_CAPACITY', 'Group member limit reached.'],
   needsAdmin: [409, 'GROUP_NEEDS_ADMIN', 'Assign another admin before leaving the group.'],
+  rateLimited: [429, 'RATE_LIMITED', 'Too many group join attempts. Please try again later.'],
   unavailable: [503, 'TEMPORARY_UNAVAILABLE', 'Group service is temporarily unavailable.'],
 };
 
@@ -76,8 +79,9 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
           ? { id: input.id } : { error: errors.conflict };
       }
       if (input.members.includes(uid)) return { error: errors.forbidden };
-      const people = await readPeople(db, tx, uid, input.members);
-      if (!people) return { error: errors.forbidden };
+      const peopleResult = await readPeople(db, tx, uid, input.members);
+      if (peopleResult.error) return peopleResult;
+      const people = peopleResult.profiles;
       const self = await tx.get(db.collection('users').doc(uid));
       if (!nameOf(self)) return { error: errors.forbidden };
       const [memberNames, memberAvatars] = memberFields([self, ...people]);
@@ -114,8 +118,9 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
       if (participants.length + newIds.length > MAX_MEMBERS) {
         return { error: errors.capacity };
       }
-      const profiles = await readPeople(db, tx, uid, newIds);
-      if (!profiles) return { error: errors.forbidden };
+      const profilesResult = await readPeople(db, tx, uid, newIds);
+      if (profilesResult.error) return profilesResult;
+      const profiles = profilesResult.profiles;
       const [names, avatars] = memberFields(profiles);
       tx.update(room, {
         participantIds: [...participants, ...newIds],
@@ -144,10 +149,29 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
 async function readPeople(db, tx, uid, ids) {
   const users = db.collection('users');
   const contacts = users.doc(uid).collection('contacts');
-  const saved = await Promise.all(ids.map(id => tx.get(contacts.doc(id))));
-  if (saved.some(contact => !contact.exists)) return null;
-  const profiles = await Promise.all(ids.map(id => tx.get(users.doc(id))));
-  return profiles.every(nameOf) ? profiles : null;
+  const blocked = users.doc(uid).collection('blocked');
+  const blockedBy = users.doc(uid).collection('blockedBy');
+
+  const [saved, iBlocked, otherBlocked, privacyDocs, reverseContacts, profiles] = await Promise.all([
+    Promise.all(ids.map(id => tx.get(contacts.doc(id)))),
+    Promise.all(ids.map(id => tx.get(blocked.doc(id)))),
+    Promise.all(ids.map(id => tx.get(blockedBy.doc(id)))),
+    Promise.all(ids.map(id => tx.get(users.doc(id).collection('settings').doc('privacy')))),
+    Promise.all(ids.map(id => tx.get(users.doc(id).collection('contacts').doc(uid)))),
+    Promise.all(ids.map(id => tx.get(users.doc(id)))),
+  ]);
+
+  if (saved.some(contact => !contact.exists)) return { error: errors.forbidden };
+  if (iBlocked.some(doc => doc.exists) || otherBlocked.some(doc => doc.exists)) {
+    return { error: errors.blocked };
+  }
+  for (let i = 0; i < ids.length; i++) {
+    if (privacyDocs[i].exists && privacyDocs[i].get('groupInvitePolicy') === 'CONTACTS_ONLY'
+        && !reverseContacts[i].exists) {
+      return { error: errors.privacyRestricted };
+    }
+  }
+  return profiles.every(nameOf) ? { profiles } : { error: errors.forbidden };
 }
 
 function memberFields(profiles) {
@@ -157,7 +181,7 @@ function memberFields(profiles) {
   return [names, avatars];
 }
 
-export function createGroupsHandler(getFirebase) {
+export function createGroupsHandler(getFirebase, { rateLimiter = null } = {}) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
@@ -169,6 +193,13 @@ export function createGroupsHandler(getFirebase) {
       if (!uid) return fail(response, errors.unauthorized);
       const input = requestBody(await readJson(request));
       if (!input) return fail(response, errors.invalid);
+      if (input.action === 'join' && rateLimiter) {
+        const limit = await rateLimiter(firebase, { uid, bucket: 'group_join', limit: 10, windowMs: 600_000 });
+        if (!limit.allowed) {
+          response.setHeader('Retry-After', String(limit.retryAfterSeconds));
+          return fail(response, errors.rateLimited);
+        }
+      }
       const result = await changeGroup(firebase, uid, input);
       if (result.error) return fail(response, result.error);
       return writeJson(response, 200, result);

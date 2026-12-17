@@ -132,6 +132,8 @@ interface MediaRepository {
 - Truy vấn danh sách phòng chỉ dùng `array-contains` theo UID và sắp xếp Inbox trong Room. Truy vấn tin dùng `createdAt` và ID theo cùng chiều. Các truy vấn hiện tại dùng index mặc định. Bổ sung composite index cùng PR khi có truy vấn yêu cầu thêm index.
 
 - **`POST /api/profile-avatar`** (Phase 3): yêu cầu `Authorization: Bearer <Firebase ID token>`, body JSON `{ "jpeg": "<base64>" }` (JPEG tối đa 512 KiB). Trả `200 { "avatarUrl": "https://res.cloudinary.com/..." }` sau khi upload Cloudinary thành công và cập nhật `users/{uid}.avatarUrl`. Lỗi chuẩn `{ "code", "message" }`: `400 INVALID_AVATAR`, `401 UNAUTHENTICATED`, `403 PROFILE_REQUIRED`, `405 METHOD_NOT_ALLOWED` (kèm `Allow: POST`), `503 UNAVAILABLE`. Firestore Rules không cho client tự ghi `avatarUrl`.
+- **`POST /api/user-search`**: yêu cầu `Authorization: Bearer <Firebase ID token>`, body JSON `{ "query": "<1-60 chars>" }`. Tìm người dùng khớp tiền tố `displayNameLower` (tối đa 20), tự loại trừ bản thân, user đã chặn 2 chiều và user tắt `discoverableByName`; không trả `phone`. Có rate limit (`429 RATE_LIMITED` + `Retry-After`).
+- **`POST /api/safety`**: yêu cầu `Authorization: Bearer <Firebase ID token>`, body JSON `{ "action": "block" | "unblock" | "report", "targetUid": "<uid>", "reason"?: "SPAM"|"HARASSMENT"|"SCAM"|"INAPPROPRIATE"|"OTHER", "details"?: "<=500 chars>", "conversationId"?: "<id>" }`. Thực thi chặn 2 chiều (`users/{uid}/blocked` và `users/{targetUid}/blockedBy`), lưu báo cáo vào `reports/`, áp rate limit cho `report`. `POST /api/messages` và `POST /api/groups` từ chối thao tác giữa cặp tài khoản đã chặn (`403 USER_BLOCKED`) và tôn trọng `groupInvitePolicy` (`403 PRIVACY_RESTRICTED`).
 
 ## 5. UI contract: màu, chữ và layout
 

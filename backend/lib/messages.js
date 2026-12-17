@@ -9,9 +9,11 @@ const errors = {
   invalid: [400, 'INVALID_PAYLOAD', 'Expected a valid message payload.'],
   unauthorized: [401, 'UNAUTHENTICATED', 'A valid Firebase ID token is required.'],
   forbidden: [403, 'NOT_PARTICIPANT', 'You cannot send messages to this conversation.'],
+  blocked: [403, 'USER_BLOCKED', 'You cannot send messages because one of you has blocked the other.'],
   profileRequired: [403, 'PROFILE_REQUIRED', 'Complete your profile before sending messages.'],
   conflict: [409, 'CLIENT_ID_CONFLICT', 'This clientId already belongs to a different message.'],
   mediaThrottle: [429, 'ATTACHMENT_RATE_LIMITED', 'Please wait before sending another attachment.'],
+  rateLimited: [429, 'RATE_LIMITED', 'Too many messages sent. Please wait before trying again.'],
   unavailable: [503, 'TEMPORARY_UNAVAILABLE', 'Message service is temporarily unavailable.'],
   method: [405, 'METHOD_NOT_ALLOWED', 'Use POST to send messages.'],
 };
@@ -123,6 +125,17 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     const senderName = profileName(await tx.get(users.doc(senderId)));
     if (!senderName) return { error: errors.profileRequired };
 
+    // Enforce two-way block check on direct conversations (excluding self Saved Messages).
+    const isDirect = currentRoom.exists ? currentRoom.get('type') === 'DIRECT' : true;
+    const otherUid = isDirect ? participantIds.find(id => id !== senderId) : null;
+    if (otherUid) {
+      const [iBlocked, blockedByOther] = await Promise.all([
+        tx.get(users.doc(senderId).collection('blocked').doc(otherUid)),
+        tx.get(users.doc(senderId).collection('blockedBy').doc(otherUid)),
+      ]);
+      if (iBlocked.exists || blockedByOther.exists) return { error: errors.blocked };
+    }
+
     const stamp = serverTimestamp();
     const preview = { lastMessageText: text, lastMessageType: type, lastMessageSenderId: senderId, lastMessageAt: stamp, lastMessageId: clientId };
     const peerName = peerUserId == null ? null : profileName(await tx.get(users.doc(peerUserId)));
@@ -232,7 +245,7 @@ async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
   if (failed) logger.warn('Message push partially or fully failed', { failed });
 }
 
-export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {}) {
+export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {}, rateLimiter = null) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
@@ -246,6 +259,14 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
       const firebase = getFirebase();
       const senderId = await authenticatedUid(request, firebase.auth);
       if (!senderId) return fail(response, errors.unauthorized);
+
+      if (rateLimiter) {
+        const limit = await rateLimiter(firebase, { uid: senderId, bucket: 'messages_send', limit: 30, windowMs: 60_000 });
+        if (!limit.allowed) {
+          response.setHeader('Retry-After', String(limit.retryAfterSeconds));
+          return fail(response, errors.rateLimited);
+        }
+      }
 
       const allowMedia = request.headers['x-convo-media'] === '1';
       const payload = messagePayload(await readJson(request, allowMedia ? 4_220_000 : undefined), allowMedia);

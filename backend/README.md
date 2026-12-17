@@ -61,6 +61,8 @@ Triển khai Vercel từ `backend/` với Firebase Admin của đúng môi trư�
 | `PATCH /api/appearance` | Áp dụng chủ đề và hình nền theo phiên bản. Android cũng có thể dùng POST. |
 | `POST /api/wallpaper` | Upload JPEG đã nén. Server trả ID asset dùng khi áp dụng giao diện. |
 | `GET /api/wallpaper?id=…&assetId=…` | Tải ảnh nền đang áp dụng qua xác thực Firebase của thành viên. |
+| `POST /api/user-search` | Tìm người dùng theo tiền tố tên (có rate limit, lọc quyền riêng tư & danh sách chặn, không trả SĐT). |
+| `POST /api/safety` | Chặn (`block`), bỏ chặn (`unblock`) hai chiều và báo cáo người dùng (`report`, có rate limit). |
 
 ### API Nhóm (`POST /api/groups`)
 
