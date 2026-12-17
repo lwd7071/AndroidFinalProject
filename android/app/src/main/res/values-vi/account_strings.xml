@@ -75,6 +75,11 @@
     <string name="account_reauth_required">Hãy đăng nhập lại trước khi đổi mật khẩu.</string>
     <string name="account_search_name">Tìm theo tên</string>
     <string name="account_choose_result">Chọn một kết quả</string>
+    <string name="account_choose_result_count">Chọn một kết quả (%1$d)</string>
+    <string name="add_contact_subtitle_phone">Tìm bạn bè trên Convo bằng số điện thoại Việt Nam.</string>
+    <string name="add_contact_subtitle_name">Tìm theo phần đầu tên hiển thị để kết nối trên Convo.</string>
+    <string name="add_contact_name_helper">Nhập phần đầu tên hiển thị của người bạn muốn tìm</string>
+    <string name="add_contact_result_section">Kết quả tìm thấy</string>
     <string name="account_name_not_found">Không tìm thấy người dùng khác có tên này.</string>
     <string name="account_bad_current_password">Mật khẩu hiện tại không đúng.</string>
     <string name="account_not_found">Không tìm thấy người dùng với số điện thoại này.</string>

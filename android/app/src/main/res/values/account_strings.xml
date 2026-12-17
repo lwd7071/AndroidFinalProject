@@ -75,6 +75,11 @@
     <string name="account_reauth_required">Sign in again before changing your password.</string>
     <string name="account_search_name">Search by name</string>
     <string name="account_choose_result">Choose a search result</string>
+    <string name="account_choose_result_count">Choose a search result (%1$d)</string>
+    <string name="add_contact_subtitle_phone">Find people on Convo using their Vietnamese phone number.</string>
+    <string name="add_contact_subtitle_name">Search by the start of a display name to find people on Convo.</string>
+    <string name="add_contact_name_helper">Enter at least the first letters of a display name</string>
+    <string name="add_contact_result_section">Found on Convo</string>
     <string name="account_name_not_found">No other users found with that name.</string>
     <string name="account_bad_current_password">The current password is incorrect.</string>
     <string name="account_not_found">No user found with this phone number.</string>

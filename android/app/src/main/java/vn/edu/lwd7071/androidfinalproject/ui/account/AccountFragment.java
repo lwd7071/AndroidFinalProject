@@ -89,6 +89,8 @@ public final class AccountFragment extends Fragment {
             applyAuthAppearance(screen == R.id.registerFragment);
         } else if (screen == R.id.editProfileFragment || screen == R.id.completeProfileFragment) {
             applyProfileAppearance(screen == R.id.completeProfileFragment);
+        } else if (screen == R.id.addContactFragment) {
+            applyAddContactAppearance();
         }
         var container = ((ChatApplication) requireActivity().getApplication()).container();
         FirebaseAccounts accounts;
@@ -428,6 +430,147 @@ public final class AccountFragment extends Fragment {
         }
     }
 
+    // Thiết kế lại các trạng thái màn Thêm liên hệ theo Convo Design System & UI/UX Pro Max.
+    private void applyAddContactAppearance() {
+        var context = requireContext();
+        var resources = getResources();
+        var dm = resources.getDisplayMetrics();
+
+        // Nền canvas liền mạch với Toolbar ở cả Light và Dark mode.
+        binding.getRoot().setBackgroundColor(ContextCompat.getColor(context, R.color.convo_canvas));
+        show(binding.addContactHeader, true);
+        show(binding.addContactModeDivider, true);
+
+        // Card tìm kiếm bề mặt nổi đồng bộ Convo.
+        binding.profileFormCard.setBackgroundResource(R.drawable.bg_convo_settings);
+        int cardPad = resources.getDimensionPixelSize(R.dimen.spacing_16);
+        binding.profileFormCard.setPadding(cardPad, dp(12), cardPad, cardPad);
+        setTopMargin(binding.profileFormCard, 0);
+
+        var outline = AppCompatResources.getColorStateList(context, R.color.convo_login_outline);
+        var hint = AppCompatResources.getColorStateList(context, R.color.convo_login_hint);
+        var secondary = ContextCompat.getColorStateList(context, R.color.convo_secondary);
+        var accent = ContextCompat.getColor(context, R.color.convo_accent);
+        int radius = resources.getDimensionPixelSize(R.dimen.login_input_radius);
+        int textColor = ContextCompat.getColor(context, R.color.convo_text);
+        int mutedColor = ContextCompat.getColor(context, R.color.convo_muted);
+
+        for (TextInputLayout field : new TextInputLayout[]{binding.fieldName, binding.fieldPhone}) {
+            field.setBoxBackgroundColor(mutedColor);
+            field.setBoxStrokeColorStateList(outline);
+            field.setBoxStrokeWidthResource(R.dimen.login_input_outline);
+            field.setBoxStrokeWidthFocusedResource(R.dimen.login_input_outline_focused);
+            field.setBoxCornerRadii(radius, radius, radius, radius);
+            field.setDefaultHintTextColor(hint);
+            field.setHintTextColor(hint);
+            field.setHelperTextColor(secondary);
+            field.setStartIconTintList(secondary);
+            field.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+            field.setEndIconTintList(secondary);
+            if (field.getEditText() != null) field.getEditText().setTextColor(textColor);
+        }
+        binding.fieldPhone.setStartIconDrawable(R.drawable.ic_call_phone);
+        binding.fieldName.setStartIconDrawable(R.drawable.ic_convo_search);
+        binding.fieldName.setHelperText(getString(R.string.add_contact_name_helper));
+        setTopMargin(binding.fieldName, 0);
+        setTopMargin(binding.fieldPhone, 0);
+
+        // Nối phím Search trên bàn phím ảo và inline validation khi blur số điện thoại.
+        binding.inputPhone.setAutofillHints(View.AUTOFILL_HINT_PHONE);
+        binding.inputPhone.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        binding.inputPhone.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus && binding != null && !binding.searchByName.isChecked()
+                    && !text(binding.fieldPhone).trim().isEmpty()) {
+                validate(binding.fieldPhone, Validators.normalizePhone(text(binding.fieldPhone)) != null,
+                        R.string.account_invalid_phone);
+            }
+        });
+        binding.inputName.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        android.widget.TextView.OnEditorActionListener searchSubmit = (v, id, event) -> {
+            if (id != EditorInfo.IME_ACTION_SEARCH && id != EditorInfo.IME_ACTION_DONE) return false;
+            if (binding.accountPrimary.isEnabled()) binding.accountPrimary.performClick();
+            return true;
+        };
+        binding.inputPhone.setOnEditorActionListener(searchSubmit);
+        binding.inputName.setOnEditorActionListener(searchSubmit);
+
+        // Nút Tìm chuẩn touch target 52dp, bo góc 14dp, kèm icon tìm kiếm.
+        int primaryHeight = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 52, dm));
+        var primaryBg = AppCompatResources.getColorStateList(context, R.color.convo_login_button_background);
+        var primaryText = AppCompatResources.getColorStateList(context, R.color.convo_login_button_text);
+        binding.accountPrimary.setCornerRadius(radius);
+        binding.accountPrimary.setMinHeight(primaryHeight);
+        binding.accountPrimary.setBackgroundTintList(primaryBg);
+        binding.accountPrimary.setTextColor(primaryText);
+        binding.accountPrimary.setIconResource(R.drawable.ic_convo_search);
+        binding.accountPrimary.setIconSize(dp(18));
+        binding.accountPrimary.setIconPadding(dp(8));
+        binding.accountPrimary.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START);
+        binding.accountPrimary.setIconTint(primaryText);
+        setTopMargin(binding.accountPrimary, resources.getDimensionPixelSize(R.dimen.spacing_16));
+
+        setTopMargin(binding.accountStatus, resources.getDimensionPixelSize(R.dimen.spacing_12));
+        binding.accountStatus.setPadding(dp(4), 0, dp(4), 0);
+
+        // Nút chọn danh sách kết quả khi tìm theo tên.
+        int secondaryHeight = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 50, dm));
+        binding.accountResults.setCornerRadius(radius);
+        binding.accountResults.setMinHeight(secondaryHeight);
+        binding.accountResults.setBackgroundTintList(
+                ColorStateList.valueOf(ContextCompat.getColor(context, R.color.convo_card)));
+        binding.accountResults.setStrokeColor(ColorStateList.valueOf(accent));
+        binding.accountResults.setStrokeWidth(resources.getDimensionPixelSize(R.dimen.login_input_outline));
+        binding.accountResults.setTextColor(accent);
+        binding.accountResults.setIconResource(R.drawable.ic_contacts);
+        binding.accountResults.setIconSize(dp(18));
+        binding.accountResults.setIconPadding(dp(8));
+        binding.accountResults.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START);
+        binding.accountResults.setIconTint(ColorStateList.valueOf(accent));
+        setTopMargin(binding.accountResults, resources.getDimensionPixelSize(R.dimen.spacing_12));
+
+        // Gom avatar, thông tin người dùng và nút Thêm liên hệ vào thẻ kết quả thống nhất.
+        reparent(binding.profileHeader, binding.addContactResultCard);
+        binding.profileHeader.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        binding.profileHeader.setGravity(Gravity.CENTER_VERTICAL);
+        binding.profileHeader.setPadding(0, 0, 0, 0);
+
+        int avatarSize = dp(56);
+        var avatarParams = binding.accountAvatar.getLayoutParams();
+        avatarParams.width = avatarSize;
+        avatarParams.height = avatarSize;
+        binding.accountAvatar.setLayoutParams(avatarParams);
+
+        var infoParams = new android.widget.LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        infoParams.setMarginStart(dp(12));
+        binding.accountInfo.setLayoutParams(infoParams);
+        binding.accountInfo.setPadding(0, 0, 0, 0);
+        binding.accountInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        binding.accountInfo.setLineSpacing(0f, 1.3f);
+        binding.accountInfo.setTextColor(textColor);
+
+        reparent(binding.accountSecondary, binding.addContactResultCard);
+        binding.accountSecondary.setCornerRadius(radius);
+        binding.accountSecondary.setMinHeight(secondaryHeight);
+        binding.accountSecondary.setStrokeWidth(0);
+        binding.accountSecondary.setBackgroundTintList(primaryBg);
+        binding.accountSecondary.setTextColor(primaryText);
+        binding.accountSecondary.setIconResource(R.drawable.ic_convo_add_contact);
+        binding.accountSecondary.setIconSize(dp(18));
+        binding.accountSecondary.setIconPadding(dp(8));
+        binding.accountSecondary.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START);
+        binding.accountSecondary.setIconTint(primaryText);
+        setTopMargin(binding.accountSecondary, resources.getDimensionPixelSize(R.dimen.spacing_16));
+    }
+
+    private static void reparent(View child, ViewGroup target) {
+        if (child.getParent() instanceof ViewGroup parent) {
+            if (parent == target) return;
+            parent.removeView(child);
+        }
+        target.addView(child);
+    }
+
     private int dp(int value) {
         return Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
@@ -458,7 +601,11 @@ public final class AccountFragment extends Fragment {
             User match = state.match();
             boolean byName = binding.searchByName.isChecked();
             boolean visible = match != null && (byName || match.phone().equals(Validators.normalizePhone(text(binding.fieldPhone))));
-            show(binding.accountResults, byName && !state.results().isEmpty());
+            boolean hasResults = byName && !state.results().isEmpty();
+            show(binding.accountResults, hasResults);
+            if (hasResults) {
+                binding.accountResults.setText(getString(R.string.account_choose_result_count, state.results().size()));
+            }
             binding.accountResults.setOnClickListener(view -> {
                 var people = state.results();
                 String[] labels = people.stream().map(user -> getString(R.string.account_contact_info,
@@ -467,10 +614,12 @@ public final class AccountFragment extends Fragment {
                         .setItems(labels, (dialog, which) -> vm.select(people.get(which)))
                         .setNegativeButton(android.R.string.cancel, null).show();
             });
+            show(binding.addContactResultCard, visible);
             show(binding.accountInfo, visible);
             show(binding.accountAvatar, visible);
             show(binding.accountSecondary, visible);
             if (visible) {
+                vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bind(binding.accountAvatar, match.avatarUrl());
                 binding.accountInfo.setText(getString(R.string.account_contact_info, match.displayName(), match.phone()));
                 action(binding.accountSecondary, R.string.add_contact_title,
                         () -> vm.<Void>perform(cb -> repo.addContact(match.uid(), cb), true, false));
@@ -517,6 +666,10 @@ public final class AccountFragment extends Fragment {
     private void updateSearchMode(boolean byName) {
         show(binding.fieldName, byName);
         show(binding.fieldPhone, !byName);
+        binding.addContactSubtitle.setText(
+                byName ? R.string.add_contact_subtitle_name : R.string.add_contact_subtitle_phone);
+        if (byName) binding.fieldPhone.setError(null);
+        else binding.fieldName.setError(null);
     }
 
     private void updatePrimary(boolean busy) {
