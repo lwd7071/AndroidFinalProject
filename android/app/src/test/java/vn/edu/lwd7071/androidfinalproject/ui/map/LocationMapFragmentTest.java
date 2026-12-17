@@ -19,14 +19,6 @@ public final class LocationMapFragmentTest {
         }
     }
 
-    @Test public void rejectsBlankOrPlaceholderMapsApiKeys() {
-        assertFalse(LocationMapFragment.hasValidApiKey(null));
-        assertFalse(LocationMapFragment.hasValidApiKey(""));
-        assertFalse(LocationMapFragment.hasValidApiKey("   "));
-        assertFalse(LocationMapFragment.hasValidApiKey("YOUR_API_KEY"));
-        assertTrue(LocationMapFragment.hasValidApiKey("AIzaSyExampleKey123456"));
-    }
-
     @Test public void validatesLatitudeAndLongitudeBounds() {
         assertTrue(LocationMapFragment.isValidCoordinates(10.8411, 106.8099));
         assertTrue(LocationMapFragment.isValidCoordinates(-90.0, 180.0));

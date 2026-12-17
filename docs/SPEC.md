@@ -43,7 +43,7 @@ Kiến trúc Android bám sát giáo trình Session 1 → Session 7; Firebase, C
 | **API gửi tin & Push** | **Vercel Function** (Node.js, Firebase Admin SDK) + **Firebase Cloud Messaging** | Android gọi HTTPS API bằng Firebase ID token. Vercel ghi tin TEXT vào Firestore và gửi FCM ở Phase 2. Media và vị trí được bật ở Phase 3. |
 | **Upload ảnh và tệp Chat** | **Vercel API + Cloudinary REST API** | Vercel xác thực Firebase và ký upload loại `authenticated`. Giới hạn hiện tại 3 MiB mỗi tệp. |
 | **Ảnh, Audio, Video** | **Glide** (ảnh), `PickVisualMedia`, `TakePicture` (`FileProvider`), `MediaRecorder` (`.m4a`), `MediaPlayer` / **Media3 ExoPlayer** | Giải phóng recorder/player trong `onStop()` / `finally` |
-| **Bản đồ & Vị trí** | `play-services-location` (`FusedLocationProviderClient`) + `play-services-maps` (`SupportMapFragment`) | `MAPS_API_KEY` lưu trong `local.properties` |
+| **Bản đồ & Vị trí** | Android lấy tọa độ, MapLibre Native hiển thị dữ liệu OpenFreeMap | Màn xem vị trí dùng style OpenFreeMap và ghi nguồn dữ liệu bản đồ |
 | **Testing & Quality** | **JUnit 4**, **Mockito**, `InstantTaskExecutorRule`, **FakeRepository**, `room-testing`, **Espresso** (`espresso-contrib`), **StrictMode**, **LeakCanary** (debug), **Android Lint** | Không dùng `Thread.sleep()` trong test |
 
 ### 2.1 Môi trường phát triển chuẩn
@@ -81,7 +81,7 @@ d:\adrproject\
 │   ├── build.gradle.kts
 │   ├── settings.gradle.kts
 │   ├── gradle/libs.versions.toml
-│   ├── local.properties.example                 # BẮT BUỘC commit: MAPS_API_KEY, CLOUDINARY_*, MESSAGE_API_BASE_URL
+│   ├── local.properties.example                 # Cấu hình SDK Android và MESSAGE_API_BASE_URL
 │   ├── local.properties                         # KHÔNG commit: chứa key thực tế khi dev
 │   └── app/
 │       ├── google-services.json                 # Cấu hình Firebase client; không chứa Firebase Admin private key
@@ -155,7 +155,7 @@ d:\adrproject\
     ├── group/                       # CreateGroupFragment, GroupInfoFragment, AddMemberFragment, GroupViewModel
     ├── contacts/                    # ContactsFragment, AddContactDialog/Fragment, UserProfileFragment, ContactsViewModel
     ├── media/                       # ImageViewerFragment, VideoPlayerFragment (ExoPlayer)
-    ├── map/                         # LocationMapFragment (SupportMapFragment + Open external Maps)
+    ├── map/                         # LocationMapFragment (MapLibre Native + mở ứng dụng Bản đồ)
     └── profile/                     # ProfileFragment, EditProfileFragment, ChangePasswordDialog, ProfileViewModel
 ```
 
@@ -433,7 +433,7 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
   - Lấy tọa độ 1 lần bằng `FusedLocationProviderClient.getCurrentLocation(PRIORITY_BALANCED_POWER_ACCURACY, cancellationToken)`. Hủy `CancellationTokenSource` trong `onDestroyView()`. Kiểm tra `location == null` trước khi gửi.
 - **Xem vị trí (`LocationMapFragment`):**
   - Nhận `latitude`, `longitude` qua Safe Args.
-  - Hiển thị `SupportMapFragment` với 1 Marker (`MarkerOptions`) và `CameraUpdateFactory.newLatLngZoom(pos, 16f)`.
+  - Hiển thị bản đồ OpenFreeMap bằng MapLibre Native và đánh dấu tọa độ nhận được. Khi bản đồ chưa tải được, màn hình vẫn hiển thị tọa độ và nút mở ứng dụng Bản đồ.
   - Nút **"Mở bằng Bản đồ"** gọi `Intent(Intent.ACTION_VIEW, Uri.parse("geo:lat,lng?q=lat,lng"))` bọc `try/catch (ActivityNotFoundException)`.
 - **Gọi điện (Sáng tạo):** Từ `UserProfileFragment` hoặc thanh Toolbar của phòng chat 1-1, bấm gọi mở trình quay số bằng `Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone))` — **không xin quyền `CALL_PHONE`**, bọc `try/catch (ActivityNotFoundException)` (phòng máy tính bảng không có dialer).
 - **Chia sẻ tin nhắn (Sáng tạo):** Nhấn giữ (long-click) bong bóng tin nhắn → Popup/Context menu chọn *"Chia sẻ"* (text hoặc media URL) qua `Intent.createChooser(sendIntent, null)` và *"Sao chép"* qua `ClipboardManager`.
@@ -516,7 +516,7 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
    - Toàn bộ request Firebase & Cloudinary bắt buộc chạy qua **HTTPS** (`cleartextTrafficPermitted="false"`).
    - Firebase Admin private key chỉ đặt trong biến môi trường Vercel; không đưa vào `android/`, Git, `.zip` hoặc response API. Vercel xác thực ID token cho mọi request và không tin `senderId` do client gửi. Vercel Function chạy theo HTTP request, không phải Firestore trigger; Firebase Spark không cần bật Cloud Functions.
    - **Quản lý `local.properties` không làm gãy Gradle khi nộp bài:**
-     - Commit sẵn file mẫu `android/local.properties.example` với `MAPS_API_KEY` và `MESSAGE_API_BASE_URL`. Cấu hình Cloudinary dành cho Chat đặt trên Vercel.
+     - Commit sẵn file mẫu `android/local.properties.example` với `MESSAGE_API_BASE_URL`. Cấu hình Cloudinary dành cho Chat đặt trên Vercel.
      - File thật `android/local.properties` nằm trong `.gitignore` (không nộp trong `.zip`).
      - Trong `android/app/build.gradle.kts`, mọi lệnh đọc `localProperties.getProperty(...)` **bắt buộc có fallback chuỗi rỗng `?: ""`** để khi giảng viên giải nén `.zip` và chạy `./gradlew testDebugUnitTest` hoặc `./gradlew lint` thì project vẫn Sync và Pass 100% mà không cần tạo `local.properties`.
      - Khi nhóm đăng ký Firebase thật, dùng `android/app/google-services.json` khớp `applicationId` và cấu hình API key theo hướng dẫn Firebase. Gradle chỉ áp dụng plugin Google Services khi có file này. Bản debug có thể bật Emulator Suite bằng `-PuseFirebaseEmulators=true` để kiểm thử trước khi có cấu hình Firebase thật.

@@ -197,7 +197,8 @@
     <string name="media_retry">Retry</string>
     <string name="media_time_zero">0:00 / 0:00</string>
     <string name="location_map_title">Location</string>
-    <string name="location_map_fallback_hint">Map tiles require Google Maps configuration. You can still view coordinates and open in Maps below.</string>
+    <string name="location_map_loading">Loading map…</string>
+    <string name="location_map_fallback_hint">Could not load the map. You can still view the coordinates or open a maps app below.</string>
     <string name="chat_forward">Forward</string>
     <string name="chat_forward_to">Forward to…</string>
     <string name="chat_forwarded_from">Forwarded from %1$s</string>

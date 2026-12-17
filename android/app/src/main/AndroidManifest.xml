@@ -17,7 +17,6 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.Chat"
         android:usesCleartextTraffic="false">
-        <meta-data android:name="com.google.android.geo.API_KEY" android:value="${mapsApiKey}" />
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.chat-camera" android:exported="false"
             android:grantUriPermissions="true">
