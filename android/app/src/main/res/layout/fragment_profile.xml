@@ -39,6 +39,10 @@
                         android:layout_marginTop="2dp" android:gravity="center"
                         android:textSize="13sp"
                         android:textColor="@color/convo_secondary" />
+                    <TextView android:id="@+id/profile_email_verification"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp" android:gravity="center" android:accessibilityLiveRegion="polite"
+                        android:textSize="13sp" android:textColor="@color/convo_secondary" android:visibility="gone" />
                 </LinearLayout>
 
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -57,32 +61,11 @@
                         style="@style/Widget.Chat.SettingsRow"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:text="@string/edit_profile_title" app:icon="@drawable/ic_settings_edit" />
-                    <com.google.android.material.button.MaterialButton android:id="@+id/account_secondary"
+                    <com.google.android.material.button.MaterialButton android:id="@+id/account_resend_verification"
                         style="@style/Widget.Chat.SettingsRow"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:text="@string/change_password_title" app:icon="@drawable/ic_settings_lock" />
+                        android:text="@string/account_resend_verification" android:visibility="gone" />
                 </LinearLayout>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_12" android:paddingStart="12dp" android:paddingEnd="12dp"
-                    android:text="@string/profile_preferences_section" android:accessibilityHeading="true"
-                    android:fontFamily="sans-serif-medium" android:textSize="@dimen/compact_title" android:textColor="@color/convo_text" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_4" android:paddingHorizontal="@dimen/spacing_4"
-                    android:orientation="vertical" android:background="@drawable/bg_convo_settings">
-                    <com.google.android.material.button.MaterialButton android:id="@+id/account_language"
-                        style="@style/Widget.Chat.SettingsRow"
-                        android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:text="@string/account_language" app:icon="@drawable/ic_settings_language" />
-                    <com.google.android.material.button.MaterialButton android:id="@+id/account_theme"
-                        style="@style/Widget.Chat.SettingsRow"
-                        android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:text="@string/account_theme" app:icon="@drawable/ic_settings_theme" />
-                </LinearLayout>
-                <com.google.android.material.button.MaterialButton android:id="@+id/account_sign_out"
-                    style="@style/Widget.Chat.SettingsRow"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_12" android:gravity="center"
-                    android:text="@string/account_sign_out" android:textColor="?attr/colorError" />
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>

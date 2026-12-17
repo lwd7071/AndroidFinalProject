@@ -67,6 +67,11 @@
                         android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" />
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/account_forgot_password"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="end" android:minHeight="48dp" android:visibility="gone"
+                android:textColor="@color/convo_accent" />
             <TextView android:id="@+id/account_status" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite" android:textColor="?attr/colorError" android:visibility="gone" />
             <ProgressBar android:id="@+id/account_progress" style="?android:attr/progressBarStyleSmall"

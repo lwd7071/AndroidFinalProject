@@ -13,7 +13,11 @@ import vn.edu.lwd7071.androidfinalproject.data.repository.ResultCallback;
 import vn.edu.lwd7071.androidfinalproject.model.User;
 
 public final class AccountViewModel extends ViewModel {
-    record State(boolean busy, String error, boolean close, User match, List<User> results) {}
+    record State(boolean busy, String error, boolean close, User match, List<User> results, int notice) {
+        State(boolean busy, String error, boolean close, User match, List<User> results) {
+            this(busy, error, close, match, results, 0);
+        }
+    }
     private final MutableLiveData<State> state = new MutableLiveData<>(empty());
     private String loginPassword = "";
 
@@ -47,6 +51,10 @@ public final class AccountViewModel extends ViewModel {
         });
     }
     <T> void perform(Consumer<ResultCallback<T>> operation, boolean close, boolean showMatch) {
+        perform(operation, close, showMatch, 0);
+    }
+
+    <T> void perform(Consumer<ResultCallback<T>> operation, boolean close, boolean showMatch, int notice) {
         State previous = state.getValue();
         if (previous.busy()) return;
         User match = showMatch ? null : previous.match();
@@ -57,7 +65,7 @@ public final class AccountViewModel extends ViewModel {
                 state.setValue(new State(false, error.code(), false, match, results));
             } else {
                 Object value = ((ApiResult.Success<?>) result).value();
-                state.setValue(new State(false, null, close, showMatch ? (User) value : match, results));
+                state.setValue(new State(false, null, close, showMatch ? (User) value : match, results, notice));
             }
         });
     }

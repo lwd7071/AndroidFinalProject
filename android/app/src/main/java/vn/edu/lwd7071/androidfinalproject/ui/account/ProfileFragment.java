@@ -7,14 +7,18 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
+import com.google.android.material.snackbar.Snackbar;
+
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
+import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
 import vn.edu.lwd7071.androidfinalproject.data.repository.FirebaseAccounts;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentProfileBinding;
 
 public final class ProfileFragment extends Fragment {
     private FragmentProfileBinding binding;
+    private FirebaseAccounts accounts;
 
     public ProfileFragment() { super(R.layout.fragment_profile); }
 
@@ -31,7 +35,27 @@ public final class ProfileFragment extends Fragment {
             binding.profileStatus.setVisibility(View.VISIBLE);
             return;
         }
-        FirebaseAccounts accounts = repo;
+        accounts = repo;
+        FragmentProfileBinding profile = binding;
+        renderEmailVerification();
+        profile.accountResendVerification.setOnClickListener(v -> {
+            v.setEnabled(false);
+            accounts.resendEmailVerification(result -> {
+                if (binding != profile) return;
+                v.setEnabled(true);
+                renderEmailVerification();
+                if (result instanceof ApiResult.Success<Boolean> success && !success.value()) return;
+                int message = R.string.account_verification_sent;
+                if (result instanceof ApiResult.Failure<?> error) {
+                    message = switch (error.code()) {
+                        case "ERROR_NETWORK_REQUEST_FAILED" -> R.string.account_network;
+                        case "ERROR_TOO_MANY_REQUESTS" -> R.string.account_rate_limited;
+                        default -> R.string.account_verification_send_error;
+                    };
+                }
+                Snackbar.make(profile.getRoot(), message, Snackbar.LENGTH_LONG).show();
+            });
+        });
 
         var chat = container.chat();
         binding.accountSavedMessages.setVisibility(chat != null ? View.VISIBLE : View.GONE);
@@ -52,18 +76,8 @@ public final class ProfileFragment extends Fragment {
                 }
             });
         });
-        binding.accountSecondary.setVisibility(accounts.canChangePassword() ? View.VISIBLE : View.GONE);
         binding.accountPrimary.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.editProfileFragment));
-        binding.accountSecondary.setOnClickListener(v -> {
-            var manager = getChildFragmentManager();
-            if (manager.findFragmentByTag("change-password") == null) {
-                new ChangePasswordDialog().showNow(manager, "change-password");
-            }
-        });
-        binding.accountLanguage.setOnClickListener(v -> AccountUiActions.chooseLanguage(this));
-        binding.accountTheme.setOnClickListener(v -> AccountUiActions.chooseTheme(this));
-        binding.accountSignOut.setOnClickListener(v -> AccountUiActions.confirmSignOut(this, accounts));
         accounts.observeSelf().observe(getViewLifecycleOwner(), user -> {
             if (user == null || binding == null) return;
             vn.edu.lwd7071.androidfinalproject.ui.AvatarImage.bind(binding.profileAvatar, user.avatarUrl());
@@ -75,8 +89,26 @@ public final class ProfileFragment extends Fragment {
         });
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        if (accounts == null || !accounts.canChangePassword() || accounts.isEmailVerified()) return;
+        FragmentProfileBinding profile = binding;
+        accounts.refreshEmailVerification(result -> {
+            if (binding == profile) renderEmailVerification();
+        });
+    }
+
+    private void renderEmailVerification() {
+        boolean hasPassword = accounts.canChangePassword();
+        boolean verified = accounts.isEmailVerified();
+        binding.profileEmailVerification.setText(verified ? R.string.account_email_verified : R.string.account_email_unverified);
+        binding.profileEmailVerification.setVisibility(hasPassword ? View.VISIBLE : View.GONE);
+        binding.accountResendVerification.setVisibility(hasPassword && !verified ? View.VISIBLE : View.GONE);
+    }
+
     @Override public void onDestroyView() {
         binding = null;
+        accounts = null;
         super.onDestroyView();
     }
 }

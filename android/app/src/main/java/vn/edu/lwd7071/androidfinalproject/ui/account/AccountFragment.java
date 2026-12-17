@@ -85,7 +85,7 @@ public final class AccountFragment extends Fragment {
         NavController nav = NavHostFragment.findNavController(this);
         screen = nav.getCurrentDestination().getId();
         vm = new ViewModelProvider(this).get(AccountViewModel.class);
-        if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
+        if (screen == R.id.loginFragment || screen == R.id.registerFragment || screen == R.id.resetPasswordFragment) {
             applyAuthAppearance(screen == R.id.registerFragment);
         } else if (screen == R.id.editProfileFragment || screen == R.id.completeProfileFragment) {
             applyProfileAppearance(screen == R.id.completeProfileFragment);
@@ -107,6 +107,23 @@ public final class AccountFragment extends Fragment {
             action(binding.accountPrimary, R.string.account_retry, repo::retrySession);
             action(binding.accountSecondary, R.string.account_sign_out,
                     () -> AccountUiActions.signOut(requireContext(), repo));
+        } else if (screen == R.id.resetPasswordFragment) {
+            show(binding.fieldEmail, true);
+            if (saved == null) binding.inputEmail.setText(AccountFragmentArgs.fromBundle(requireArguments()).getEmail());
+            binding.inputEmail.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            binding.inputEmail.setOnEditorActionListener((v, id, event) -> {
+                if (id != EditorInfo.IME_ACTION_DONE) return false;
+                if (binding.accountPrimary.isEnabled()) binding.accountPrimary.performClick();
+                return true;
+            });
+            action(binding.accountPrimary, R.string.account_send_reset_link, () -> {
+                String email = text(binding.fieldEmail);
+                if (validate(binding.fieldEmail, Validators.isValidEmail(email), R.string.account_invalid_email)) {
+                    vm.<Void>perform(cb -> repo.requestPasswordReset(email, cb), false, false,
+                            R.string.account_reset_requested);
+                }
+            });
+            action(binding.accountSecondary, R.string.login_title, nav::popBackStack);
         } else if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
             boolean register = screen == R.id.registerFragment;
             show(binding.fieldEmail, true);
@@ -121,7 +138,9 @@ public final class AccountFragment extends Fragment {
                 if (register) {
                     if (!profileValid()) return;
                     vm.<User>perform(cb -> repo.register(email, password, text(binding.fieldName), text(binding.fieldPhone), cb), false, false);
-                } else vm.<User>perform(cb -> repo.signIn(email, password, cb), false, false);
+                } else {
+                    vm.<User>perform(cb -> repo.signIn(email, password, cb), false, false);
+                }
             });
             if (register) {
                 action(binding.accountSecondary, R.string.auth_switch_to_login, () -> {
@@ -130,6 +149,12 @@ public final class AccountFragment extends Fragment {
             } else {
                 action(binding.accountSecondary, R.string.auth_switch_to_register,
                         () -> nav.navigate(R.id.registerFragment));
+                show(binding.accountForgotPassword, true);
+                action(binding.accountForgotPassword, R.string.account_forgot_password, () -> {
+                    String email = text(binding.fieldEmail).trim();
+                    var args = new AccountFragmentArgs.Builder(Validators.isValidEmail(email) ? email : "").build();
+                    nav.navigate(R.id.resetPasswordFragment, args.toBundle());
+                });
             }
             boolean showGoogle = !register && !BuildConfig.USE_FIREBASE_EMULATORS;
             show(binding.authDivider, showGoogle);
@@ -207,7 +232,8 @@ public final class AccountFragment extends Fragment {
         binding.getRoot().setBackgroundColor(ContextCompat.getColor(context, R.color.convo_canvas));
         show(binding.loginBrand, true);
         show(binding.authSubtitle, true);
-        binding.authSubtitle.setText(register ? R.string.auth_register_subtitle : R.string.auth_login_subtitle);
+        binding.authSubtitle.setText(screen == R.id.resetPasswordFragment ? R.string.account_reset_description
+                : register ? R.string.auth_register_subtitle : R.string.auth_login_subtitle);
 
         var outline = AppCompatResources.getColorStateList(context, R.color.convo_login_outline);
         var hint = AppCompatResources.getColorStateList(context, R.color.convo_login_hint);
@@ -408,12 +434,16 @@ public final class AccountFragment extends Fragment {
         show(binding.accountProgress, state.busy());
         updatePrimary(state.busy());
         binding.accountSecondary.setEnabled(!state.busy());
+        binding.accountForgotPassword.setEnabled(!state.busy());
         binding.accountGoogle.setEnabled(!state.busy());
         binding.searchByName.setEnabled(!state.busy());
         binding.accountResults.setEnabled(!state.busy());
         for (TextInputLayout input : new TextInputLayout[]{binding.fieldName, binding.fieldEmail,
                 binding.fieldPhone, binding.fieldPassword, binding.fieldNewPassword}) input.setEnabled(!state.busy());
-        status(0);
+        status(state.notice());
+        binding.accountStatus.setTextColor(state.notice() != 0
+                ? ContextCompat.getColor(requireContext(), R.color.convo_secondary)
+                : MaterialColors.getColor(binding.accountStatus, androidx.appcompat.R.attr.colorError));
         if (state.error() != null) showError(state.error());
         if (screen == R.id.addContactFragment) {
             User match = state.match();
@@ -466,6 +496,7 @@ public final class AccountFragment extends Fragment {
                             && s.length() > 0 && s.toString().trim().isEmpty())
                         field.setError(getString(R.string.account_invalid_name));
                     if (screen == R.id.addContactFragment && !vm.state().getValue().busy()) vm.clear();
+                    if (screen == R.id.resetPasswordFragment && vm.state().getValue().notice() != 0) vm.clear();
                     updatePrimary(vm.state().getValue().busy());
                 }
                 @Override public void afterTextChanged(android.text.Editable s) {}
@@ -484,6 +515,7 @@ public final class AccountFragment extends Fragment {
         if (screen == R.id.loginFragment || screen == R.id.registerFragment) {
             required = present(binding.fieldEmail) && binding.inputPassword.length() > 0;
         }
+        if (screen == R.id.resetPasswordFragment) required = present(binding.fieldEmail);
         if (screen == R.id.registerFragment || screen == R.id.editProfileFragment || screen == R.id.completeProfileFragment) {
             required &= present(binding.fieldName) && present(binding.fieldPhone);
         }
