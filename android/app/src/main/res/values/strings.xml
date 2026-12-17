@@ -317,4 +317,6 @@
     <string name="chat_info_updated">Updated.</string>
     <string name="chat_search_hint">Keyword to search</string>
     <string name="chat_search_empty">Enter a keyword to jump straight to a message.</string>
+    <string name="chat_appearance_theme_label">Color theme</string>
+    <string name="chat_appearance_preview_incoming">Hey, how does this look?</string>
 </resources>
