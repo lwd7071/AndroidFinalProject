@@ -20,6 +20,15 @@ final class ChatAppearanceDialog {
     private static final List<String> WALLPAPERS = java.util.Arrays.asList("DEFAULT", "SOLID", "PATTERN", "PHOTO");
 
     static void show(ChatFragment fragment, ConversationEntity room, boolean admin) {
+        show(fragment, fragment.model().repository(), room, admin, fragment::pickWallpaper);
+    }
+
+    static void show(
+            androidx.fragment.app.Fragment fragment,
+            vn.edu.lwd7071.androidfinalproject.data.repository.ChatRepository repository,
+            ConversationEntity room,
+            boolean admin,
+            java.util.function.Consumer<java.util.function.Consumer<android.net.Uri>> wallpaperPicker) {
         var context = fragment.requireContext();
         var current = room.appearance();
         int padding = context.getResources().getDimensionPixelSize(R.dimen.spacing_12);
@@ -83,7 +92,7 @@ final class ChatAppearanceDialog {
             var pick = new com.google.android.material.button.MaterialButton(context);
             pick.setText(R.string.chat_wallpaper_pick);
             box.addView(pick);
-            pick.setOnClickListener(v -> fragment.pickWallpaper(uri -> {
+            pick.setOnClickListener(v -> wallpaperPicker.accept(uri -> {
                 pick.setEnabled(false);
                 var container = ((vn.edu.lwd7071.androidfinalproject.ChatApplication)
                         context.getApplicationContext()).container();
@@ -124,7 +133,6 @@ final class ChatAppearanceDialog {
                 }
                 apply.setEnabled(false);
                 error.setVisibility(View.GONE);
-                var repository = fragment.model().repository();
                 java.util.function.Consumer<String> commit = assetId -> {
                     if (!dialog.isShowing()) return;
                     repository.changeAppearance(room.id(), preset, mode, access, assetId,

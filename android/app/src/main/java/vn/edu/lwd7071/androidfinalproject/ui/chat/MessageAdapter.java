@@ -101,17 +101,31 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
                 android.text.format.DateUtils.FORMAT_SHOW_DATE));
         int side = system ? Gravity.CENTER_HORIZONTAL : message.outgoing() ? Gravity.END : Gravity.START;
         b.getRoot().setGravity(side);
-        b.chatBubble.setBackgroundResource(message.outgoing() ? R.drawable.bg_message_outgoing
-                : R.drawable.bg_message_incoming);
-        b.chatBubble.setTextColor(MaterialColors.getColor(b.chatBubble, message.outgoing()
-                ? com.google.android.material.R.attr.colorOnPrimaryContainer
-                : com.google.android.material.R.attr.colorOnSurfaceVariant));
-        b.chatBubble.setBackgroundTintList(colors == null || system ? null
-                : android.content.res.ColorStateList.valueOf(message.outgoing() ? colors.outgoing() : colors.incoming()));
-        if (colors != null && !system) b.chatBubble.setTextColor(colors.text());
-        int horizontal = context.getResources().getDimensionPixelSize(R.dimen.chat_bubble_padding_horizontal);
         int vertical = context.getResources().getDimensionPixelSize(R.dimen.chat_bubble_padding_vertical);
-        b.chatBubble.setPadding(horizontal, vertical, horizontal, vertical);
+        if (system) {
+            // Pill nhỏ gọn căn giữa cho tin nhắn hệ thống.
+            b.chatBubble.setBackgroundResource(R.drawable.bg_chat_system_pill);
+            b.chatBubble.setBackgroundTintList(null);
+            b.chatBubble.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.convo_secondary));
+            b.chatBubble.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+            b.chatBubble.setGravity(Gravity.CENTER);
+            int sysH = context.getResources().getDimensionPixelSize(R.dimen.spacing_12);
+            int sysV = Math.round(5 * context.getResources().getDisplayMetrics().density);
+            b.chatBubble.setPadding(sysH, sysV, sysH, sysV);
+        } else {
+            b.chatBubble.setBackgroundResource(message.outgoing() ? R.drawable.bg_message_outgoing
+                    : R.drawable.bg_message_incoming);
+            b.chatBubble.setTextColor(MaterialColors.getColor(b.chatBubble, message.outgoing()
+                    ? com.google.android.material.R.attr.colorOnPrimaryContainer
+                    : com.google.android.material.R.attr.colorOnSurfaceVariant));
+            b.chatBubble.setBackgroundTintList(colors == null ? null
+                    : android.content.res.ColorStateList.valueOf(message.outgoing() ? colors.outgoing() : colors.incoming()));
+            if (colors != null) b.chatBubble.setTextColor(colors.text());
+            b.chatBubble.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f);
+            b.chatBubble.setGravity(Gravity.START);
+            int horizontal = context.getResources().getDimensionPixelSize(R.dimen.chat_bubble_padding_horizontal);
+            b.chatBubble.setPadding(horizontal, vertical, horizontal, vertical);
+        }
         if (system) b.chatBubble.setText(context.getString(R.string.chat_appearance_event, message.systemActor()));
         else if (message.unsentAt() != null) b.chatBubble.setText(R.string.chat_unsent);
         else if (message.editedAt() != null) {

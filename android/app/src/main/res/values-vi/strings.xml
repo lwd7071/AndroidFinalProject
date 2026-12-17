@@ -297,4 +297,20 @@
     <string name="active_device_revoke">Gỡ bỏ</string>
     <string name="active_device_revoke_confirm">Ngừng nhận thông báo và gỡ %1$s khỏi danh sách thiết bị?</string>
     <string name="active_device_revoked">Đã gỡ thiết bị.</string>
+    <string name="chat_info_section_customize">Tùy chỉnh</string>
+    <string name="chat_info_section_group">Nhóm &amp; thành viên</string>
+    <string name="chat_info_section_privacy">Quyền riêng tư &amp; dữ liệu</string>
+    <string name="chat_info_direct_subtitle">Trò chuyện trực tiếp</string>
+    <string name="chat_info_group_subtitle">Nhóm trò chuyện</string>
+    <string name="chat_info_quick_profile">Trang cá nhân</string>
+    <string name="chat_info_quick_members">Thành viên</string>
+    <string name="chat_info_quick_search">Tìm kiếm</string>
+    <string name="chat_info_quick_theme">Giao diện</string>
+    <string name="chat_info_quick_mute">Thông báo</string>
+    <string name="chat_info_quick_muted">Đã tắt</string>
+    <string name="chat_info_pinned_count">Tin nhắn đã ghim (%1$d)</string>
+    <string name="chat_info_no_pinned">Chưa có tin nhắn nào được ghim</string>
+    <string name="chat_info_muted_on">Đang tắt thông báo</string>
+    <string name="chat_info_manage_group">Quản lý nhóm &amp; thành viên</string>
+    <string name="chat_info_updated">Đã cập nhật.</string>
 </resources>

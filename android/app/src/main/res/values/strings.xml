@@ -299,4 +299,20 @@
     <string name="active_device_revoke">Remove</string>
     <string name="active_device_revoke_confirm">Stop notifications and remove %1$s from active devices?</string>
     <string name="active_device_revoked">Device removed.</string>
+    <string name="chat_info_section_customize">Customization</string>
+    <string name="chat_info_section_group">Group &amp; members</string>
+    <string name="chat_info_section_privacy">Privacy &amp; actions</string>
+    <string name="chat_info_direct_subtitle">Direct conversation</string>
+    <string name="chat_info_group_subtitle">Group conversation</string>
+    <string name="chat_info_quick_profile">Profile</string>
+    <string name="chat_info_quick_members">Members</string>
+    <string name="chat_info_quick_search">Search</string>
+    <string name="chat_info_quick_theme">Theme</string>
+    <string name="chat_info_quick_mute">Mute</string>
+    <string name="chat_info_quick_muted">Muted</string>
+    <string name="chat_info_pinned_count">Pinned messages (%1$d)</string>
+    <string name="chat_info_no_pinned">No pinned messages yet</string>
+    <string name="chat_info_muted_on">Notifications muted</string>
+    <string name="chat_info_manage_group">Manage group &amp; members</string>
+    <string name="chat_info_updated">Updated.</string>
 </resources>

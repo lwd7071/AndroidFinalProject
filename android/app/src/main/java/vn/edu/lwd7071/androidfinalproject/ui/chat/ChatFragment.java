@@ -31,6 +31,8 @@ import vn.edu.lwd7071.androidfinalproject.databinding.FragmentChatBinding;
 public final class ChatFragment extends Fragment {
     private FragmentChatBinding binding;
     private ChatViewModel model;
+    private com.google.android.material.appbar.MaterialToolbar toolbar;
+    private boolean embedded;
     private String restoreAnchor;
     private int restoreOffset;
     private vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity room;
@@ -474,15 +476,49 @@ public final class ChatFragment extends Fragment {
         }
         binding = FragmentChatBinding.bind(view);
         String id = conversationId();
-        boolean embedded = getParentFragment() instanceof vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment;
+        embedded = getParentFragment() instanceof vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment;
+        binding.chatPaneHeader.setVisibility(embedded ? View.VISIBLE : View.GONE);
         binding.chatPaneTitle.setVisibility(embedded ? View.VISIBLE : View.GONE);
-        binding.chatGroupInfo.setVisibility(BuildConfig.DEMO_INBOX && id.startsWith("demo-group")
-                ? View.VISIBLE : View.GONE);
-        if (!BuildConfig.DEMO_INBOX) binding.chatGroupInfo.setText(R.string.chat_info);
-        binding.chatGroupInfo.setOnClickListener(v -> {
-            if (BuildConfig.DEMO_INBOX) openGroupInfo();
-            else showConversationInfo();
-        });
+        if (embedded) {
+            // Gắn ID chat_group_info cho nút header tablet để giữ tương thích test 2 cột.
+            binding.chatPaneInfo.setId(R.id.chat_group_info);
+            binding.chatPaneInfo.setVisibility(BuildConfig.DEMO_INBOX && id.startsWith("demo-group")
+                    ? View.VISIBLE : View.GONE);
+            binding.chatPaneInfo.setOnClickListener(v -> openConversationDetails());
+            binding.chatPaneSearch.setOnClickListener(v -> ChatSearchDialog.show(this, id));
+        } else {
+            View toolbarView = requireActivity().findViewById(R.id.toolbar);
+            toolbar = toolbarView instanceof com.google.android.material.appbar.MaterialToolbar
+                    ? (com.google.android.material.appbar.MaterialToolbar) toolbarView : null;
+            if (toolbar != null) {
+                toolbar.getMenu().clear();
+                toolbar.inflateMenu(R.menu.chat_toolbar);
+                toolbar.setOnMenuItemClickListener(item -> {
+                    int itemId = item.getItemId();
+                    if (itemId == R.id.chat_search) {
+                        ChatSearchDialog.show(this, id);
+                        return true;
+                    }
+                    if (itemId == R.id.chat_group_info) {
+                        openConversationDetails();
+                        return true;
+                    }
+                    return false;
+                });
+                updateToolbarActions(false, BuildConfig.DEMO_INBOX && id.startsWith("demo-group"));
+            }
+        }
+        getParentFragmentManager().setFragmentResultListener(
+                ConversationInfoFragment.RESULT_KEY, getViewLifecycleOwner(), (key, bundle) -> {
+                    if (binding == null) return;
+                    String action = bundle.getString(ConversationInfoFragment.RESULT_ACTION);
+                    if (ConversationInfoFragment.ACTION_SEARCH.equals(action)) {
+                        ChatSearchDialog.show(this, id);
+                    } else if (ConversationInfoFragment.ACTION_JUMP.equals(action)) {
+                        String messageId = bundle.getString(ConversationInfoFragment.RESULT_MESSAGE_ID);
+                        if (messageId != null && model != null) model.jumpTo(messageId);
+                    }
+                });
         var app = (ChatApplication) requireActivity().getApplication();
         var factory = ViewModelProvider.Factory.from(new ViewModelInitializer<>(ChatViewModel.class,
                 extras -> new ChatViewModel(id, BuildConfig.DEMO_INBOX,
@@ -562,11 +598,6 @@ public final class ChatFragment extends Fragment {
                 refreshPhotoWallpaper();
                 adapter.setAppearance("DEFAULT".equals(appearance.preset()) ? null : palette);
                 updateAppearanceButton();
-            });
-            binding.chatSearch.setOnClickListener(v -> ChatSearchDialog.show(this, id));
-            binding.chatAppearance.setOnClickListener(v -> {
-                var current = room;
-                if (current != null) ChatAppearanceDialog.show(this, current, groupAdmin);
             });
         }
         model.jumpTarget().observe(getViewLifecycleOwner(), idToFind -> revealJump(adapter, layout));
@@ -769,6 +800,15 @@ public final class ChatFragment extends Fragment {
                 new vn.edu.lwd7071.androidfinalproject.ui.group.GroupInfoFragmentArgs.Builder(conversationId()).build().toBundle());
     }
 
+    private void openConversationDetails() {
+        if (BuildConfig.DEMO_INBOX) {
+            openGroupInfo();
+            return;
+        }
+        androidx.navigation.fragment.NavHostFragment.findNavController(this).navigate(R.id.chatInfoFragment,
+                new ConversationInfoFragmentArgs.Builder(conversationId()).build().toBundle());
+    }
+
     private void showConversationInfo() {
         var current = room;
         if (current == null) return;
@@ -849,12 +889,22 @@ public final class ChatFragment extends Fragment {
     }
 
     private void updateAppearanceButton() {
-        boolean editable = room != null && room.isRemoteCreated()
-                && (!"ADMINS".equals(room.appearance().policy()) || groupAdmin);
-        binding.chatAppearance.setVisibility(editable ? View.VISIBLE : View.GONE);
         boolean ready = room != null && room.isRemoteCreated();
-        binding.chatSearch.setVisibility(ready ? View.VISIBLE : View.GONE);
-        if (!BuildConfig.DEMO_INBOX) binding.chatGroupInfo.setVisibility(ready ? View.VISIBLE : View.GONE);
+        boolean infoVisible = BuildConfig.DEMO_INBOX ? conversationId().startsWith("demo-group") : ready;
+        if (embedded) {
+            binding.chatPaneSearch.setVisibility(ready ? View.VISIBLE : View.GONE);
+            binding.chatPaneInfo.setVisibility(infoVisible ? View.VISIBLE : View.GONE);
+        } else {
+            updateToolbarActions(ready, infoVisible);
+        }
+    }
+
+    private void updateToolbarActions(boolean searchVisible, boolean infoVisible) {
+        if (toolbar == null) return;
+        var searchItem = toolbar.getMenu().findItem(R.id.chat_search);
+        if (searchItem != null) searchItem.setVisible(searchVisible);
+        var infoItem = toolbar.getMenu().findItem(R.id.chat_group_info);
+        if (infoItem != null) infoItem.setVisible(infoVisible);
     }
 
     ChatViewModel model() { return model; }
@@ -1000,6 +1050,11 @@ public final class ChatFragment extends Fragment {
             locationRequest = null;
         }
         clearPresence();
+        if (toolbar != null) {
+            toolbar.getMenu().clear();
+            toolbar.setOnMenuItemClickListener(null);
+            toolbar = null;
+        }
         photoResult = null;
         if (swipeHelper != null) swipeHelper.attachToRecyclerView(null);
         swipeHelper = null;

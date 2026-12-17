@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/convo_canvas"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:paddingBottom="@dimen/spacing_24">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/screen_margin_horizontal"
+            android:paddingTop="@dimen/spacing_16"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintWidth_max="480dp">
+
+            <!-- Hero: Avatar + Tên + Trạng thái -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="@dimen/avatar_size_large"
+                    android:layout_height="@dimen/avatar_size_large">
+
+                    <ImageView
+                        android:id="@+id/info_avatar"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/avatar_default" />
+
+                    <ImageView
+                        android:id="@+id/info_group_avatar"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_attach_icon"
+                        android:importantForAccessibility="no"
+                        android:padding="20dp"
+                        android:scaleType="centerInside"
+                        android:visibility="gone"
+                        app:srcCompat="@drawable/ic_convo_create_group"
+                        app:tint="?attr/colorOnPrimaryContainer" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/info_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_12"
+                    android:accessibilityHeading="true"
+                    android:gravity="center"
+                    android:textAppearance="@style/TextAppearance.Chat.CompactHeading"
+                    android:textColor="@color/convo_text" />
+
+                <TextView
+                    android:id="@+id/info_subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_4"
+                    android:gravity="center"
+                    android:textColor="@color/convo_secondary"
+                    android:textSize="@dimen/compact_meta" />
+            </LinearLayout>
+
+            <!-- Hàng nút hành động nhanh kiểu Messenger -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_20"
+                android:baselineAligned="false"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/quick_primary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingVertical="@dimen/spacing_4">
+
+                    <ImageView
+                        android:id="@+id/quick_primary_icon"
+                        android:layout_width="@dimen/touch_target_min"
+                        android:layout_height="@dimen/touch_target_min"
+                        android:background="@drawable/bg_chat_info_quick_action"
+                        android:importantForAccessibility="no"
+                        android:padding="12dp"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_profile"
+                        app:tint="@color/convo_text" />
+
+                    <TextView
+                        android:id="@+id/quick_primary_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_8"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text="@string/chat_info_quick_profile"
+                        android:textColor="@color/convo_secondary"
+                        android:textSize="@dimen/compact_meta" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/quick_search"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingVertical="@dimen/spacing_4">
+
+                    <ImageView
+                        android:layout_width="@dimen/touch_target_min"
+                        android:layout_height="@dimen/touch_target_min"
+                        android:background="@drawable/bg_chat_info_quick_action"
+                        android:importantForAccessibility="no"
+                        android:padding="12dp"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_convo_search"
+                        app:tint="@color/convo_text" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_8"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text="@string/chat_info_quick_search"
+                        android:textColor="@color/convo_secondary"
+                        android:textSize="@dimen/compact_meta" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/quick_theme"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingVertical="@dimen/spacing_4">
+
+                    <ImageView
+                        android:layout_width="@dimen/touch_target_min"
+                        android:layout_height="@dimen/touch_target_min"
+                        android:background="@drawable/bg_chat_info_quick_action"
+                        android:importantForAccessibility="no"
+                        android:padding="12dp"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_chat_palette"
+                        app:tint="@color/convo_accent" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_8"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text="@string/chat_info_quick_theme"
+                        android:textColor="@color/convo_secondary"
+                        android:textSize="@dimen/compact_meta" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/quick_mute"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingVertical="@dimen/spacing_4">
+
+                    <ImageView
+                        android:id="@+id/quick_mute_icon"
+                        android:layout_width="@dimen/touch_target_min"
+                        android:layout_height="@dimen/touch_target_min"
+                        android:background="@drawable/bg_chat_info_quick_action"
+                        android:importantForAccessibility="no"
+                        android:padding="12dp"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_settings_notifications"
+                        app:tint="@color/convo_text" />
+
+                    <TextView
+                        android:id="@+id/quick_mute_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_8"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text="@string/chat_info_quick_mute"
+                        android:textColor="@color/convo_secondary"
+                        android:textSize="@dimen/compact_meta" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Nhóm 1: Tùy chỉnh -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_24"
+                android:accessibilityHeading="true"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="@dimen/spacing_12"
+                android:text="@string/chat_info_section_customize"
+                android:textColor="@color/convo_secondary"
+                android:textSize="@dimen/compact_meta" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_8"
+                android:background="@drawable/bg_convo_settings"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/spacing_4">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/row_appearance"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/chat_appearance"
+                    app:icon="@drawable/ic_chat_palette" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/row_pinned"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/chat_pinned"
+                    app:icon="@drawable/ic_chat_pin" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/row_poll"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/poll_create"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_chat_poll" />
+            </LinearLayout>
+
+            <!-- Nhóm 2: Nhóm & thành viên (chỉ hiện với chat nhóm) -->
+            <TextView
+                android:id="@+id/section_group_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_20"
+                android:accessibilityHeading="true"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="@dimen/spacing_12"
+                android:text="@string/chat_info_section_group"
+                android:textColor="@color/convo_secondary"
+                android:textSize="@dimen/compact_meta"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/section_group_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_8"
+                android:background="@drawable/bg_convo_settings"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/spacing_4"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/row_group_manage"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/chat_info_manage_group"
+                    app:icon="@drawable/ic_contacts" />
+            </LinearLayout>
+
+            <!-- Nhóm 3: Quyền riêng tư & dữ liệu -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_20"
+                android:accessibilityHeading="true"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="@dimen/spacing_12"
+                android:text="@string/chat_info_section_privacy"
+                android:textColor="@color/convo_secondary"
+                android:textSize="@dimen/compact_meta" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_8"
+                android:background="@drawable/bg_convo_settings"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/spacing_4">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/row_mute"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/inbox_mute"
+                    app:icon="@drawable/ic_settings_notifications" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/row_archive"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/inbox_archive"
+                    app:icon="@drawable/ic_chat_archive" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/row_hide_history"
+                    style="@style/Widget.Chat.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:text="@string/chat_hide_history"
+                    android:textColor="?attr/colorError"
+                    app:icon="@drawable/ic_chat_trash"
+                    app:iconTint="?attr/colorError" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</ScrollView>
