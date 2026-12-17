@@ -946,6 +946,12 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         });
     }
 
+    private volatile boolean sendReadReceipts = true;
+
+    public void setSendReadReceipts(boolean enabled) {
+        this.sendReadReceipts = enabled;
+    }
+
     @Override public void markAsRead(String id, String visibleClientId, ResultCallback<Void> callback) {
         Session owner = session;
         sync.execute(() -> {
@@ -965,7 +971,10 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     return row;
                 });
                 if (seen != null && current(owner)) {
-                    Position mark = remote.markRead(id, owner.uid(), seen);
+                    // Only publish read receipt to Firestore if privacy setting allows it.
+                    Position mark = sendReadReceipts
+                            ? remote.markRead(id, owner.uid(), seen)
+                            : position(seen);
                     onDisk(() -> {
                         if (!current(owner) || db.conversations().find(id) == null) return null;
                         db.runInTransaction(() -> {

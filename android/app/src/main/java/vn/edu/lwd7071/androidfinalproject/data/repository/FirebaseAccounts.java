@@ -9,6 +9,8 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.FirebaseNetworkException;
+import com.google.firebase.FirebaseTooManyRequestsException;
 import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
@@ -63,6 +65,12 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
     private boolean initialized;
     private String activeUid;
     private RegistrationDraft registrationDraft;
+    private final MutableLiveData<Boolean> registrationEmailSent = new MutableLiveData<>();
+    private java.util.function.BiConsumer<String, ResultCallback<List<User>>> nameSearchDelegate;
+
+    public void setNameSearchDelegate(java.util.function.BiConsumer<String, ResultCallback<List<User>>> delegate) {
+        this.nameSearchDelegate = delegate;
+    }
 
     public record RegistrationDraft(String uid, String name, String phone) {}
 
@@ -238,6 +246,70 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         authenticate(() -> auth.signInWithEmailAndPassword(email.trim(), password), cb);
     }
 
+    public void requestPasswordReset(String email, ResultCallback<Void> cb) {
+        if (!Validators.isValidEmail(email)) { fail(cb, "INVALID_EMAIL"); return; }
+        useEmailLanguage();
+        auth.sendPasswordResetEmail(email.trim()).addOnCompleteListener(result -> {
+            Exception error = result.getException();
+            if (result.isSuccessful() || (error instanceof FirebaseAuthException authError
+                    && ("ERROR_USER_NOT_FOUND".equals(authError.getErrorCode())
+                    || "ERROR_USER_DISABLED".equals(authError.getErrorCode())))) {
+                ok(cb, null);
+            } else emailFailure(cb, error);
+        });
+    }
+
+    public boolean isEmailVerified() {
+        FirebaseUser user = auth.getCurrentUser();
+        return user != null && user.isEmailVerified();
+    }
+
+    public void refreshEmailVerification(ResultCallback<Void> cb) {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null) { fail(cb, "UNAUTHENTICATED"); return; }
+        user.reload().addOnCompleteListener(result -> {
+            if (result.isSuccessful()) ok(cb, null); else emailFailure(cb, result.getException());
+        });
+    }
+
+    public void resendEmailVerification(ResultCallback<Boolean> cb) {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null || !canChangePassword()) { fail(cb, "UNAUTHENTICATED"); return; }
+        int ticket = epoch;
+        user.reload().onSuccessTask(ignored -> {
+            if (!current(ticket, user.getUid())) return Tasks.forException(new AccountError("UNAUTHENTICATED"));
+            if (isEmailVerified()) return Tasks.forResult(false);
+            return sendVerificationEmail(user).onSuccessTask(sent -> Tasks.forResult(true));
+        }).addOnCompleteListener(result -> {
+            if (result.isSuccessful()) ok(cb, result.getResult()); else emailFailure(cb, result.getException());
+        });
+    }
+
+    public LiveData<Boolean> observeRegistrationEmailSent() {
+        return registrationEmailSent;
+    }
+
+    public void clearRegistrationEmailNotice() {
+        registrationEmailSent.setValue(null);
+    }
+
+    private void useEmailLanguage() {
+        var locales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales();
+        Locale locale = locales.isEmpty() ? context.getResources().getConfiguration().getLocales().get(0) : locales.get(0);
+        auth.setLanguageCode(locale.getLanguage());
+    }
+
+    private Task<Void> sendVerificationEmail(FirebaseUser user) {
+        useEmailLanguage();
+        return user.sendEmailVerification();
+    }
+
+    private <T> void emailFailure(ResultCallback<T> cb, Exception error) {
+        if (error instanceof FirebaseNetworkException) fail(cb, "ERROR_NETWORK_REQUEST_FAILED");
+        else if (error instanceof FirebaseTooManyRequestsException) fail(cb, "ERROR_TOO_MANY_REQUESTS");
+        else failure(cb, error);
+    }
+
     public void signInWithGoogle(String idToken, ResultCallback<User> cb) {
         if (idToken == null || idToken.trim().isEmpty()) { fail(cb, "GOOGLE_SIGN_IN_FAILED"); return; }
         authenticate(() -> auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)), cb);
@@ -272,7 +344,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
             FirebaseUser user = created.getResult().getUser();
             registrationDraft = new RegistrationDraft(user.getUid(), name.trim(), normalized);
             createProfile(user.getUid(), name.trim(), normalized).addOnCompleteListener(result -> {
-                if (result.isSuccessful()) { authBusy = false; openSession(once(cb)); return; }
+                if (result.isSuccessful()) { finishRegistration(user, cb); return; }
                 Exception error = result.getException();
                 // Only roll back a definitive conflict, never an uncertain commit after network loss.
                 AccountError known = accountError(error);
@@ -292,6 +364,15 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
                     failure(cb, error);
                 }
             });
+        });
+    }
+
+    private void finishRegistration(FirebaseUser user, ResultCallback<User> cb) {
+        authBusy = false;
+        openSession(once(cb));
+        int ticket = epoch;
+        sendVerificationEmail(user).addOnCompleteListener(result -> {
+            if (current(ticket, user.getUid())) registrationEmailSent.setValue(result.isSuccessful());
         });
     }
 
@@ -341,6 +422,10 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         authBusy = true;
         int ticket = epoch;
         createProfile(owner, name.trim(), normalized).addOnCompleteListener(result -> {
+            if (current(ticket, owner) && result.isSuccessful() && canChangePassword() && !isEmailVerified()) {
+                finishRegistration(auth.getCurrentUser(), cb);
+                return;
+            }
             authBusy = false;
             if (!current(ticket, owner)) return;
             if (result.isSuccessful()) openSession(once(cb)); else failure(cb, result.getException());
@@ -370,6 +455,7 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
         if (authBusy || cleaning) { fail(cb, "BUSY"); return; }
         cleaning = true;
         registrationDraft = null;
+        clearRegistrationEmailNotice();
         ++epoch;
         detach();
         session.setValue(SessionState.CHECKING_PROFILE);
@@ -440,20 +526,15 @@ public final class FirebaseAccounts implements AuthRepository, UserRepository {
 
     @Override public void searchByNamePrefix(String query, ResultCallback<List<User>> cb) {
         String owner = uid();
-        int ticket = epoch;
         if (owner == null || session.getValue() != SessionState.READY) { fail(cb, "UNAUTHENTICATED"); return; }
-        String key = query.trim().toLowerCase(Locale.ROOT);
+        String key = query.trim();
         if (key.isEmpty()) { ok(cb, Collections.emptyList()); return; }
-        firestore.collection("users").orderBy("displayNameLower").startAt(key).endAt(key + "\uf8ff")
-                .limit(30).get(Source.SERVER).addOnCompleteListener(task -> {
-            if (!current(ticket, owner)) return;
-            if (!task.isSuccessful()) { failure(cb, task.getException()); return; }
-            List<User> users = new ArrayList<>();
-            for (var doc : task.getResult()) {
-                if (!owner.equals(doc.getId())) users.add(read(doc, null));
-            }
-            ok(cb, users);
-        });
+        if (nameSearchDelegate != null) {
+            // Route name search through /api/user-search because Firestore Rules block public users list.
+            nameSearchDelegate.accept(key, cb);
+            return;
+        }
+        fail(cb, "SEARCH_UNAVAILABLE");
     }
 
     @Override public void addContact(String target, ResultCallback<Void> cb) {

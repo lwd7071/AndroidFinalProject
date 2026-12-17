@@ -15,13 +15,23 @@ public final class PresenceRepository {
 
     private final FirebaseAuth auth;
     private final FirebaseFirestore firestore;
+    private volatile boolean showOnlineStatus = true;
 
     public PresenceRepository(FirebaseAuth auth, FirebaseFirestore firestore) {
         this.auth = auth;
         this.firestore = firestore;
     }
 
+    public void setShowOnlineStatus(boolean enabled) {
+        this.showOnlineStatus = enabled;
+        if (!enabled) writePresence(false);
+    }
+
     public void setOnline(boolean online) {
+        writePresence(online && showOnlineStatus);
+    }
+
+    private void writePresence(boolean online) {
         var user = auth.getCurrentUser();
         if (user == null) return;
         var data = new HashMap<String, Object>();
