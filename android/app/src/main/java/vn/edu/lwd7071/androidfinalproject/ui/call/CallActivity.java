@@ -74,6 +74,7 @@ public final class CallActivity extends AppCompatActivity {
     private ImageView avatar;
     private String loadedPeer;
     private Button acceptButton;
+    private Button endButton;
     private Button muteButton;
     private Button cameraButton;
     private Button flipButton;
@@ -92,7 +93,7 @@ public final class CallActivity extends AppCompatActivity {
     private ListenerRegistration signalsListener;
     private DocumentReference callRef;
     private final FirebaseAuth.AuthStateListener authListener = auth -> {
-        if (auth.getCurrentUser() == null && !closed) finishCall("Signed out");
+        if (auth.getCurrentUser() == null && !closed) finishCall(getString(R.string.convo_call_signed_out));
     };
     private long connectedAt;
     private AudioManager audioManager;
@@ -113,7 +114,7 @@ public final class CallActivity extends AppCompatActivity {
                 try { CallApi.action("heartbeat", callId); }
                 catch (Exception error) {
                     if ("INVALID_STATE".equals(error.getMessage()) || "NOT_FOUND".equals(error.getMessage())) {
-                        main.post(() -> finishCall("Call ended"));
+                        main.post(() -> finishCall(getString(R.string.convo_call_ended)));
                     }
                 }
             });
@@ -125,7 +126,7 @@ public final class CallActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
                 if (Boolean.TRUE.equals(grants.get(Manifest.permission.RECORD_AUDIO))
                         && (!video || Boolean.TRUE.equals(grants.get(Manifest.permission.CAMERA)))) begin();
-                else finishCall("Permission denied");
+                else finishCall(getString(R.string.convo_call_permission_denied));
             });
 
     @Override protected void onCreate(@Nullable Bundle state) {
@@ -138,15 +139,15 @@ public final class CallActivity extends AppCompatActivity {
         buildScreen();
         FirebaseAuth.getInstance().addAuthStateListener(authListener);
         if (incoming) {
-            status.setText("Incoming call");
+            status.setText(R.string.convo_call_incoming);
             acceptButton.setVisibility(View.VISIBLE);
-            main.postDelayed(() -> { if (!closed && peer == null) finishCall("Missed call"); }, 45_000);
+            main.postDelayed(() -> { if (!closed && peer == null) finishCall(getString(R.string.convo_call_missed)); }, 45_000);
             if (getIntent().getBooleanExtra(ACCEPT, false)) checkPermissions();
             else listenCall();
         } else {
             main.postDelayed(() -> {
                 if (!closed && (peer == null || peer.iceConnectionState()
-                        != PeerConnection.IceConnectionState.CONNECTED)) finishCall("No answer");
+                        != PeerConnection.IceConnectionState.CONNECTED)) finishCall(getString(R.string.convo_call_no_answer));
             }, 45_000);
             checkPermissions();
         }
@@ -168,7 +169,7 @@ public final class CallActivity extends AppCompatActivity {
         status.setTextSize(22);
         status.setGravity(Gravity.CENTER);
         status.setPadding(20, 32, 20, 24);
-        status.setText("Connecting…");
+        status.setText(R.string.convo_call_connecting);
         root.addView(status);
         duration = new TextView(this);
         duration.setTextColor(0xffffffff);
@@ -197,28 +198,29 @@ public final class CallActivity extends AppCompatActivity {
         var controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
         root.addView(controls);
-        acceptButton = button(controls, "Accept", v -> checkPermissions());
+        acceptButton = button(controls, getString(R.string.convo_call_accept), v -> checkPermissions());
         acceptButton.setVisibility(View.GONE);
-        muteButton = button(controls, "Mute", v -> {
+        muteButton = button(controls, getString(R.string.convo_call_mute), v -> {
             if (audioTrack != null) {
                 boolean enabled = !audioTrack.enabled();
                 audioTrack.setEnabled(enabled);
-                muteButton.setText(enabled ? "Mute" : "Unmute");
+                muteButton.setText(enabled ? R.string.convo_call_mute : R.string.convo_call_unmute);
             }
         });
-        cameraButton = button(controls, "Camera off", v -> {
+        cameraButton = button(controls, getString(R.string.convo_call_camera_off), v -> {
             if (videoTrack != null) {
                 boolean enabled = !videoTrack.enabled();
                 videoTrack.setEnabled(enabled);
-                cameraButton.setText(enabled ? "Camera off" : "Camera on");
+                cameraButton.setText(enabled ? R.string.convo_call_camera_off : R.string.convo_call_camera_on);
             }
         });
         cameraButton.setVisibility(video ? View.VISIBLE : View.GONE);
-        flipButton = button(controls, "Flip", v -> {
+        flipButton = button(controls, getString(R.string.convo_call_flip), v -> {
             if (capturer != null) capturer.switchCamera(null);
         });
         flipButton.setVisibility(video ? View.VISIBLE : View.GONE);
-        button(controls, "Decline / End", v -> finishCall("Call ended"));
+        endButton = button(controls, getString(incoming ? R.string.convo_call_decline : R.string.convo_call_end),
+                v -> finishCall(getString(R.string.convo_call_ended)));
         setContentView(root);
     }
 
@@ -253,6 +255,7 @@ public final class CallActivity extends AppCompatActivity {
                 } else {
                     CallApi.action("answer", callId);
                     accepted = true;
+                    main.post(() -> endButton.setText(R.string.convo_call_end));
                 }
                 if (closed) {
                     CallSession.clear(callId);
@@ -317,14 +320,15 @@ public final class CallActivity extends AppCompatActivity {
                     if (closed) return;
                     if (state == PeerConnection.IceConnectionState.CONNECTED
                             || state == PeerConnection.IceConnectionState.COMPLETED) {
-                        status.setText("Connected");
+                        status.setText(R.string.convo_call_connected);
                         if (connectedAt == 0) {
                             connectedAt = android.os.SystemClock.elapsedRealtime();
                             timer.run();
                         }
                     } else if (state == PeerConnection.IceConnectionState.FAILED
-                            || state == PeerConnection.IceConnectionState.CLOSED) finishCall("Connection failed");
-                    else status.setText("Connecting…");
+                            || state == PeerConnection.IceConnectionState.CLOSED)
+                        finishCall(getString(R.string.convo_call_connection_failed));
+                    else status.setText(R.string.convo_call_connecting);
                 });
             }
             @Override public void onIceConnectionReceivingChange(boolean receiving) {}
@@ -452,9 +456,9 @@ public final class CallActivity extends AppCompatActivity {
             }
             String state = snapshot.getString("state");
             if ("DECLINED".equals(state) || "ENDED".equals(state) || "MISSED".equals(state)) {
-                finishCall("Call ended");
+                finishCall(getString(R.string.convo_call_ended));
             } else if ("ACTIVE".equals(state)) {
-                status.setText("Connecting…");
+                status.setText(R.string.convo_call_connecting);
                 if (!heartbeatStarted) {
                     heartbeatStarted = true;
                     main.postDelayed(heartbeat, 30_000);
@@ -478,11 +482,11 @@ public final class CallActivity extends AppCompatActivity {
         finish();
     }
 
-    @Override public void onBackPressed() { finishCall("Call ended"); }
+    @Override public void onBackPressed() { finishCall(getString(R.string.convo_call_ended)); }
 
     @Override protected void onDestroy() {
         FirebaseAuth.getInstance().removeAuthStateListener(authListener);
-        if (isFinishing()) finishCall("Call ended");
+        if (isFinishing()) finishCall(getString(R.string.convo_call_ended));
         if (callListener != null) callListener.remove();
         if (signalsListener != null) signalsListener.remove();
         if (capturer != null) {

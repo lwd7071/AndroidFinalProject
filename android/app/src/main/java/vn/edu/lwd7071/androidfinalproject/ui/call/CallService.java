@@ -17,8 +17,8 @@ public final class CallService extends Service {
         var action = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notice = new NotificationCompat.Builder(this, "calls")
-                .setSmallIcon(R.drawable.ic_call_phone).setContentTitle("Convo call")
-                .setContentText("Call in progress").setContentIntent(action).setOngoing(true).build();
+                .setSmallIcon(R.drawable.ic_call_phone).setContentTitle(getString(R.string.convo_incoming_call))
+                .setContentText(getString(R.string.convo_call_in_progress)).setContentIntent(action).setOngoing(true).build();
         int serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
         if (intent != null && "VIDEO".equals(intent.getStringExtra(CallActivity.KIND))) {
             serviceType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;

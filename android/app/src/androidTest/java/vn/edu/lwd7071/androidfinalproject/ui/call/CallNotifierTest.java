@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import java.util.Arrays;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import vn.edu.lwd7071.androidfinalproject.R;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -33,8 +34,8 @@ public final class CallNotifierTest {
             assertEquals(Notification.CATEGORY_CALL, notification.category);
             assertNotNull(notification.fullScreenIntent);
             assertEquals(2, notification.actions.length);
-            assertEquals("Decline", notification.actions[0].title.toString());
-            assertEquals("Answer", notification.actions[1].title.toString());
+            assertEquals(context.getString(R.string.convo_call_decline), notification.actions[0].title.toString());
+            assertEquals(context.getString(R.string.convo_call_accept), notification.actions[1].title.toString());
             assertTrue(notification.actions[0].actionIntent.isImmutable());
             assertTrue(notification.actions[1].actionIntent.isImmutable());
         } finally {

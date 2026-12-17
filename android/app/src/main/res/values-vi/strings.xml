@@ -320,4 +320,27 @@
     <string name="chat_recording_limit">/ 02:00</string>
     <string name="chat_forward_group">Nhóm</string>
     <string name="chat_forward_direct">Trực tiếp</string>
+    <string name="convo_voice_call">Gọi thoại</string>
+    <string name="convo_video_call">Gọi video</string>
+    <string name="convo_call_channel">Cuộc gọi</string>
+    <string name="convo_incoming_call">Cuộc gọi Convo đến</string>
+    <string name="convo_tap_to_answer">Chạm để nhận cuộc gọi</string>
+    <string name="convo_call_in_progress">Đang trong cuộc gọi</string>
+    <string name="convo_call_accept">Nhận</string>
+    <string name="convo_call_decline">Từ chối</string>
+    <string name="convo_call_end">Kết thúc</string>
+    <string name="convo_call_mute">Tắt mic</string>
+    <string name="convo_call_unmute">Bật mic</string>
+    <string name="convo_call_camera_off">Tắt camera</string>
+    <string name="convo_call_camera_on">Bật camera</string>
+    <string name="convo_call_flip">Đổi camera</string>
+    <string name="convo_call_connecting">Đang kết nối…</string>
+    <string name="convo_call_connected">Đã kết nối</string>
+    <string name="convo_call_incoming">Cuộc gọi đến</string>
+    <string name="convo_call_ended">Cuộc gọi đã kết thúc</string>
+    <string name="convo_call_no_answer">Không trả lời</string>
+    <string name="convo_call_missed">Cuộc gọi nhỡ</string>
+    <string name="convo_call_permission_denied">Chưa cấp quyền micro hoặc camera</string>
+    <string name="convo_call_connection_failed">Không thể kết nối cuộc gọi</string>
+    <string name="convo_call_signed_out">Đã đăng xuất</string>
 </resources>

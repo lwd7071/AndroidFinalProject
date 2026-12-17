@@ -25,13 +25,14 @@ public final class CallNotifier {
         var reject = PendingIntent.getBroadcast(context, id, decline,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         var notification = new NotificationCompat.Builder(context, "calls")
-                .setSmallIcon(R.drawable.ic_call_phone).setContentTitle("Incoming Convo call")
-                .setContentText("Tap to answer")
+                .setSmallIcon(R.drawable.ic_call_phone).setContentTitle(context.getString(R.string.convo_incoming_call))
+                .setContentText(context.getString(R.string.convo_tap_to_answer))
                 .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
                 .setTimeoutAfter(45_000)
                 .setAutoCancel(false).setOngoing(true)
                 .setContentIntent(open).setFullScreenIntent(open, true)
-                .addAction(0, "Decline", reject).addAction(0, "Answer", accept).build();
+                .addAction(0, context.getString(R.string.convo_call_decline), reject)
+                .addAction(0, context.getString(R.string.convo_call_accept), accept).build();
         context.getSystemService(NotificationManager.class).notify(id, notification);
     }
 }

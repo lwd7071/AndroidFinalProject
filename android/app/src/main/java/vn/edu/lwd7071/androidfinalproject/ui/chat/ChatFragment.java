@@ -951,7 +951,7 @@ public final class ChatFragment extends Fragment {
     private void dialPeer() {
         if (room == null || callPeerUid == null) return;
         new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.call_contact)
-                .setItems(new String[]{"Voice call", "Video call"}, (dialog, choice) ->
+                .setItems(new String[]{getString(R.string.convo_voice_call), getString(R.string.convo_video_call)}, (dialog, choice) ->
                         startActivity(new Intent(requireContext(),
                                 vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.class)
                                 .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.CONVERSATION_ID, room.id())
