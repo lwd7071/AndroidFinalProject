@@ -98,7 +98,11 @@ public final class ChatUiEmulatorTest {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             await("Room catch-up", () -> db.messages().countInConversation(ROOM) >= 101);
             onView(withText(ROOM)).perform(click());
-            await("initial window of 50 messages", () -> snapshot(scenario).count == 50);
+            try {
+                await("initial window of 50 messages", () -> snapshot(scenario).count == 50);
+            } catch (AssertionError timeout) {
+                throw new AssertionError("Expected 50 initial messages, observed " + snapshot(scenario), timeout);
+            }
             onView(withText("Fixture message 100")).check(matches(isDisplayed()));
 
             scroll(scenario, 0);
@@ -148,7 +152,10 @@ public final class ChatUiEmulatorTest {
         String roomId = null;
         try {
             await("fixture contact in Room", () -> !db.contacts().list().isEmpty());
-            var peer = db.contacts().list().get(0).user();
+            var peer = db.contacts().list().stream()
+                    .map(contact -> contact.user())
+                    .filter(user -> "Phase 2 peer".equals(user.displayName()))
+                    .findFirst().orElseThrow();
             String[] uids = { owner.getUid(), peer.uid() };
             Arrays.sort(uids);
             String direct = "direct_" + uids[0] + "_" + uids[1];

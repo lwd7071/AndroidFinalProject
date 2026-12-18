@@ -1,6 +1,7 @@
 package vn.edu.lwd7071.androidfinalproject.data.repository;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.util.Log;
 import androidx.lifecycle.LiveData;
@@ -50,6 +51,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
     private record Pending(MessageEntity message, ConversationEntity room) {}
 
     private final ChatDatabase db;
+    private final SharedPreferences privateReadMarkers;
     private final FirebaseAuth auth;
     private final ChatRemote remote;
     private final MessageApi api;
@@ -69,7 +71,8 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
 
     public ChatRepository(Context context, FirebaseAuth auth, ChatRemote remote, ChatDatabase db,
             AppExecutors executors, MessageApi api) {
-        this(auth, remote, db, executors, api, new WorkScheduler(context));
+        this(auth, remote, db, executors, api, new WorkScheduler(context),
+                context.getSharedPreferences("private_chat_read_markers", Context.MODE_PRIVATE));
         new NetworkMonitor(context, () -> main.execute(() -> {
             if (session != null) syncAll(null);
         }));
@@ -77,9 +80,15 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
 
     ChatRepository(FirebaseAuth auth, ChatRemote remote, ChatDatabase db, AppExecutors executors,
             MessageApi api, OutboxQueue work) {
+        this(auth, remote, db, executors, api, work, null);
+    }
+
+    ChatRepository(FirebaseAuth auth, ChatRemote remote, ChatDatabase db, AppExecutors executors,
+            MessageApi api, OutboxQueue work, SharedPreferences privateReadMarkers) {
         this.auth = auth;
         this.remote = remote;
         this.db = db;
+        this.privateReadMarkers = privateReadMarkers;
         this.api = api;
         disk = executors.diskIO();
         main = executors.mainThread();
@@ -120,7 +129,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             if (!current(owner) || !api.configured()) return;
             for (MessageEntity row : db.messages().pending(owner.uid())) {
                 if (!current(owner)) return;
-                schedule(owner, row.clientId());
+                schedule(owner, row.conversationId(), row.clientId());
             }
         });
         syncAll(null);
@@ -557,7 +566,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });
                 saved = true;
-                schedule(owner, id);
+                schedule(owner, conversationId, id);
                 replyFor(owner, callback, new ApiResult.Success<>(id));
             } catch (IOException unreadable) {
                 reply(callback, failure("INVALID_ATTACHMENT"));
@@ -679,7 +688,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     if (!current(owner)) return null;
                     if (confirmed != null) db.messages().upsertByClientId(confirmed);
                     else if (db.messages().requeue(clientId, owner.uid()) > 0) {
-                        schedule(owner, clientId);
+                        schedule(owner, row.conversationId(), clientId);
                     }
                     return null;
                 });
@@ -805,7 +814,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             List<ChatRemote.RoomHeader> rooms = remote.rooms(owner.uid());
             onDisk(() -> {
                 if (!current(owner)) return null;
-                db.runInTransaction(() -> applyHeaders(rooms));
+                db.runInTransaction(() -> applyHeaders(owner.uid(), rooms));
                 return null;
             });
             boolean success = true;
@@ -815,29 +824,33 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     catchUp(owner, header.room().id());
                     catchUpUpdates(owner, header.room().id());
                 } catch (Exception roomError) {
+                    Log.w("ChatRepository", "Room sync failed for " + header.room().id(), roomError);
                     success = false;
                 }
             }
             return success;
         } catch (Exception unavailable) {
+            Log.w("ChatRepository", "Inbox sync failed", unavailable);
             return false;
         }
     }
 
-    private void applyHeaders(List<ChatRemote.RoomHeader> headers) {
+    private void applyHeaders(String uid, List<ChatRemote.RoomHeader> headers) {
         var active = new HashSet<String>();
         for (var header : headers) {
             ConversationEntity row = header.room();
             active.add(row.id());
             var previous = db.conversations().find(row.id());
+            ChatSyncState old = state(row.id());
+            Position marker = laterReadPosition(old, header.read());
+            marker = laterReadPosition(marker, privateReadPosition(uid, row.id()));
             db.conversations().upsert(new ConversationEntity(row.id(), row.type(), row.title(), row.avatarUrl(),
                     row.peerUserId(), row.lastMessageText(), row.lastMessageType(), row.lastMessageSenderId(),
-                    row.lastMessageAt(), row.myLastReadAt(), previous == null ? 0 : previous.unreadCount(),
+                    row.lastMessageAt(), marker == null ? null : marker.micros() / 1000,
+                    previous == null ? 0 : previous.unreadCount(),
                     true, row.lastMessageId(), row.appearance()));
             db.conversations().clearMembers(row.id());
             for (var member : header.members()) db.conversations().upsertMember(member);
-            ChatSyncState old = state(row.id());
-            Position marker = header.read();
             db.conversations().upsertSyncState(new ChatSyncState(row.id(), old.catchUpClientId(),
                     marker == null ? null : marker.micros(), marker == null ? null : marker.clientId(),
                     old.updateMicros(), old.updateClientId()));
@@ -845,6 +858,38 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         for (String id : db.conversations().remoteIds()) {
             if (!active.contains(id)) db.conversations().delete(id);
         }
+    }
+
+    private static Position laterReadPosition(ChatSyncState local, Position remote) {
+        Position current = local.lastReadMicros() == null ? null
+                : new Position(local.lastReadMicros(), local.lastReadClientId());
+        return laterReadPosition(current, remote);
+    }
+
+    private static Position laterReadPosition(Position current, Position other) {
+        return current != null && (other == null || current.compareTo(other) > 0) ? current : other;
+    }
+
+    private String readKey(String uid, String id) {
+        return Uri.encode(uid) + "/" + Uri.encode(id);
+    }
+
+    private Position privateReadPosition(String uid, String id) {
+        if (privateReadMarkers == null) return null;
+        String saved = privateReadMarkers.getString(readKey(uid, id), null);
+        if (saved == null) return null;
+        int separator = saved.indexOf(':');
+        if (separator < 1) return null;
+        try {
+            return new Position(Long.parseLong(saved.substring(0, separator)), saved.substring(separator + 1));
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    private void savePrivateReadPosition(String uid, String id, Position mark) {
+        if (privateReadMarkers != null) privateReadMarkers.edit()
+                .putString(readKey(uid, id), mark.micros() + ":" + mark.clientId()).commit();
     }
 
     @Override public void syncMissedMessages(String id, ResultCallback<Void> callback) {
@@ -994,17 +1039,21 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     Position mark = sendReadReceipts
                             ? remote.markRead(id, owner.uid(), seen)
                             : position(seen);
-                    onDisk(() -> {
+                    Position saved = onDisk(() -> {
                         if (!current(owner) || db.conversations().find(id) == null) return null;
+                        final Position[] effective = new Position[1];
                         db.runInTransaction(() -> {
                             var previous = state(id);
-                            var next = new ChatSyncState(id, previous.catchUpClientId(), mark.micros(),
-                                    mark.clientId(), previous.updateMicros(), previous.updateClientId());
+                            Position latest = laterReadPosition(previous, mark);
+                            effective[0] = latest;
+                            var next = new ChatSyncState(id, previous.catchUpClientId(), latest.micros(),
+                                    latest.clientId(), previous.updateMicros(), previous.updateClientId());
                             db.conversations().upsertSyncState(next);
                             recount(owner, next);
                         });
-                        return null;
+                        return effective[0];
                     });
+                    if (saved != null) savePrivateReadPosition(owner.uid(), id, saved);
                 }
                 replyFor(owner, callback, new ApiResult.Success<>(null));
             } catch (Exception unavailable) {
@@ -1036,10 +1085,10 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         return task.get();
     }
 
-    private void schedule(Session owner, String id) {
+    private void schedule(Session owner, String conversationId, String id) {
         if (!current(owner)) return;
         try {
-            work.enqueue(owner.uid(), id);
+            work.enqueue(owner.uid(), conversationId, id);
         } catch (IllegalStateException unavailable) {
             Log.w("ChatRepository", "Outbox enqueue failed. The pending row is available for recovery.");
         }
