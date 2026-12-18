@@ -23,18 +23,22 @@ public final class CallIceProductionTest {
         JSONObject response = CallApi.send(new JSONObject().put("action", "ice"));
         var servers = response.getJSONArray("iceServers");
         boolean hasTurn = false;
+        StringBuilder shape = new StringBuilder();
         for (int i = 0; i < servers.length(); i++) {
             JSONObject server = servers.getJSONObject(i);
             var urls = server.optJSONArray("urls");
-            if (urls == null) continue;
-            for (int j = 0; j < urls.length(); j++) {
-                if (urls.optString(j).startsWith("turn:")
-                        || urls.optString(j).startsWith("turns:")) {
-                    hasTurn = !server.optString("username").isEmpty()
+            int count = urls == null ? 1 : urls.length();
+            for (int j = 0; j < count; j++) {
+                String url = urls == null ? server.optString("urls") : urls.optString(j);
+                if (shape.length() > 0) shape.append(',');
+                shape.append(url.startsWith("turns:") ? "turns" : url.startsWith("turn:")
+                        ? "turn" : url.startsWith("stun:") ? "stun" : "other");
+                if (url.startsWith("turn:") || url.startsWith("turns:")) {
+                    hasTurn |= !server.optString("username").isEmpty()
                             && !server.optString("credential").isEmpty();
                 }
             }
         }
-        assertTrue("Expected authenticated TURN servers from Production", hasTurn);
+        assertTrue("Expected authenticated TURN servers from Production; URL types=" + shape, hasTurn);
     }
 }
