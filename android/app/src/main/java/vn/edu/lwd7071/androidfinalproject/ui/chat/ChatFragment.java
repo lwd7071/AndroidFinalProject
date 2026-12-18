@@ -918,7 +918,7 @@ public final class ChatFragment extends Fragment {
         var infoItem = toolbar.getMenu().findItem(R.id.chat_group_info);
         if (infoItem != null) infoItem.setVisible(infoVisible);
         var callItem = toolbar.getMenu().findItem(R.id.chat_call);
-        if (callItem != null) callItem.setVisible(callPhone != null && !callPhone.isBlank());
+        if (callItem != null) callItem.setVisible(callPeerUid != null);
     }
 
     private void watchCallPeer(ChatApplication app,
@@ -940,7 +940,7 @@ public final class ChatFragment extends Fragment {
     }
 
     private void updateCallAction() {
-        boolean visible = callPhone != null && !callPhone.isBlank();
+        boolean visible = callPeerUid != null;
         if (embedded) binding.chatPaneCall.setVisibility(visible ? View.VISIBLE : View.GONE);
         else if (toolbar != null) {
             var item = toolbar.getMenu().findItem(R.id.chat_call);
@@ -949,12 +949,15 @@ public final class ChatFragment extends Fragment {
     }
 
     private void dialPeer() {
-        if (callPhone == null || callPhone.isBlank()) return;
-        try {
-            startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + callPhone)));
-        } catch (ActivityNotFoundException unavailable) {
-            Snackbar.make(binding.getRoot(), R.string.call_unavailable, Snackbar.LENGTH_SHORT).show();
-        }
+        if (room == null || callPeerUid == null) return;
+        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.call_contact)
+                .setItems(new String[]{getString(R.string.convo_voice_call), getString(R.string.convo_video_call)}, (dialog, choice) ->
+                        startActivity(new Intent(requireContext(),
+                                vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.class)
+                                .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.CONVERSATION_ID, room.id())
+                                .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.RECIPIENT_UID, callPeerUid)
+                                .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.KIND,
+                                        choice == 0 ? "AUDIO" : "VIDEO"))).show();
     }
 
     ChatViewModel model() { return model; }

@@ -1,0 +1,49 @@
+package vn.edu.lwd7071.androidfinalproject.ui.call;
+
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.FirebaseAuth;
+import java.io.ByteArrayOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+import vn.edu.lwd7071.androidfinalproject.BuildConfig;
+
+final class CallApi {
+    private CallApi() {}
+
+    static JSONObject send(JSONObject body) throws Exception {
+        var user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) throw new IllegalStateException("Signed out");
+        String token = Tasks.await(user.getIdToken(false), 15, TimeUnit.SECONDS).getToken();
+        var connection = (HttpURLConnection) new URL(BuildConfig.MESSAGE_API_BASE_URL + "/api/calls")
+                .openConnection();
+        connection.setRequestMethod("POST");
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(15000);
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("Authorization", "Bearer " + token);
+        try {
+            connection.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
+            var stream = connection.getResponseCode() < 400
+                    ? connection.getInputStream() : connection.getErrorStream();
+            var bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = stream.read(buffer)) != -1) bytes.write(buffer, 0, read);
+            var result = new JSONObject(bytes.toString(StandardCharsets.UTF_8));
+            if (connection.getResponseCode() >= 400) {
+                throw new IllegalStateException(result.optString("code", "CALL_FAILED"));
+            }
+            return result;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    static JSONObject action(String action, String callId) throws Exception {
+        return send(new JSONObject().put("action", action).put("callId", callId));
+    }
+}

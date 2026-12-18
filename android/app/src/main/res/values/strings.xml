@@ -322,4 +322,27 @@
     <string name="chat_recording_limit">/ 02:00</string>
     <string name="chat_forward_group">Group</string>
     <string name="chat_forward_direct">Direct</string>
+    <string name="convo_voice_call">Voice call</string>
+    <string name="convo_video_call">Video call</string>
+    <string name="convo_call_channel">Calls</string>
+    <string name="convo_incoming_call">Incoming Convo call</string>
+    <string name="convo_tap_to_answer">Tap to answer</string>
+    <string name="convo_call_in_progress">Call in progress</string>
+    <string name="convo_call_accept">Answer</string>
+    <string name="convo_call_decline">Decline</string>
+    <string name="convo_call_end">End call</string>
+    <string name="convo_call_mute">Mute</string>
+    <string name="convo_call_unmute">Unmute</string>
+    <string name="convo_call_camera_off">Camera off</string>
+    <string name="convo_call_camera_on">Camera on</string>
+    <string name="convo_call_flip">Flip camera</string>
+    <string name="convo_call_connecting">Connecting…</string>
+    <string name="convo_call_connected">Connected</string>
+    <string name="convo_call_incoming">Incoming call</string>
+    <string name="convo_call_ended">Call ended</string>
+    <string name="convo_call_no_answer">No answer</string>
+    <string name="convo_call_missed">Missed call</string>
+    <string name="convo_call_permission_denied">Microphone or camera permission denied</string>
+    <string name="convo_call_connection_failed">Connection failed</string>
+    <string name="convo_call_signed_out">Signed out</string>
 </resources>

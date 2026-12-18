@@ -1,4 +1,7 @@
 {
-  "rewrites": [{ "source": "/api/username", "destination": "/api/user-search?convoRoute=username" }],
+  "rewrites": [
+    { "source": "/api/username", "destination": "/api/user-search?convoRoute=username" },
+    { "source": "/api/calls", "destination": "/api/messages?convoRoute=calls" }
+  ],
   "crons": [{ "path": "/api/wallpaper-cleanup", "schedule": "17 3 * * *" }]
 }

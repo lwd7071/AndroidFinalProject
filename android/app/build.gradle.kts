@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.google.play.services.location)
     implementation(libs.maplibre.android)
     implementation(libs.androidx.biometric)
+    implementation(libs.webrtc)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))

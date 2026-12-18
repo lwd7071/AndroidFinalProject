@@ -22,6 +22,7 @@ media3 = "1.9.4"
 playServicesLocation = "21.3.0"
 maplibre = "13.8.0"
 biometric = "1.1.0"
+webrtc = "150.7871.10"
 
 [libraries]
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
@@ -46,6 +47,7 @@ androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "medi
 google-play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 maplibre-android = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+webrtc = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
