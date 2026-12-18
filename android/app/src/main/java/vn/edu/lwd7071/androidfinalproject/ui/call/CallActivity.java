@@ -146,8 +146,10 @@ public final class CallActivity extends AppCompatActivity {
             else listenCall();
         } else {
             main.postDelayed(() -> {
-                if (!closed && (peer == null || peer.iceConnectionState()
-                        != PeerConnection.IceConnectionState.CONNECTED)) finishCall(getString(R.string.convo_call_no_answer));
+                var stateNow = peer == null ? null : peer.iceConnectionState();
+                if (!closed && stateNow != PeerConnection.IceConnectionState.CONNECTED
+                        && stateNow != PeerConnection.IceConnectionState.COMPLETED)
+                    finishCall(getString(R.string.convo_call_no_answer));
             }, 45_000);
             checkPermissions();
         }
@@ -383,10 +385,17 @@ public final class CallActivity extends AppCompatActivity {
 
     private void startCamera() {
         var cameras = new Camera2Enumerator(this);
-        for (String name : cameras.getDeviceNames()) {
+        String[] cameraNames = cameras.getDeviceNames();
+        for (String name : cameraNames) {
             if (cameras.isFrontFacing(name)) {
                 capturer = cameras.createCapturer(name, null);
-                break;
+                if (capturer != null) break;
+            }
+        }
+        if (capturer == null) {
+            for (String name : cameraNames) {
+                capturer = cameras.createCapturer(name, null);
+                if (capturer != null) break;
             }
         }
         if (capturer == null) return;
