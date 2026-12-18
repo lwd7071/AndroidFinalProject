@@ -18,21 +18,29 @@ public final class WorkScheduler implements OutboxQueue {
     }
 
     @Override public void enqueue(String uid, String clientId) {
-        String queue = queue(uid);
+        enqueue(uid, clientId, clientId);
+    }
+
+    @Override public void enqueue(String uid, String conversationId, String clientId) {
+        String queue = queue(uid, conversationId);
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(SendMessageWorker.class)
                 .setInputData(new Data.Builder().putString("uid", uid).putString("clientId", clientId).build())
                 .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
-                .addTag(queue)
+                .addTag(ownerTag(uid))
                 .build();
         work.enqueueUniqueWork(queue, ExistingWorkPolicy.APPEND_OR_REPLACE, request);
     }
 
     @Override public void cancel(String uid) {
-        work.cancelAllWorkByTag(queue(uid));
+        work.cancelAllWorkByTag(ownerTag(uid));
     }
 
-    private static String queue(String uid) {
+    private static String ownerTag(String uid) {
         return "send-messages:" + uid;
+    }
+
+    private static String queue(String uid, String conversationId) {
+        return ownerTag(uid) + ":" + conversationId;
     }
 }

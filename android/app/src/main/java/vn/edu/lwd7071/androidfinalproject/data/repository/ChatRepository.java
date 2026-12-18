@@ -120,7 +120,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
             if (!current(owner) || !api.configured()) return;
             for (MessageEntity row : db.messages().pending(owner.uid())) {
                 if (!current(owner)) return;
-                schedule(owner, row.clientId());
+                schedule(owner, row.conversationId(), row.clientId());
             }
         });
         syncAll(null);
@@ -552,7 +552,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     if (!room.isRemoteCreated()) db.conversations().updatePreview(conversationId, owner.uid(), body, now);
                 });
                 saved = true;
-                schedule(owner, id);
+                schedule(owner, conversationId, id);
                 replyFor(owner, callback, new ApiResult.Success<>(id));
             } catch (IOException unreadable) {
                 reply(callback, failure("INVALID_ATTACHMENT"));
@@ -660,7 +660,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     if (!current(owner)) return null;
                     if (confirmed != null) db.messages().upsertByClientId(confirmed);
                     else if (db.messages().requeue(clientId, owner.uid()) > 0) {
-                        schedule(owner, clientId);
+                        schedule(owner, row.conversationId(), clientId);
                     }
                     return null;
                 });
@@ -1017,10 +1017,10 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         return task.get();
     }
 
-    private void schedule(Session owner, String id) {
+    private void schedule(Session owner, String conversationId, String id) {
         if (!current(owner)) return;
         try {
-            work.enqueue(owner.uid(), id);
+            work.enqueue(owner.uid(), conversationId, id);
         } catch (IllegalStateException unavailable) {
             Log.w("ChatRepository", "Outbox enqueue failed. The pending row is available for recovery.");
         }
