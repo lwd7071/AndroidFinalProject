@@ -112,16 +112,13 @@ public final class VideoPlayerFragment extends Fragment {
                 return;
             }
             showLoading();
-            repository.downloadAttachment(conversationId, clientId, false, app, null, result -> {
+            repository.mediaPlaybackUrl(conversationId, clientId, result -> {
                 if (binding == null || loadVersion != version) return;
-                if (result instanceof vn.edu.lwd7071.androidfinalproject.core.ApiResult.Success<byte[]> success) {
-                    var source = new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
-                            () -> new androidx.media3.datasource.ByteArrayDataSource(success.value()))
-                            .createMediaSource(MediaItem.fromUri("memory:///chat-media.mp4"));
+                if (result instanceof vn.edu.lwd7071.androidfinalproject.core.ApiResult.Success<String> success) {
                     createPlayer();
-                    player.setMediaSource(source);
+                    player.setMediaItem(MediaItem.fromUri(success.value()));
                     preparePlayer();
-                } else showError();
+                } else loadBinary(repository, app, version);
             });
             return;
         }
@@ -134,6 +131,21 @@ public final class VideoPlayerFragment extends Fragment {
         createPlayer();
         player.setMediaItem(MediaItem.fromUri(uri));
         preparePlayer();
+    }
+
+    private void loadBinary(vn.edu.lwd7071.androidfinalproject.data.repository.ChatRepository repository,
+            vn.edu.lwd7071.androidfinalproject.ChatApplication app, int version) {
+        repository.downloadAttachment(conversationId, clientId, false, app, null, result -> {
+                if (binding == null || loadVersion != version) return;
+                if (result instanceof vn.edu.lwd7071.androidfinalproject.core.ApiResult.Success<byte[]> success) {
+                    var source = new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
+                            () -> new androidx.media3.datasource.ByteArrayDataSource(success.value()))
+                            .createMediaSource(MediaItem.fromUri("memory:///chat-media.mp4"));
+                    createPlayer();
+                    player.setMediaSource(source);
+                    preparePlayer();
+                } else showError();
+            });
     }
 
     private void createPlayer() {

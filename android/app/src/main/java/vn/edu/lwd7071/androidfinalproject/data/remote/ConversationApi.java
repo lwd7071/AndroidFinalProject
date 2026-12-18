@@ -26,6 +26,31 @@ public final class ConversationApi {
                 vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile.MAX_BYTES);
     }
 
+    public String mediaUrl(String id, String clientId, FirebaseUser account) throws Exception {
+        String token = token(account);
+        var uri = android.net.Uri.parse(endpoint.toString()).buildUpon()
+                .appendQueryParameter("id", id).appendQueryParameter("clientId", clientId).build();
+        var connection = (HttpURLConnection) new URL(uri.toString()).openConnection();
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(15_000);
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            if (connection.getResponseCode() != 200) throw new IOException("Media unavailable");
+            try (var stream = connection.getInputStream()) {
+                String url = new JSONObject(HttpMessageApi.readJson(stream, 8192)).getString("url");
+                var target = java.net.URI.create(url);
+                if (account != auth.getCurrentUser() || !"https".equals(target.getScheme())
+                        || !"api.cloudinary.com".equals(target.getHost()) || target.getUserInfo() != null) {
+                    throw new IOException("Invalid media URL or session");
+                }
+                return url;
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     private byte[] download(String id, String parameter, String value, FirebaseUser account, String contentType,
             int maxBytes) throws Exception {
         String token = token(account);

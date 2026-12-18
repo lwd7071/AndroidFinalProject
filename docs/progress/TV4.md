@@ -1,5 +1,10 @@
 # Tiến độ TV4 — Media, Maps, Vercel API
 
+## 2026-12-18 — Tích hợp Phase 3 vào dev
+
+- Tích hợp API upload ký cho audio/video tối đa 20 MB, kiểm tra metadata Cloudinary và URL phát có hạn. Giữ giao diện camera, ghi âm, chọn video, vị trí và trình phát hiện có trên dev.
+- Nhánh TV4 gốc đã triển khai endpoint ký cho avatar và ảnh nhóm; cần nghiệm thu thực tế với hai tài khoản và cấu hình Cloudinary của deployment đích.
+
 ## 2026-12-15 — Phase 3 — Nghiệm thu ảnh và tệp riêng tư
 
 - **Nghiệm thu Vercel + Cloudinary thật:** Trên `https://convo-api-delta.vercel.app` với Firebase test `android-final-project-211ad`, dùng tài khoản và cuộc trò chuyện DIRECT riêng cho nghiệm thu. Cả IMAGE (PNG) và FILE (TXT) đều gửi thành công. Gửi lại cùng clientId giữ biên nhận gốc và trả created: false. Người nhận tải đúng từng byte với Cache-Control private, no-store. Tài khoản ngoài phòng nhận 403 khi gửi hoặc tải.

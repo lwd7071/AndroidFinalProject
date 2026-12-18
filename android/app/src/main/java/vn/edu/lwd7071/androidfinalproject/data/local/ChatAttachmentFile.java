@@ -48,6 +48,10 @@ public final class ChatAttachmentFile {
     }
 
     public static Staged stage(Context context, String uid, String id, Uri source) throws IOException {
+        return stage(context, uid, id, source, MAX_BYTES);
+    }
+
+    public static Staged stage(Context context, String uid, String id, Uri source, int limit) throws IOException {
         var resolver = context.getContentResolver();
         String name = null;
         if ("file".equals(source.getScheme()) && source.getPath() != null) {
@@ -66,26 +70,8 @@ public final class ChatAttachmentFile {
         if ((context.getPackageName() + ".chat-camera").equals(source.getAuthority())) {
             return stageCamera(context, source, file, name);
         }
-        boolean complete = false;
-        try (var input = resolver.openInputStream(source); var output = Files.newOutputStream(file.toPath())) {
-            if (input == null) throw new IOException("Attachment unavailable");
-            byte[] buffer = new byte[8192];
-            int size = 0;
-            for (int count; (count = input.read(buffer)) != -1;) {
-                size += count;
-                if (size > MAX_BYTES) throw new IOException("Attachment too large");
-                output.write(buffer, 0, count);
-            }
-            if (size == 0) throw new IOException("Empty attachment");
-            output.close();
-            complete = true;
-            return new Staged(file, name, size);
-        } catch (IOException | RuntimeException failure) {
-            complete = false;
-            throw failure;
-        } finally {
-            if (!complete) discard(file.getPath());
-        }
+        long size = vn.edu.lwd7071.androidfinalproject.core.MediaFileHelper.copyUri(context, source, file, limit);
+        return new Staged(file, name, size);
     }
 
     private static Staged stageCamera(Context context, Uri source, File file, String name) throws IOException {

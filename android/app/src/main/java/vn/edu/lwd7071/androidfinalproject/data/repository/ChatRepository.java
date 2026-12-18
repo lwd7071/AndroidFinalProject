@@ -531,7 +531,12 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     return;
                 }
                 String id = UUID.randomUUID().toString();
-                if (source != null) staged = ChatAttachmentFile.stage(context, owner.uid(), id, source);
+                if (source != null) {
+                    int limit = "AUDIO".equals(type) || "VIDEO".equals(type)
+                            ? vn.edu.lwd7071.androidfinalproject.core.MediaFileHelper.MAX_MEDIA_BYTES
+                            : ChatAttachmentFile.MAX_BYTES;
+                    staged = ChatAttachmentFile.stage(context, owner.uid(), id, source, limit);
+                }
                 if (!current(owner)) {
                     reply(callback, failure("SESSION_CHANGED"));
                     return;
@@ -560,6 +565,20 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                 reply(callback, failure("STORAGE_ERROR"));
             } finally {
                 if (!saved && staged != null) ChatAttachmentFile.discard(staged.file().getPath());
+            }
+        });
+    }
+
+    public void mediaPlaybackUrl(String conversationId, String clientId, ResultCallback<String> callback) {
+        Session owner = session;
+        network.execute(() -> {
+            try {
+                var playback = new ConversationApi(auth, vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
+                        vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "chat-media");
+                String url = playback.mediaUrl(conversationId, clientId, owner.user());
+                replyFor(owner, callback, new ApiResult.Success<>(url));
+            } catch (Exception unavailable) {
+                replyFor(owner, callback, failure("ATTACHMENT_UNAVAILABLE"));
             }
         });
     }

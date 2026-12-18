@@ -126,6 +126,12 @@ Avatar hồ sơ là **ảnh công khai theo URL** (không phải ảnh chat riê
 
 TV4: xác nhận `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` trên Vercel test, deploy endpoint và Firestore Rules, rồi bàn giao URL HTTPS. Android chỉ cần `MESSAGE_API_BASE_URL` và Firebase client config. Test trên hai máy: A đổi ảnh; B mở hồ sơ A và thấy ảnh mới; A đăng xuất/đăng nhập lại vẫn thấy ảnh. Thử hủy chọn và lỗi mạng để xác nhận ảnh cũ không đổi. Không chụp/dùng ảnh cá nhân thật khi demo.
 
+### Upload ký cho âm thanh và video
+
+`POST /api/media-upload` nhận Firebase Bearer token cùng `type` (`AUDIO` hoặc `VIDEO`), `clientId` UUIDv4, `conversationId`, `fileSize` (1 đến 20.000.000 byte) và `peerUserId` nếu tạo chat DIRECT. Gửi multipart đến `uploadUrl` với nguyên `fields` phản hồi và tệp M4A hoặc MP4. Sau đó gọi `POST /api/messages` bằng cùng `clientId`, `type`, `conversationId`, `fileName` và `fileSize`. Server kiểm tra kích thước và thời lượng từ Cloudinary trước khi ghi tin nhắn. API đọc media kiểm tra tư cách thành viên rồi trả URL tải có hạn.
+
+Endpoint này cũng hỗ trợ `AVATAR` và `GROUP_IMAGE` với `action: "confirm"` sau upload; ảnh nhóm yêu cầu quyền quản trị. Biến Cloudinary chỉ cấu hình trên Vercel, không đưa khóa vào Android.
+
 ### Ảnh nền Cloudinary
 
 Thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` vào biến môi trường server Vercel. Tạo `CRON_SECRET` cho lịch dọn khi triển khai. Chạy thử với ảnh mẫu để xác nhận asset là `authenticated`, thành viên tải được qua API, người ngoài hoặc thành viên vừa bị xóa nhận 403, và áp dụng lại cùng operation ID không tạo thêm ảnh hoặc tin hệ thống. Sau khi xác minh, đặt `PHOTO_WALLPAPERS=true` trong `android/local.properties` cho bản cần bật Photo Picker. Các preset màu và họa tiết hoạt động trước bước này.

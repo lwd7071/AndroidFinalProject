@@ -3,6 +3,8 @@ import { locationPayload, originalPayload } from './message-payload.js';
 import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
 import { mediaAssetId, parseMedia, uuidV4 } from './chat-media.js';
 
+import { cloudinaryDirectMedia, maxMediaBytes, mediaTarget } from './signed-media.js';
+
 const optionalMedia = ['mediaUrl', 'fileName', 'fileSize', 'mimeType', 'durationMs', 'latitude', 'longitude'];
 const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', 'forwardedFrom', 'poll', 'content', ...optionalMedia]);
 const errors = {
@@ -64,6 +66,16 @@ function messagePayload(body, allowMedia) {
     return { ...common, latitude, longitude, text: '',
       fingerprint: locationPayload(latitude, longitude, forwardedFrom, common.replyToId) };
   }
+  if (['AUDIO', 'VIDEO'].includes(body.type) && body.content == null) {
+    const { fileName, fileSize } = body;
+    if (body.text != null || body.content != null || body.poll != null
+        || optionalMedia.some(field => !['fileName', 'fileSize'].includes(field) && body[field] != null)
+        || !Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > maxMediaBytes
+        || typeof fileName !== 'string' || !fileName.trim() || fileName.length > 255
+        || /[\x00-\x1f\x7f/\\]/u.test(fileName)) return null;
+    return { ...common, text: fileName.trim(), inspectUpload: true, fileSize,
+      fingerprint: originalPayload([body.type, fileName.trim(), fileSize, forwardedFrom], common.replyToId) };
+  }
   if (!allowMedia || body.text != null || body.poll != null || optionalMedia.some(field => field !== 'fileName' && body[field] != null)) return null;
   const media = parseMedia(body);
   return media ? { ...common, text: media.fileName, media,
@@ -78,6 +90,7 @@ function profileName(snapshot) {
 async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false) {
   const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media,
     latitude, longitude, fingerprint } = payload;
+  const details = payload.details;
   const conversations = db.collection('conversations');
   const users = db.collection('users');
   const room = conversations.doc(conversationId);
@@ -141,6 +154,7 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     const peerName = peerUserId == null ? null : profileName(await tx.get(users.doc(peerUserId)));
     if (peerUserId != null && !peerName) return { error: errors.forbidden };
 
+    if (payload.inspectUpload && !details) return { inspectUpload: true };
     const reservation = await tx.get(request);
     if (media) {
       if (reservation.exists && (reservation.get('uid') !== senderId || reservation.get('fingerprint') !== fingerprint)) {
@@ -163,6 +177,7 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       if (!reservation.exists) return { error: errors.conflict };
     } else if (reservation.exists) return { error: errors.conflict };
 
+
     const now = Date.now();
     const recipients = [...new Set(participantIds.filter(id => id !== senderId && isDocumentId(id)))];
     const preferences = await Promise.all(recipients.map(async uid => {
@@ -171,6 +186,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     }));
     const notify = preferences.filter(({ row }) => !mutedAt(row, now));
 
+    if (type === 'LOCATION' || payload.inspectUpload) {
+      tx.create(request, { uid: senderId, fingerprint, ...(payload.asset ?? {}) });
+    }
     if (currentRoom.exists) {
       tx.update(room, preview);
     } else {
@@ -184,6 +202,7 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       ...(media ? { fileName: media.fileName, fileSize: media.bytes.length,
         ...(media.mimeType ? { mimeType: media.mimeType } : {}) } : {}),
       ...(type === 'LOCATION' ? { latitude, longitude } : {}),
+      ...details,
       ...(replyToId == null ? {} : { replyToId }),
       ...(forwardedFrom == null ? {} : { forwardedFrom }),
       ...(poll == null ? {} : { poll }) });
@@ -245,7 +264,8 @@ async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
   if (failed) logger.warn('Message push partially or fully failed', { failed });
 }
 
-export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {}, rateLimiter = null) {
+export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {},
+  rateLimiter = null, getDirectCloud = cloudinaryDirectMedia) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
@@ -284,6 +304,19 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
           result = await persist(firebase, senderId, payload);
         }
       } else result = await persist(firebase, senderId, payload);
+      if (result.inspectUpload) {
+        const cloud = getDirectCloud();
+        if (!cloud) return fail(response, errors.unavailable);
+        const target = mediaTarget(senderId, payload);
+        const asset = await cloud.inspect(target);
+        const durationMs = Math.round(asset?.duration * 1000);
+        if (!asset || asset.bytes !== payload.fileSize || !Number.isSafeInteger(durationMs)
+            || durationMs < (payload.type === 'AUDIO' ? 1000 : 1)) return fail(response, errors.invalid);
+        result = await persist(firebase, senderId, { ...payload,
+          asset: { assetId: target.id, format: asset.format },
+          details: { fileName: payload.text, fileSize: asset.bytes, durationMs,
+            mimeType: payload.type === 'AUDIO' ? 'audio/mp4' : 'video/mp4' } });
+      }
       if (result.error) return fail(response, result.error);
       const data = { conversationId: payload.conversationId, clientId: payload.clientId };
       let timestamp = result.timestamp;
