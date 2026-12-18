@@ -96,10 +96,12 @@ final class AccountUiActions {
     }
 
     static void chooseLanguage(Fragment host) {
+        String[] languageTags = {"en", "vi", "th", "id", "ja"};
+        String[] languageNames = {"English", "Tiếng Việt", "ไทย", "Bahasa Indonesia", "日本語"};
         new MaterialAlertDialogBuilder(host.requireContext()).setTitle(R.string.account_language)
-                .setItems(new CharSequence[]{"English", "Tiếng Việt"}, (dialog, index) ->
+                .setItems(languageNames, (dialog, index) ->
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(
-                                index == 0 ? "en" : "vi"))).show();
+                                languageTags[index]))).show();
     }
 
     static void chooseTheme(Fragment host) {
