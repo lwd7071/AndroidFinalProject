@@ -28,6 +28,7 @@ public final class WorkScheduler implements OutboxQueue {
                 .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
                 .addTag(ownerTag(uid))
+                .addTag(queue)
                 .build();
         work.enqueueUniqueWork(queue, ExistingWorkPolicy.APPEND_OR_REPLACE, request);
     }
