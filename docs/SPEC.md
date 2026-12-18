@@ -140,7 +140,7 @@ d:\adrproject\
 │   │   └── ChatMessagingService.java # Nhận FCM, cập nhật token, mở ChatFragment bằng conversationId
 │   ├── worker/
 │   │   ├── SendMessageWorker.java   # Outbox: upload media (nếu có) -> POST Vercel API, MAX_ATTEMPTS = 3
-│   │   └── WorkScheduler.java       # Enqueue unique chain "send-messages"
+│   │   └── WorkScheduler.java       # Enqueue unique chain per conversation
 │   └── repository/                  # Tách interface + implementation để viết FakeRepository khi Unit Test
 │       ├── AuthRepository.java / FirebaseAuthRepository.java
 │       ├── UserRepository.java / OfflineFirstUserRepository.java
@@ -452,7 +452,7 @@ Mọi màn hình có tải dữ liệu đều dùng 1 lớp `UiState` bất bi�
 
 ### 7.2 Hàng chờ Outbox (`SendMessageWorker`)
 - Hằng số `MAX_ATTEMPTS = 3`.
-- Enqueue bằng `workManager.enqueueUniqueWork("send-messages:" + uid, ExistingWorkPolicy.APPEND_OR_REPLACE, request)` sau khi Room ghi thành công. Khi mở lại app, lên lịch cho các dòng `SENDING` của phiên hiện tại. Khi rời phiên, hủy hàng chờ của UID cũ trước khi xóa Room.
+- Enqueue bằng `workManager.enqueueUniqueWork("send-messages:" + uid + ":" + conversationId, ExistingWorkPolicy.APPEND_OR_REPLACE, request)` sau khi Room ghi thành công. Mỗi phòng giữ thứ tự gửi riêng, nên một phòng đang retry không chặn các phòng khác. Mọi request vẫn mang tag `send-messages:` + uid để hủy toàn bộ hàng chờ khi rời phiên. Khi mở lại app, lên lịch cho các dòng `SENDING` của phiên hiện tại.
 - `Constraints`: `NetworkType.CONNECTED`; `BackoffPolicy.EXPONENTIAL` khởi đầu `10 giây`.
 - Lưu số lần gửi trong Room. Hết lần gửi do lỗi tạm thời, hoặc gặp phản hồi từ chối sau một lần gửi chưa rõ kết quả, thì kiểm tra message theo `clientId`: xác nhận có thì `SENT`, xác nhận thiếu thì `FAILED`. Khi chưa xác minh được, giữ `SENDING` và chỉ thử lại bước kiểm tra. Với lỗi từ chối, lưu mã HTTP và hiển thị lý do. Với lỗi có thể thử lại, thao tác *Thử lại* thủ công giữ `clientId` và đặt lại số lần thử.
 

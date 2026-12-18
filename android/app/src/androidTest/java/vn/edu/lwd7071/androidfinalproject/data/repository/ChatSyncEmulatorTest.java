@@ -1,6 +1,7 @@
 package vn.edu.lwd7071.androidfinalproject.data.repository;
 
 import android.net.Uri;
+import android.content.Context;
 
 import androidx.room.Room;
 import androidx.test.core.app.ApplicationProvider;
@@ -54,6 +55,64 @@ public final class ChatSyncEmulatorTest {
     private static final String ROOM = "phase2-fixture-room";
     private static final String OTHER = "phase2-fixture-other";
     private static final String PEER = "phase2-fixture-peer";
+
+    @Test public void privateReadMarkerSurvivesAccountCacheClear() throws Exception {
+        assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && "true".equals(
+                InstrumentationRegistry.getArguments().getString("phase2Fixture")));
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        ChatApplication app = ApplicationProvider.getApplicationContext();
+        var auth = app.container().auth();
+        var account = Tasks.await(auth.signInWithEmailAndPassword("phase2-sync@example.test",
+                "phase2-emulator-only"), 15, TimeUnit.SECONDS).getUser();
+        assertNotNull(account);
+        ChatDatabase db = Room.inMemoryDatabaseBuilder(app, ChatDatabase.class).build();
+        String preferencesName = "private-read-test-" + UUID.randomUUID();
+        var markers = app.getSharedPreferences(preferencesName, Context.MODE_PRIVATE);
+        var remote = new ChatRemote(app.container().firestore());
+        var executors = new AppExecutors();
+        var queue = new OutboxQueue() {
+            @Override public void enqueue(String uid, String id) {}
+            @Override public void cancel(String uid) {}
+        };
+        var first = new ChatRepository(auth, remote, db, executors, new HttpMessageApi(""), queue, markers);
+        var second = new ChatRepository(auth, remote, db, executors, new HttpMessageApi(""), queue, markers);
+        try {
+            CompletableFuture<ApiResult<Void>> initial = new CompletableFuture<>();
+            instrumentation.runOnMainSync(() -> {
+                first.setSession(account);
+                first.syncAll(initial::complete);
+            });
+            assertTrue(initial.get(40, TimeUnit.SECONDS) instanceof ApiResult.Success<?>);
+            first.setSendReadReceipts(false);
+            CompletableFuture<ApiResult<Void>> read = new CompletableFuture<>();
+            instrumentation.runOnMainSync(() -> first.markAsRead(ROOM, "m100", read::complete));
+            assertTrue(read.get(20, TimeUnit.SECONDS) instanceof ApiResult.Success<?>);
+            assertEquals("m100", db.conversations().syncState(ROOM).lastReadClientId());
+            assertEquals(0, db.conversations().find(ROOM).unreadCount());
+
+            instrumentation.runOnMainSync(() -> first.setSession(null));
+            CompletableFuture.runAsync(() -> {}, executors.diskIO()).get(15, TimeUnit.SECONDS);
+            db.clearAllTables();
+            CompletableFuture<ApiResult<Void>> restored = new CompletableFuture<>();
+            instrumentation.runOnMainSync(() -> {
+                second.setSession(account);
+                second.syncAll(restored::complete);
+            });
+            assertTrue(restored.get(40, TimeUnit.SECONDS) instanceof ApiResult.Success<?>);
+            assertEquals("m100", db.conversations().syncState(ROOM).lastReadClientId());
+            assertEquals(0, db.conversations().find(ROOM).unreadCount());
+            assertEquals(Long.valueOf(db.conversations().syncState(ROOM).lastReadMicros() / 1000),
+                    db.conversations().find(ROOM).myLastReadAt());
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                first.setSession(null);
+                second.setSession(null);
+            });
+            db.close();
+            app.deleteSharedPreferences(preferencesName);
+            auth.signOut();
+        }
+    }
 
     @Test public void anEmptyRemoteGroupHasNoLastMessageTime() throws Exception {
         assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && "true".equals(
@@ -273,6 +332,7 @@ public final class ChatSyncEmulatorTest {
                 "phase2-emulator-only"), 15, TimeUnit.SECONDS).getUser();
         assertNotNull(account);
         ChatDatabase db = Room.inMemoryDatabaseBuilder(app, ChatDatabase.class).build();
+        String preferencesName = "read-gap-test-" + UUID.randomUUID();
         try {
             db.conversations().insertIfAbsent(new ConversationEntity(ROOM, "GROUP", ROOM,
                     null, null, null, null, null, 0, null, 0, true));
@@ -282,9 +342,14 @@ public final class ChatSyncEmulatorTest {
                 db.messages().insertIfAbsent(confirmed(String.format(Locale.ROOT, "m%03d", i)));
             }
 
+            var queue = new OutboxQueue() {
+                @Override public void enqueue(String uid, String id) {}
+                @Override public void cancel(String uid) {}
+            };
             var executors = new AppExecutors();
-            var repository = new ChatRepository(app, auth, new ChatRemote(app.container().firestore()),
-                    db, executors, new HttpMessageApi(""));
+            var repository = new ChatRepository(auth, new ChatRemote(app.container().firestore()),
+                    db, executors, new HttpMessageApi(""), queue,
+                    app.getSharedPreferences(preferencesName, Context.MODE_PRIVATE));
             try {
                 CompletableFuture<ApiResult<Void>> sync = new CompletableFuture<>();
                 instrumentation.runOnMainSync(() -> {
@@ -299,10 +364,36 @@ public final class ChatSyncEmulatorTest {
                 assertEquals(101, db.conversations().find(ROOM).unreadCount());
                 assertEquals(1, db.conversations().find(OTHER).unreadCount());
 
+                repository.setSendReadReceipts(false);
                 CompletableFuture<ApiResult<Void>> read = new CompletableFuture<>();
                 instrumentation.runOnMainSync(() -> repository.markAsRead(ROOM, "m070", read::complete));
                 assertTrue(read.get(20, TimeUnit.SECONDS) instanceof ApiResult.Success<?>);
                 assertEquals(30, db.conversations().find(ROOM).unreadCount());
+                ChatSyncState localRead = db.conversations().syncState(ROOM);
+                assertEquals("m070", localRead.lastReadClientId());
+                assertEquals(Long.valueOf(localRead.lastReadMicros() / 1000),
+                        db.conversations().find(ROOM).myLastReadAt());
+
+                CompletableFuture<ApiResult<Void>> resync = new CompletableFuture<>();
+                instrumentation.runOnMainSync(() -> repository.syncAll(resync::complete));
+                assertTrue(resync.get(40, TimeUnit.SECONDS) instanceof ApiResult.Success<?>);
+                assertEquals("m070", db.conversations().syncState(ROOM).lastReadClientId());
+                assertEquals(30, db.conversations().find(ROOM).unreadCount());
+                assertEquals(Long.valueOf(localRead.lastReadMicros() / 1000),
+                        db.conversations().find(ROOM).myLastReadAt());
+
+                repository.setSendReadReceipts(true);
+                CompletableFuture<ApiResult<Void>> remoteRead = new CompletableFuture<>();
+                instrumentation.runOnMainSync(() -> repository.markAsRead(ROOM, "m080", remoteRead::complete));
+                assertTrue(remoteRead.get(20, TimeUnit.SECONDS) instanceof ApiResult.Success<?>);
+                db.conversations().upsertSyncState(localRead);
+                CompletableFuture<ApiResult<Void>> remoteAheadSync = new CompletableFuture<>();
+                instrumentation.runOnMainSync(() -> repository.syncAll(remoteAheadSync::complete));
+                assertTrue(remoteAheadSync.get(40, TimeUnit.SECONDS) instanceof ApiResult.Success<?>);
+                assertEquals("m080", db.conversations().syncState(ROOM).lastReadClientId());
+                assertEquals(20, db.conversations().find(ROOM).unreadCount());
+                assertEquals(Long.valueOf(db.conversations().syncState(ROOM).lastReadMicros() / 1000),
+                        db.conversations().find(ROOM).myLastReadAt());
 
                 User peer = new User(PEER, null, "0900000001", "Peer", null, 0);
                 CompletableFuture<ApiResult<String>> first = new CompletableFuture<>();
@@ -322,6 +413,7 @@ public final class ChatSyncEmulatorTest {
             }
         } finally {
             db.close();
+            app.deleteSharedPreferences(preferencesName);
             auth.signOut();
         }
     }
