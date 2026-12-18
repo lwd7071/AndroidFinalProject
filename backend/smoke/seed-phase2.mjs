@@ -23,6 +23,7 @@ async function account(address) {
 try {
   const user = await account(email);
   const recipient = await account('phase2-peer@example.test');
+  const extra = await account('phase2-extra@example.test');
   env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } });
   await env.withSecurityRulesDisabled(async context => {
     const firestore = context.firestore();
@@ -38,6 +39,14 @@ try {
       batch.set(doc(firestore, 'phone_index', phone), { uid: entry.uid, phone, createdAt: now });
       batch.set(doc(firestore, 'users', entry.uid, 'contacts', contact.uid), { contactUid: contact.uid, addedAt: now });
     }
+    batch.set(doc(firestore, 'users', extra.uid), { uid: extra.uid, phone: '0900123458',
+      displayName: 'Phase 2 extra', displayNameLower: 'phase 2 extra', createdAt: now, updatedAt: now });
+    batch.set(doc(firestore, 'phone_index', '0900123458'), {
+      uid: extra.uid, phone: '0900123458', createdAt: now });
+    batch.set(doc(firestore, 'users', user.uid, 'contacts', extra.uid), {
+      contactUid: extra.uid, addedAt: now });
+    batch.set(doc(firestore, 'users', extra.uid, 'contacts', user.uid), {
+      contactUid: user.uid, addedAt: now });
     const directId = 'direct_' + [user.uid, recipient.uid].sort().join('_');
     const direct = doc(firestore, 'conversations', directId);
     for (const message of (await getDocs(collection(direct, 'messages'))).docs) batch.delete(message.ref);
@@ -52,6 +61,11 @@ try {
       ['phase2-fixture-long', 'long-', 1],
       ['phase2-notification-revoked', 'notice-', 1],
     ]) {
+      const expectedIds = new Set(Array.from({ length: count }, (_, index) =>
+        prefix + String(index).padStart(3, '0')));
+      for (const existing of (await getDocs(collection(firestore, 'conversations', id, 'messages'))).docs) {
+        if (!expectedIds.has(existing.id)) batch.delete(existing.ref);
+      }
       batch.set(doc(firestore, 'conversations', id), { id, type: 'GROUP', title: id,
         participantIds: [user.uid, recipient.uid, peer], adminIds: [id === 'phase2-notification-revoked' ? recipient.uid : user.uid], memberNames: { [peer]: 'Peer' },
         lastMessageAt: now, lastMessageText: 'Fixture message', lastMessageSenderId: peer,
@@ -64,7 +78,6 @@ try {
           text, createdAt: now,
         });
       }
-      batch.delete(doc(firestore, 'conversations', id, 'messages', 'fixture-live'));
     }
     await batch.commit();
   });

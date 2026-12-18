@@ -333,8 +333,16 @@ public final class AccountsSmokeTest {
                     R.id.settingsFragment}) {
                 onView(withId(tab)).check(matches(isCompletelyDisplayed()));
             }
-            scenario.onActivity(activity -> activity.setInboxNavigationCompact(true));
+            var snackbarGoneAfterLaunch = new java.util.concurrent.atomic.AtomicBoolean();
+            await(() -> {
+                scenario.onActivity(activity -> {
+                    var snackbar = activity.findViewById(com.google.android.material.R.id.snackbar_text);
+                    snackbarGoneAfterLaunch.set(snackbar == null || !snackbar.isShown());
+                });
+                return snackbarGoneAfterLaunch.get();
+            });
             onView(withId(R.id.settingsFragment)).perform(click());
+            awaitView(scenario, R.id.account_language, android.view.View::isShown);
             onView(withId(R.id.account_language)).perform(click());
             onView(withText("English")).perform(click());
             waitForAppearance(scenario, "en", null, null);
@@ -383,6 +391,7 @@ public final class AccountsSmokeTest {
             });
             androidx.test.espresso.Espresso.pressBack();
             onView(withId(R.id.settingsFragment)).perform(click());
+            awaitView(scenario, R.id.account_language, android.view.View::isShown);
             onView(withId(R.id.account_language)).perform(click());
             onView(withText("Tiếng Việt")).perform(click());
             waitForAppearance(scenario, "vi", false, null);
@@ -493,7 +502,8 @@ public final class AccountsSmokeTest {
             await(() -> {
                 scenario.onActivity(activity -> {
                     android.view.View bottom = activity.findViewById(R.id.bottom_navigation);
-                    ready.set(bottom != null && bottom.isShown());
+                    ready.set(bottom != null && bottom.isShown()
+                            && bottom.getWidth() > 0 && bottom.getHeight() > 0);
                 });
                 return ready.get();
             });
@@ -538,7 +548,8 @@ public final class AccountsSmokeTest {
             onView(withId(R.id.account_primary)).perform(click());
             awaitView(scenario, R.id.account_results, android.view.View::isShown);
             onView(withId(R.id.account_results)).perform(click());
-            String result = app.getString(R.string.account_contact_info, peerName, peerPhone);
+            // Name search deliberately omits phone numbers for privacy.
+            String result = peerName;
             capture(app, "12-name-search-results", () -> onView(withText(result)).check(matches(isDisplayed())));
             onView(withText(result)).perform(click());
             capture(app, "13-name-search-preview", () -> onView(withId(R.id.account_info)).check(matches(withText(result))));
@@ -553,6 +564,9 @@ public final class AccountsSmokeTest {
     @Test public void accountValidationAndPhoneChangeShowUiFeedback() throws Exception {
         assumeTrue(BuildConfig.USE_FIREBASE_EMULATORS && !BuildConfig.DEMO_INBOX);
         ChatApplication app = ApplicationProvider.getApplicationContext();
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            shell("pm grant " + app.getPackageName() + " android.permission.POST_NOTIFICATIONS");
+        }
         onMain(() -> accounts = app.container().accounts());
         success(call(accounts::signOut));
         int seed = ThreadLocalRandom.current().nextInt(100_000_000, 990_000_000);
@@ -582,7 +596,8 @@ public final class AccountsSmokeTest {
             input(R.id.input_phone, takenPhone);
             onView(withId(R.id.account_primary)).perform(scrollTo(), click());
             captureFieldError(app, scenario, "04e-registration-phone-taken", R.id.field_phone, R.string.account_phone_taken);
-            androidx.test.espresso.Espresso.pressBack();
+            onView(withId(R.id.account_secondary)).perform(scrollTo(), click());
+            awaitView(scenario, R.id.account_forgot_password, android.view.View::isShown);
             input(R.id.input_email, ownerEmail);
             input(R.id.input_password, "wrong-password");
             onView(withId(R.id.account_primary)).perform(click());
@@ -600,11 +615,52 @@ public final class AccountsSmokeTest {
             input(R.id.input_name, "TV2 Renamed");
             input(R.id.input_phone, newPhone);
             onView(withId(R.id.account_primary)).perform(scrollTo(), click());
-            awaitView(scenario, R.id.profile_phone, v -> newPhone.contentEquals(((android.widget.TextView) v).getText()));
-            awaitView(scenario, R.id.profile_name, v -> "TV2 Renamed".contentEquals(((android.widget.TextView) v).getText()));
+            awaitView(scenario, R.id.profile_phone, v -> v.isShown() && v.getWidth() > 0 && v.getHeight() > 0
+                    && newPhone.contentEquals(((android.widget.TextView) v).getText()));
+            awaitView(scenario, R.id.profile_name, v -> v.isShown() && v.getWidth() > 0 && v.getHeight() > 0
+                    && "TV2 Renamed".contentEquals(((android.widget.TextView) v).getText()));
             capture(app, "16-profile-saved", () -> onView(withId(R.id.profile_name)).check(matches(isDisplayed())));
+            var snackbarGoneAfterSave = new java.util.concurrent.atomic.AtomicBoolean();
+            await(() -> {
+                scenario.onActivity(activity -> {
+                    var snackbar = activity.findViewById(com.google.android.material.R.id.snackbar_text);
+                    snackbarGoneAfterSave.set(snackbar == null || !snackbar.isShown());
+                });
+                return snackbarGoneAfterSave.get();
+            });
+            var profileOpened = new java.util.concurrent.atomic.AtomicBoolean();
+            await(() -> {
+                scenario.onActivity(activity -> {
+                    var host = (androidx.navigation.fragment.NavHostFragment) activity
+                            .getSupportFragmentManager().findFragmentById(R.id.nav_host);
+                    var destination = host.getNavController().getCurrentDestination();
+                    profileOpened.set(destination != null && destination.getId() == R.id.profileFragment);
+                });
+                return profileOpened.get();
+            });
             onView(withId(R.id.settingsFragment)).perform(click());
-            onView(withId(R.id.account_sign_out)).perform(click());
+            var settingsOpened = new java.util.concurrent.atomic.AtomicBoolean();
+            var navigationState = new java.util.concurrent.atomic.AtomicReference<String>();
+            try {
+                await(() -> {
+                    scenario.onActivity(activity -> {
+                        var host = (androidx.navigation.fragment.NavHostFragment) activity
+                                .getSupportFragmentManager().findFragmentById(R.id.nav_host);
+                        var destination = host.getNavController().getCurrentDestination();
+                        int id = destination == null ? 0 : destination.getId();
+                        int selected = ((com.google.android.material.bottomnavigation.BottomNavigationView)
+                                activity.findViewById(R.id.bottom_navigation)).getSelectedItemId();
+                        navigationState.set("destination=" + id + ", selected=" + selected
+                                + ", session=" + accounts.observeSession().getValue());
+                        settingsOpened.set(id == R.id.settingsFragment);
+                    });
+                    return settingsOpened.get();
+                });
+            } catch (AssertionError timeout) {
+                throw new AssertionError("Settings navigation timed out: " + navigationState.get(), timeout);
+            }
+            awaitView(scenario, R.id.account_sign_out, android.view.View::isShown);
+            onView(withId(R.id.account_sign_out)).perform(scrollTo(), click());
             capture(app, "17-sign-out-confirmation", () -> onView(withText(R.string.account_confirm_sign_out)).check(matches(isDisplayed())));
             onView(withId(android.R.id.button1)).perform(click());
             awaitView(scenario, R.id.input_email, android.view.View::isShown);
@@ -628,7 +684,17 @@ public final class AccountsSmokeTest {
         success(call(accounts::signOut));
         success(this.<User>call(cb -> accounts.register(email(), PASSWORD, "TV2 Lookup", ownPhone, cb)));
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitView(scenario, R.id.bottom_navigation, v -> v.isShown() && v.getWidth() > 0 && v.getHeight() > 0);
+            var snackbarGone = new java.util.concurrent.atomic.AtomicBoolean();
+            await(() -> {
+                scenario.onActivity(activity -> {
+                    var snackbar = activity.findViewById(com.google.android.material.R.id.snackbar_text);
+                    snackbarGone.set(snackbar == null || !snackbar.isShown());
+                });
+                return snackbarGone.get();
+            });
             onView(withId(R.id.contactsFragment)).perform(click());
+            awaitView(scenario, R.id.action_contacts_more, android.view.View::isShown);
             onView(withId(R.id.action_contacts_more)).perform(click());
             onView(withText(R.string.add_contact_title)).inRoot(isPlatformPopup()).perform(click());
             lookup("1234");
@@ -668,7 +734,8 @@ public final class AccountsSmokeTest {
             capture(app, "26-contacts-cached-offline", () -> onView(withText(peerName)).check(matches(isDisplayed())));
             Tasks.await(container.firestore().enableNetwork(), 10, TimeUnit.SECONDS);
             onView(withId(R.id.settingsFragment)).perform(click());
-            onView(withId(R.id.account_sign_out)).perform(click());
+            awaitView(scenario, R.id.account_sign_out, android.view.View::isShown);
+            onView(withId(R.id.account_sign_out)).perform(scrollTo(), click());
             onView(withId(android.R.id.button1)).perform(click());
             awaitView(scenario, R.id.input_email, android.view.View::isShown);
             input(R.id.input_email, otherEmail);
