@@ -80,7 +80,7 @@ export function cloudinaryChatMedia(env = process.env, fetcher = fetch) {
   };
 }
 
-export function createChatMediaHandler(getFirebase, getCloud) {
+export function createChatMediaHandler(getFirebase, getCloud, getDirectCloud = () => null) {
   return async (request, response) => {
     if (request.method !== 'GET') {
       response.setHeader('Allow', 'GET');
@@ -108,6 +108,11 @@ export function createChatMediaHandler(getFirebase, getCloud) {
         const format = asset.get('format');
         const key = asset.get('assetId');
         if (typeof key !== 'string' || asset.get('uid') !== row.get('senderId')) return null;
+        if (['AUDIO', 'VIDEO'].includes(type)
+            && format === (type === 'AUDIO' ? 'm4a' : 'mp4')
+            && /^convo_direct_upload_[a-f0-9]{64}$/.test(key)) {
+          return { key, format, direct: true };
+        }
         if (type === 'IMAGE' && formats.has(format) && /^convo_chat_[a-f0-9]{64}$/.test(key)) {
           return { key, format, contentType: `image/${format === 'jpg' ? 'jpeg' : format}` };
         }
@@ -119,6 +124,11 @@ export function createChatMediaHandler(getFirebase, getCloud) {
       });
       const asset = await authorized();
       if (!asset) return denied();
+      if (asset.direct) {
+        const cloud = getDirectCloud();
+        if (!cloud) return writeJson(response, 503, { code: 'ATTACHMENT_UNAVAILABLE' });
+        return writeJson(response, 200, { url: cloud.download({ id: asset.key }, asset.format) });
+      }
       const cloud = getCloud();
       if (!cloud) return writeJson(response, 503, { code: 'ATTACHMENT_UNAVAILABLE' });
       const bytes = await cloud.get(asset.key, asset.format);
