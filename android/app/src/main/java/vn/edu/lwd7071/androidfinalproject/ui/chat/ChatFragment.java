@@ -364,6 +364,11 @@ public final class ChatFragment extends Fragment {
                                 model.changeMessage(message, "unsend", null, () -> {})).show());
             }
         }
+        if (BuildConfig.DEMO_INBOX && model.repository() == null && message.status() == ChatViewModel.Status.SENT
+                && message.unsentAt() == null && message.systemActor() == null) {
+            labels.add(getText(R.string.chat_reply));
+            actions.add(() -> model.setReplyTo(message.id()));
+        }
         new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.chat_message_actions)
                 .setItems(labels.toArray(new CharSequence[0]), (dialog, selection) -> actions.get(selection).run()).show();
     }
@@ -682,7 +687,8 @@ public final class ChatFragment extends Fragment {
                 boolean isGroupRoom = (room != null && "GROUP".equals(room.type()))
                         || (BuildConfig.DEMO_INBOX && conversationId().startsWith("demo-group"));
                 if (isGroupRoom) {
-                    int cursor = Math.max(0, binding.chatInput.getSelectionStart());
+                    // Selection can still point at the old position while TextWatcher runs.
+                    int cursor = Math.max(0, start + count);
                     String mentionQuery = MentionFormatter.extractQuery(s.toString(), cursor);
                     var pool = model.memberNames();
                     if (pool.isEmpty() && BuildConfig.DEMO_INBOX) pool = java.util.List.of("Mai", "An", "Bảo");

@@ -49,7 +49,7 @@ public final class TelegramFeaturesEspressoTest {
 
     @Test public void replyActionShowsReplyComposerAndCancelClearsIt() {
         Assume.assumeTrue(BuildConfig.DEMO_INBOX);
-        String text = "Tin nhắn này cần gửi lại.";
+        String text = "Cảm ơn Mai! Mình gửi bản cập nhật nhé.";
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             eventually(() -> onView(withText("Mai")).perform(click()));
             eventually(() -> onView(allOf(withId(R.id.chat_bubble), withText(text))).perform(longClick()));
