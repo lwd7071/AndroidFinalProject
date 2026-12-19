@@ -88,7 +88,7 @@ function profileName(snapshot) {
   return typeof name === 'string' && name.trim() ? name : null;
 }
 
-async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false, rateGate = null) {
+async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false, rateGate = null, timing = null) {
   const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media,
     latitude, longitude, fingerprint } = payload;
   const details = payload.details;
@@ -145,7 +145,9 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     const refs = [senderRef, peerRef, replyRef, blocked, blockedBy, inspectFirst ? null : request,
       ...preferences.map(({ ref }) => ref)].filter(Boolean);
     const uniqueRefs = [...new Map(refs.map(ref => [ref.path, ref])).values()];
+    const readStarted = performance.now();
     const rows = await tx.getAll(...uniqueRefs);
+    if (timing) timing.detailsMs += performance.now() - readStarted;
     const byPath = new Map(uniqueRefs.map((ref, index) => [ref.path, rows[index]]));
     const read = ref => byPath.get(ref.path);
 
@@ -214,15 +216,25 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
     }
     return { created: true, recipientIds: notify.map(entry => entry.uid) };
   }
+  const transactionStarted = performance.now();
+  let lastCallbackFinished = transactionStarted;
   const result = await db.runTransaction(async tx => {
+    if (timing) timing.attempts++;
     const refs = rateGate ? [room, message, rateGate.ref] : [room, message];
+    const readStarted = performance.now();
     const [currentRoom, existing, counter] = await tx.getAll(...refs);
+    if (timing) timing.initialReadMs += performance.now() - readStarted;
     const quota = rateGate?.evaluate(counter);
     if (quota && !quota.result.allowed) return { rateLimit: quota.result };
     const result = await store(tx, currentRoom, existing);
     quota?.record(tx);
+    lastCallbackFinished = performance.now();
     return result;
   });
+  if (timing) {
+    timing.transactionMs = performance.now() - transactionStarted;
+    timing.commitMs = performance.now() - lastCallbackFinished;
+  }
   return { ...result, message };
 }
 
@@ -288,8 +300,11 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
     if (!bearer) return fail(response, errors.unauthorized);
 
     try {
+      const started = performance.now();
       const firebase = getFirebase();
+      const authStarted = performance.now();
       const senderId = await authenticatedUid(request, firebase.auth);
+      const authFinished = performance.now();
       if (!senderId) return fail(response, errors.unauthorized);
 
       const allowMedia = request.headers['x-convo-media'] === '1';
@@ -298,6 +313,10 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
         || payload.conversationId === `direct_${senderId}_${senderId}`);
       const quota = { uid: senderId, bucket: 'messages_send', limit: 30, windowMs: 60_000 };
       const rateGate = enforceRateLimit && valid && payload.type === 'TEXT' ? prepareRateLimit(firebase, quota) : null;
+      const timing = rateGate && process.env.VERCEL ? {
+        initMs: authStarted - started, authMs: authFinished - authStarted,
+        payloadMs: performance.now() - authFinished, initialReadMs: 0, detailsMs: 0, attempts: 0,
+      } : null;
       if (enforceRateLimit && !rateGate) {
         const limit = await checkRateLimit(firebase, quota);
         if (!limit.allowed) {
@@ -317,7 +336,7 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
           await cloud.put(result.assetId, payload.media);
           result = await persist(firebase, senderId, payload);
         }
-      } else result = await persist(firebase, senderId, payload, false, rateGate);
+      } else result = await persist(firebase, senderId, payload, false, rateGate, timing);
       if (result.inspectUpload) {
         const cloud = getDirectCloud();
         if (!cloud) return fail(response, errors.unavailable);
@@ -339,13 +358,20 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
       const data = { conversationId: payload.conversationId, clientId: payload.clientId };
       let timestamp = result.timestamp;
       if (result.created) {
+        const receiptStarted = performance.now();
         const saved = await result.message.get();
+        if (timing) timing.receiptMs = performance.now() - receiptStarted;
         timestamp = saved.get('createdAt');
         if (result.recipientIds.length) {
           // Đẩy FCM nền qua waitUntil trên Vercel, không chặn HTTP 200 sau khi Firestore đã commit.
           schedule(notifyRecipients(firebase, result.recipientIds, data, logger)
             .catch(() => logger.warn('Message push failed')));
         }
+      }
+      if (timing) {
+        timing.totalMs = performance.now() - started;
+        logger.info('Message send timing', Object.fromEntries(
+          Object.entries(timing).map(([step, value]) => [step, Math.round(value)])));
       }
       writeJson(response, 200, { ...data, createdAtEpochMs: Math.floor(timestamp.toMillis()), created: result.created });
     } catch (error) {
