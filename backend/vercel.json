@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/messages.js": { "regions": ["sin1"] }
+  },
   "rewrites": [
     { "source": "/api/media-upload", "destination": "/api/chat-media?convoRoute=media-upload" },
     { "source": "/api/username", "destination": "/api/user-search?convoRoute=username" },
