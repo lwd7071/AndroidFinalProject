@@ -10,7 +10,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -42,6 +41,7 @@ import org.webrtc.MediaConstraints;
 import org.webrtc.MediaStream;
 import org.webrtc.PeerConnection;
 import org.webrtc.PeerConnectionFactory;
+import org.webrtc.RendererCommon;
 import org.webrtc.SdpObserver;
 import org.webrtc.SessionDescription;
 import org.webrtc.SurfaceTextureHelper;
@@ -72,12 +72,17 @@ public final class CallActivity extends AppCompatActivity {
     private TextView duration;
     private TextView peerName;
     private ImageView avatar;
+    private View avatarHalo;
+    private View incomingControls;
+    private View activeControls;
+    private View previewFrame;
     private String loadedPeer;
-    private Button acceptButton;
-    private Button endButton;
-    private Button muteButton;
-    private Button cameraButton;
-    private Button flipButton;
+    private ImageView muteButton;
+    private ImageView cameraButton;
+    private ImageView speakerButton;
+    private TextView muteLabel;
+    private TextView cameraLabel;
+    private TextView speakerLabel;
     private SurfaceViewRenderer remoteView;
     private SurfaceViewRenderer localView;
     private EglBase egl;
@@ -104,6 +109,7 @@ public final class CallActivity extends AppCompatActivity {
             if (closed || connectedAt == 0) return;
             long seconds = (android.os.SystemClock.elapsedRealtime() - connectedAt) / 1000;
             duration.setText(String.format(java.util.Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60));
+            duration.setVisibility(View.VISIBLE);
             main.postDelayed(this, 1000);
         }
     };
@@ -140,7 +146,6 @@ public final class CallActivity extends AppCompatActivity {
         FirebaseAuth.getInstance().addAuthStateListener(authListener);
         if (incoming) {
             status.setText(R.string.convo_call_incoming);
-            acceptButton.setVisibility(View.VISIBLE);
             main.postDelayed(() -> { if (!closed && peer == null) finishCall(getString(R.string.convo_call_missed)); }, 45_000);
             if (getIntent().getBooleanExtra(ACCEPT, false)) checkPermissions();
             else listenCall();
@@ -156,82 +161,189 @@ public final class CallActivity extends AppCompatActivity {
     }
 
     private void buildScreen() {
-        var root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xff111923);
-        peerName = new TextView(this);
-        peerName.setTextColor(0xffffffff);
-        peerName.setTextSize(25);
-        peerName.setGravity(Gravity.CENTER);
-        peerName.setPadding(20, 20, 20, 0);
-        peerName.setText("Convo");
-        root.addView(peerName);
-        status = new TextView(this);
-        status.setTextColor(0xffffffff);
-        status.setTextSize(22);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(20, 32, 20, 24);
-        status.setText(R.string.convo_call_connecting);
-        root.addView(status);
-        duration = new TextView(this);
-        duration.setTextColor(0xffffffff);
-        duration.setGravity(Gravity.CENTER);
-        duration.setTextSize(18);
-        root.addView(duration);
-        var stage = new FrameLayout(this);
-        root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
-        avatar = new ImageView(this);
-        var avatarSize = (int) (180 * getResources().getDisplayMetrics().density);
-        var avatarLayout = new FrameLayout.LayoutParams(avatarSize, avatarSize, Gravity.CENTER);
-        stage.addView(avatar, avatarLayout);
+        getWindow().setStatusBarColor(getColor(R.color.call_background));
+        getWindow().setNavigationBarColor(getColor(R.color.call_background));
+        getWindow().getDecorView().setSystemUiVisibility(0);
+        var root = new FrameLayout(this);
+        root.setBackgroundResource(R.drawable.bg_call_backdrop);
         egl = EglBase.create();
         remoteView = new SurfaceViewRenderer(this);
-        remoteView.init(egl.getEglBaseContext(), null);
-        stage.addView(remoteView, new FrameLayout.LayoutParams(-1, -1));
-        remoteView.setVisibility(video ? View.VISIBLE : View.GONE);
+        remoteView.init(egl.getEglBaseContext(), new RendererCommon.RendererEvents() {
+            @Override public void onFirstFrameRendered() {
+                main.post(() -> {
+                    avatar.setVisibility(View.GONE);
+                    avatarHalo.setVisibility(View.GONE);
+                });
+            }
+            @Override public void onFrameResolutionChanged(int width, int height, int rotation) {}
+        });
+        remoteView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL);
+        remoteView.setVisibility(View.GONE);
+        root.addView(remoteView, new FrameLayout.LayoutParams(-1, -1));
+
+        avatarHalo = new View(this);
+        avatarHalo.setBackgroundResource(R.drawable.bg_call_avatar_halo);
+        root.addView(avatarHalo, new FrameLayout.LayoutParams(dp(196), dp(196), Gravity.CENTER));
+        avatar = new ImageView(this);
+        avatar.setBackgroundResource(R.drawable.bg_call_avatar);
+        avatar.setImageResource(R.drawable.ic_profile);
+        avatar.setColorFilter(getColor(R.color.call_text));
+        avatar.setPadding(dp(40), dp(40), dp(40), dp(40));
+        root.addView(avatar, new FrameLayout.LayoutParams(dp(164), dp(164), Gravity.CENTER));
+
+        var topScrim = new View(this);
+        topScrim.setBackgroundResource(R.drawable.bg_call_top_scrim);
+        root.addView(topScrim, new FrameLayout.LayoutParams(-1, dp(230), Gravity.TOP));
+        var bottomScrim = new View(this);
+        bottomScrim.setBackgroundResource(R.drawable.bg_call_bottom_scrim);
+        root.addView(bottomScrim, new FrameLayout.LayoutParams(-1, dp(250), Gravity.BOTTOM));
+
+        var header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setGravity(Gravity.CENTER);
+        var headerParams = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+        headerParams.setMargins(dp(24), dp(28), dp(24), 0);
+        root.addView(header, headerParams);
+        var type = new TextView(this);
+        type.setText(video ? R.string.convo_video_call : R.string.convo_voice_call);
+        type.setTextColor(getColor(R.color.call_text_secondary));
+        type.setTextSize(13);
+        type.setLetterSpacing(0.08f);
+        type.setGravity(Gravity.CENTER);
+        header.addView(type);
+        peerName = new TextView(this);
+        peerName.setTextColor(getColor(R.color.call_text));
+        peerName.setTextSize(29);
+        peerName.setMaxLines(1);
+        peerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        peerName.setGravity(Gravity.CENTER);
+        peerName.setPadding(0, dp(9), 0, 0);
+        peerName.setText("Convo");
+        header.addView(peerName);
+        status = new TextView(this);
+        status.setTextColor(getColor(R.color.call_text_secondary));
+        status.setTextSize(15);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, dp(6), 0, 0);
+        status.setText(R.string.convo_call_connecting);
+        header.addView(status);
+        duration = new TextView(this);
+        duration.setTextColor(getColor(R.color.call_text_secondary));
+        duration.setGravity(Gravity.CENTER);
+        duration.setTextSize(14);
+        duration.setPadding(0, dp(4), 0, 0);
+        duration.setVisibility(View.GONE);
+        header.addView(duration);
+
+        previewFrame = new FrameLayout(this);
+        previewFrame.setBackgroundResource(R.drawable.bg_call_preview);
+        previewFrame.setClipToOutline(true);
+        var preview = new FrameLayout.LayoutParams(dp(106), dp(144), Gravity.TOP | Gravity.END);
+        preview.setMargins(0, dp(156), dp(18), 0);
+        root.addView(previewFrame, preview);
         localView = new SurfaceViewRenderer(this);
         localView.init(egl.getEglBaseContext(), null);
         localView.setZOrderMediaOverlay(true);
-        var preview = new FrameLayout.LayoutParams(130, 180, Gravity.TOP | Gravity.END);
-        preview.setMargins(12, 12, 12, 12);
-        stage.addView(localView, preview);
-        localView.setVisibility(video ? View.VISIBLE : View.GONE);
-        avatar.setVisibility(video ? View.GONE : View.VISIBLE);
-        var controls = new LinearLayout(this);
-        controls.setGravity(Gravity.CENTER);
-        root.addView(controls);
-        acceptButton = button(controls, getString(R.string.convo_call_accept), v -> checkPermissions());
-        acceptButton.setVisibility(View.GONE);
-        muteButton = button(controls, getString(R.string.convo_call_mute), v -> {
+        localView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL);
+        ((FrameLayout) previewFrame).addView(localView, new FrameLayout.LayoutParams(-1, -1));
+        previewFrame.setVisibility(View.GONE);
+
+        incomingControls = new LinearLayout(this);
+        ((LinearLayout) incomingControls).setGravity(Gravity.CENTER);
+        var bottom = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        bottom.setMargins(dp(16), 0, dp(16), dp(34));
+        root.addView(incomingControls, bottom);
+        addControl((LinearLayout) incomingControls, R.drawable.ic_call_phone_end, R.string.convo_call_decline,
+                R.drawable.bg_call_end, v -> finishCall(getString(R.string.convo_call_ended)));
+        addControl((LinearLayout) incomingControls, R.drawable.ic_call_phone_answer, R.string.convo_call_accept,
+                R.drawable.bg_call_accept, v -> checkPermissions());
+        incomingControls.setVisibility(incoming ? View.VISIBLE : View.GONE);
+
+        activeControls = new LinearLayout(this);
+        ((LinearLayout) activeControls).setGravity(Gravity.CENTER);
+        var activeBottom = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        activeBottom.setMargins(dp(12), 0, dp(12), dp(34));
+        root.addView(activeControls, activeBottom);
+        var mute = addControl((LinearLayout) activeControls, R.drawable.ic_call_mic, R.string.convo_call_mute,
+                R.drawable.bg_call_control, v -> {
             if (audioTrack != null) {
                 boolean enabled = !audioTrack.enabled();
                 audioTrack.setEnabled(enabled);
-                muteButton.setText(enabled ? R.string.convo_call_mute : R.string.convo_call_unmute);
+                muteButton.setImageResource(enabled ? R.drawable.ic_call_mic : R.drawable.ic_call_mic_off);
+                muteButton.setBackgroundResource(enabled ? R.drawable.bg_call_control : R.drawable.bg_call_control_active);
+                muteLabel.setText(enabled ? R.string.convo_call_mute : R.string.convo_call_unmute);
+                muteButton.setContentDescription(muteLabel.getText());
             }
         });
-        cameraButton = button(controls, getString(R.string.convo_call_camera_off), v -> {
+        muteButton = mute.icon;
+        muteLabel = mute.label;
+        if (video) {
+            var camera = addControl((LinearLayout) activeControls, R.drawable.ic_call_camera,
+                    R.string.convo_call_camera_off, R.drawable.bg_call_control, v -> {
             if (videoTrack != null) {
                 boolean enabled = !videoTrack.enabled();
                 videoTrack.setEnabled(enabled);
-                cameraButton.setText(enabled ? R.string.convo_call_camera_off : R.string.convo_call_camera_on);
+                cameraButton.setImageResource(enabled ? R.drawable.ic_call_camera : R.drawable.ic_call_camera_off);
+                cameraButton.setBackgroundResource(enabled ? R.drawable.bg_call_control : R.drawable.bg_call_control_active);
+                cameraLabel.setText(enabled ? R.string.convo_call_camera_off : R.string.convo_call_camera_on);
+                cameraButton.setContentDescription(cameraLabel.getText());
             }
         });
-        cameraButton.setVisibility(video ? View.VISIBLE : View.GONE);
-        flipButton = button(controls, getString(R.string.convo_call_flip), v -> {
-            if (capturer != null) capturer.switchCamera(null);
-        });
-        flipButton.setVisibility(video ? View.VISIBLE : View.GONE);
-        endButton = button(controls, getString(incoming ? R.string.convo_call_decline : R.string.convo_call_end),
-                v -> finishCall(getString(R.string.convo_call_ended)));
+            cameraButton = camera.icon;
+            cameraLabel = camera.label;
+            addControl((LinearLayout) activeControls, R.drawable.ic_call_flip, R.string.convo_call_flip,
+                    R.drawable.bg_call_control, v -> { if (capturer != null) capturer.switchCamera(null); });
+        } else {
+            var speaker = addControl((LinearLayout) activeControls, R.drawable.ic_call_speaker,
+                    R.string.convo_call_speaker_on, R.drawable.bg_call_control, v -> {
+                if (audioManager != null) {
+                    boolean enabled = !audioManager.isSpeakerphoneOn();
+                    audioManager.setSpeakerphoneOn(enabled);
+                    speakerButton.setBackgroundResource(enabled ? R.drawable.bg_call_control_active : R.drawable.bg_call_control);
+                    speakerLabel.setText(enabled ? R.string.convo_call_speaker_off : R.string.convo_call_speaker_on);
+                    speakerButton.setContentDescription(speakerLabel.getText());
+                }
+            });
+            speakerButton = speaker.icon;
+            speakerLabel = speaker.label;
+        }
+        addControl((LinearLayout) activeControls, R.drawable.ic_call_phone_end, R.string.convo_call_end,
+                R.drawable.bg_call_end, v -> finishCall(getString(R.string.convo_call_ended)));
+        activeControls.setVisibility(incoming ? View.GONE : View.VISIBLE);
         setContentView(root);
     }
 
-    private Button button(LinearLayout parent, String text, View.OnClickListener listener) {
-        var button = new Button(this);
-        button.setText(text);
-        button.setOnClickListener(listener);
-        parent.addView(button);
-        return button;
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private record Control(ImageView icon, TextView label) {}
+
+    private Control addControl(LinearLayout parent, int iconId, int labelId, int backgroundId,
+                               View.OnClickListener listener) {
+        var column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER);
+        parent.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
+        var icon = new ImageView(this);
+        icon.setImageResource(iconId);
+        icon.setBackgroundResource(backgroundId);
+        icon.setPadding(dp(18), dp(18), dp(18), dp(18));
+        icon.setContentDescription(getString(labelId));
+        icon.setOnClickListener(listener);
+        icon.setFocusable(true);
+        column.addView(icon, new LinearLayout.LayoutParams(dp(64), dp(64)));
+        var label = new TextView(this);
+        label.setText(labelId);
+        label.setTextColor(getColor(R.color.call_text));
+        label.setTextSize(12);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(1);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        var labelParams = new LinearLayout.LayoutParams(-1, -2);
+        labelParams.topMargin = dp(10);
+        column.addView(label, labelParams);
+        return new Control(icon, label);
     }
 
     private void checkPermissions() {
@@ -244,7 +356,7 @@ public final class CallActivity extends AppCompatActivity {
     }
 
     private void begin() {
-        acceptButton.setVisibility(View.GONE);
+        showInCallControls();
         worker.execute(() -> {
             try {
                 if (!incoming) {
@@ -257,7 +369,6 @@ public final class CallActivity extends AppCompatActivity {
                 } else {
                     CallApi.action("answer", callId);
                     accepted = true;
-                    main.post(() -> endButton.setText(R.string.convo_call_end));
                 }
                 if (closed) {
                     CallSession.clear(callId);
@@ -272,6 +383,12 @@ public final class CallActivity extends AppCompatActivity {
         });
     }
 
+    void showInCallControls() {
+        incomingControls.setVisibility(View.GONE);
+        activeControls.setVisibility(View.VISIBLE);
+        status.setText(R.string.convo_call_connecting);
+    }
+
     private void setupPeer(JSONObject ice) {
         if (closed) return;
         startForegroundService(new Intent(this, CallService.class).putExtra(CALL_ID, callId)
@@ -282,6 +399,7 @@ public final class CallActivity extends AppCompatActivity {
         previousSpeakerphone = audioManager.isSpeakerphoneOn();
         audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
         audioManager.setSpeakerphoneOn(video);
+        if (video) previewFrame.setVisibility(View.VISIBLE);
         callRef = FirebaseFirestore.getInstance().collection("calls").document(callId);
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(this)
                 .createInitializationOptions());
@@ -347,7 +465,10 @@ public final class CallActivity extends AppCompatActivity {
             @Override public void onDataChannel(org.webrtc.DataChannel channel) {}
             @Override public void onRenegotiationNeeded() {}
             @Override public void onAddTrack(org.webrtc.RtpReceiver receiver, MediaStream[] streams) {
-                if (receiver.track() instanceof VideoTrack track) main.post(() -> track.addSink(remoteView));
+                if (receiver.track() instanceof VideoTrack track) main.post(() -> {
+                    remoteView.setVisibility(View.VISIBLE);
+                    track.addSink(remoteView);
+                });
             }
         });
         audioSource = factory.createAudioSource(new MediaConstraints());
@@ -459,8 +580,11 @@ public final class CallActivity extends AppCompatActivity {
                             String name = profile.getString("displayName");
                             if (name != null) peerName.setText(name);
                             String url = profile.getString("avatarUrl");
-                            if (url != null && !url.isEmpty())
+                            if (url != null && !url.isEmpty()) {
+                                avatar.clearColorFilter();
+                                avatar.setPadding(0, 0, 0, 0);
                                 Glide.with(this).load(url).circleCrop().into(avatar);
+                            }
                         });
             }
             String state = snapshot.getString("state");

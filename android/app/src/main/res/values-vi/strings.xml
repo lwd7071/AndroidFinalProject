@@ -334,6 +334,8 @@
     <string name="convo_call_camera_off">Tắt camera</string>
     <string name="convo_call_camera_on">Bật camera</string>
     <string name="convo_call_flip">Đổi camera</string>
+    <string name="convo_call_speaker_on">Loa ngoài</string>
+    <string name="convo_call_speaker_off">Tắt loa</string>
     <string name="convo_call_connecting">Đang kết nối…</string>
     <string name="convo_call_connected">Đã kết nối</string>
     <string name="convo_call_incoming">Cuộc gọi đến</string>

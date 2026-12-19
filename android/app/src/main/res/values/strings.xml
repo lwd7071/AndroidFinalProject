@@ -336,6 +336,8 @@
     <string name="convo_call_camera_off">Camera off</string>
     <string name="convo_call_camera_on">Camera on</string>
     <string name="convo_call_flip">Flip camera</string>
+    <string name="convo_call_speaker_on">Speaker</string>
+    <string name="convo_call_speaker_off">Speaker off</string>
     <string name="convo_call_connecting">Connecting…</string>
     <string name="convo_call_connected">Connected</string>
     <string name="convo_call_incoming">Incoming call</string>

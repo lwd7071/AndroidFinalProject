@@ -24,4 +24,11 @@
     <color name="convo_selection">#E4F2FC</color>
     <color name="convo_selected_text">#14547C</color>
     <color name="convo_on_accent">#111111</color>
+    <color name="call_background">#0B1727</color>
+    <color name="call_surface">#28384B</color>
+    <color name="call_surface_active">#168AC8</color>
+    <color name="call_text">#FFFFFF</color>
+    <color name="call_text_secondary">#D5E0EB</color>
+    <color name="call_accept">#27B96E</color>
+    <color name="call_end">#E44D5E</color>
 </resources>
