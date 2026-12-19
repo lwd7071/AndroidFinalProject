@@ -4,6 +4,7 @@ import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './htt
 import { mediaAssetId, parseMedia, uuidV4 } from './chat-media.js';
 
 import { cloudinaryDirectMedia, maxMediaBytes, mediaTarget } from './signed-media.js';
+import { checkRateLimit, prepareRateLimit } from './rate-limit.js';
 
 const optionalMedia = ['mediaUrl', 'fileName', 'fileSize', 'mimeType', 'durationMs', 'latitude', 'longitude'];
 const fields = new Set(['clientId', 'conversationId', 'peerUserId', 'type', 'text', 'replyToId', 'forwardedFrom', 'poll', 'content', ...optionalMedia]);
@@ -87,7 +88,7 @@ function profileName(snapshot) {
   return typeof name === 'string' && name.trim() ? name : null;
 }
 
-async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false) {
+async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload = false, rateGate = null) {
   const { conversationId, clientId, peerUserId, type, text, replyToId, forwardedFrom, poll, media,
     latitude, longitude, fingerprint } = payload;
   const details = payload.details;
@@ -97,8 +98,7 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
   const message = room.collection('messages').doc(clientId);
   const request = room.collection('messageRequests').doc(clientId);
 
-  const result = await db.runTransaction(async tx => {
-    const [currentRoom, existing] = await tx.getAll(room, message);
+  async function store(tx, currentRoom, existing) {
     let participantIds;
     if (currentRoom.exists) {
       participantIds = currentRoom.get('participantIds');
@@ -213,6 +213,15 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       if (row.get('archived') === true) tx.update(ref, { archived: false });
     }
     return { created: true, recipientIds: notify.map(entry => entry.uid) };
+  }
+  const result = await db.runTransaction(async tx => {
+    const refs = rateGate ? [room, message, rateGate.ref] : [room, message];
+    const [currentRoom, existing, counter] = await tx.getAll(...refs);
+    const quota = rateGate?.evaluate(counter);
+    if (quota && !quota.result.allowed) return { rateLimit: quota.result };
+    const result = await store(tx, currentRoom, existing);
+    quota?.record(tx);
+    return result;
   });
   return { ...result, message };
 }
@@ -268,7 +277,7 @@ async function notifyRecipients({ db, messaging }, recipientIds, data, logger) {
 }
 
 export function createMessageHandler(getFirebase, logger = console, getCloud = () => null, schedule = () => {},
-  rateLimiter = null, getDirectCloud = cloudinaryDirectMedia) {
+  enforceRateLimit = false, getDirectCloud = cloudinaryDirectMedia) {
   return async (request, response) => {
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
@@ -283,19 +292,21 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
       const senderId = await authenticatedUid(request, firebase.auth);
       if (!senderId) return fail(response, errors.unauthorized);
 
-      if (rateLimiter) {
-        const limit = await rateLimiter(firebase, { uid: senderId, bucket: 'messages_send', limit: 30, windowMs: 60_000 });
+      const allowMedia = request.headers['x-convo-media'] === '1';
+      const payload = messagePayload(await readJson(request, allowMedia ? 4_220_000 : undefined), allowMedia);
+      const valid = payload && (payload.peerUserId !== senderId
+        || payload.conversationId === `direct_${senderId}_${senderId}`);
+      const quota = { uid: senderId, bucket: 'messages_send', limit: 30, windowMs: 60_000 };
+      const rateGate = enforceRateLimit && valid && payload.type === 'TEXT' ? prepareRateLimit(firebase, quota) : null;
+      if (enforceRateLimit && !rateGate) {
+        const limit = await checkRateLimit(firebase, quota);
         if (!limit.allowed) {
           response.setHeader('Retry-After', String(limit.retryAfterSeconds));
           return fail(response, errors.rateLimited);
         }
       }
 
-      const allowMedia = request.headers['x-convo-media'] === '1';
-      const payload = messagePayload(await readJson(request, allowMedia ? 4_220_000 : undefined), allowMedia);
-      const isSelfSaved = payload && payload.peerUserId === senderId
-        && payload.conversationId === `direct_${senderId}_${senderId}`;
-      if (!payload || (payload.peerUserId === senderId && !isSelfSaved)) return fail(response, errors.invalid);
+      if (!valid) return fail(response, errors.invalid);
 
       let result;
       if (payload.media) {
@@ -306,7 +317,7 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
           await cloud.put(result.assetId, payload.media);
           result = await persist(firebase, senderId, payload);
         }
-      } else result = await persist(firebase, senderId, payload);
+      } else result = await persist(firebase, senderId, payload, false, rateGate);
       if (result.inspectUpload) {
         const cloud = getDirectCloud();
         if (!cloud) return fail(response, errors.unavailable);
@@ -319,6 +330,10 @@ export function createMessageHandler(getFirebase, logger = console, getCloud = (
           asset: { assetId: target.id, format: asset.format },
           details: { fileName: payload.text, fileSize: asset.bytes, durationMs,
             mimeType: payload.type === 'AUDIO' ? 'audio/mp4' : 'video/mp4' } });
+      }
+      if (result.rateLimit) {
+        response.setHeader('Retry-After', String(result.rateLimit.retryAfterSeconds));
+        return fail(response, errors.rateLimited);
       }
       if (result.error) return fail(response, result.error);
       const data = { conversationId: payload.conversationId, clientId: payload.clientId };
