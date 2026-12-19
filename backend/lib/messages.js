@@ -98,7 +98,7 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
   const request = room.collection('messageRequests').doc(clientId);
 
   const result = await db.runTransaction(async tx => {
-    const currentRoom = await tx.get(room);
+    const [currentRoom, existing] = await tx.getAll(room, message);
     let participantIds;
     if (currentRoom.exists) {
       participantIds = currentRoom.get('participantIds');
@@ -115,7 +115,6 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       participantIds = peerUserId === senderId ? [senderId] : sortedPair;
     }
 
-    const existing = await tx.get(message);
     if (existing.exists) {
       if (!currentRoom.exists || existing.get('senderId') !== senderId || existing.get('type') !== type) {
         return { error: errors.conflict };
@@ -130,32 +129,40 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
       return { created: false, timestamp: existing.get('createdAt') };
     }
 
-    if (replyToId != null) {
-      if (!currentRoom.exists) return { error: errors.invalid };
-      const target = await tx.get(room.collection('messages').doc(replyToId));
-      if (!target.exists || target.get('unsentAt') || target.get('type') === 'SYSTEM') return { error: errors.invalid };
-    }
-    const senderName = profileName(await tx.get(users.doc(senderId)));
-    if (!senderName) return { error: errors.profileRequired };
-
-    // Enforce two-way block check on direct conversations (excluding self Saved Messages).
+    if (replyToId != null && !currentRoom.exists) return { error: errors.invalid };
     const isDirect = currentRoom.exists ? currentRoom.get('type') === 'DIRECT' : true;
     const otherUid = isDirect ? participantIds.find(id => id !== senderId) : null;
-    if (otherUid) {
-      const [iBlocked, blockedByOther] = await Promise.all([
-        tx.get(users.doc(senderId).collection('blocked').doc(otherUid)),
-        tx.get(users.doc(senderId).collection('blockedBy').doc(otherUid)),
-      ]);
-      if (iBlocked.exists || blockedByOther.exists) return { error: errors.blocked };
-    }
+    const senderRef = users.doc(senderId);
+    const peerRef = peerUserId == null ? null : users.doc(peerUserId);
+    const replyRef = replyToId == null ? null : room.collection('messages').doc(replyToId);
+    const blocked = otherUid ? senderRef.collection('blocked').doc(otherUid) : null;
+    const blockedBy = otherUid ? senderRef.collection('blockedBy').doc(otherUid) : null;
+    const inspectFirst = payload.inspectUpload && !details;
+    const recipients = [...new Set(participantIds.filter(id => id !== senderId && isDocumentId(id)))];
+    const preferences = reserveUpload || inspectFirst ? [] : recipients.map(uid => ({
+      uid, ref: conversationPreference(db, uid, conversationId),
+    }));
+    const refs = [senderRef, peerRef, replyRef, blocked, blockedBy, inspectFirst ? null : request,
+      ...preferences.map(({ ref }) => ref)].filter(Boolean);
+    const uniqueRefs = [...new Map(refs.map(ref => [ref.path, ref])).values()];
+    const rows = await tx.getAll(...uniqueRefs);
+    const byPath = new Map(uniqueRefs.map((ref, index) => [ref.path, rows[index]]));
+    const read = ref => byPath.get(ref.path);
 
+    if (replyRef) {
+      const target = read(replyRef);
+      if (!target.exists || target.get('unsentAt') || target.get('type') === 'SYSTEM') return { error: errors.invalid };
+    }
+    const senderName = profileName(read(senderRef));
+    if (!senderName) return { error: errors.profileRequired };
+    if (otherUid && (read(blocked).exists || read(blockedBy).exists)) return { error: errors.blocked };
+    const peerName = peerRef ? profileName(read(peerRef)) : null;
+    if (peerRef && !peerName) return { error: errors.forbidden };
+    if (inspectFirst) return { inspectUpload: true };
+
+    const reservation = read(request);
     const stamp = serverTimestamp();
     const preview = { lastMessageText: text, lastMessageType: type, lastMessageSenderId: senderId, lastMessageAt: stamp, lastMessageId: clientId };
-    const peerName = peerUserId == null ? null : profileName(await tx.get(users.doc(peerUserId)));
-    if (peerUserId != null && !peerName) return { error: errors.forbidden };
-
-    if (payload.inspectUpload && !details) return { inspectUpload: true };
-    const reservation = await tx.get(request);
     if (media) {
       if (reservation.exists && (reservation.get('uid') !== senderId || reservation.get('fingerprint') !== fingerprint)) {
         return { error: errors.conflict };
@@ -179,12 +186,8 @@ async function persist({ db, serverTimestamp }, senderId, payload, reserveUpload
 
 
     const now = Date.now();
-    const recipients = [...new Set(participantIds.filter(id => id !== senderId && isDocumentId(id)))];
-    const preferences = await Promise.all(recipients.map(async uid => {
-      const ref = conversationPreference(db, uid, conversationId);
-      return { uid, ref, row: await tx.get(ref) };
-    }));
-    const notify = preferences.filter(({ row }) => !mutedAt(row, now));
+    const notify = preferences.map(entry => ({ ...entry, row: read(entry.ref) }))
+      .filter(({ row }) => !mutedAt(row, now));
 
     if (type === 'LOCATION' || payload.inspectUpload) {
       tx.create(request, { uid: senderId, fingerprint, ...(payload.asset ?? {}) });

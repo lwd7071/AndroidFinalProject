@@ -19,6 +19,7 @@ const serverTimestamp = Symbol('server timestamp');
 
 function fixture(overrides = {}) {
   const writes = [];
+  const readBatches = [];
   const push = [];
   const deviceReads = [];
   const logs = [];
@@ -64,7 +65,13 @@ function fixture(overrides = {}) {
     const transaction = {
       async get(ref) {
         assert.equal(staged.length, 0, 'Firestore requires all reads before writes');
+        readBatches.push([ref.path]);
         return snapshot(ref.path);
+      },
+      async getAll(...refs) {
+        assert.equal(staged.length, 0, 'Firestore requires all reads before writes');
+        readBatches.push(refs.map(ref => ref.path));
+        return refs.map(ref => snapshot(ref.path));
       },
       create(ref, value) {
         assert.ok(!documents.has(ref.path));
@@ -156,8 +163,17 @@ function fixture(overrides = {}) {
     return response;
   }
 
-  return { documents, writes, push, deviceReads, logs, post, getFirebase, schedule, flush };
+  return { documents, writes, push, deviceReads, logs, post, getFirebase, schedule, flush, readBatches };
 }
+
+test('existing DIRECT text send uses two Firestore transaction read requests', async () => {
+  const f = fixture();
+  f.documents.set(`conversations/${route}`, { type: 'DIRECT', participantIds: ['alice', 'bob'] });
+  const sent = await f.post({ body: { ...draft, peerUserId: undefined } });
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.createdAtEpochMs, Math.floor(savedAt.toMillis()));
+  assert.equal(f.readBatches.length, 2, JSON.stringify(f.readBatches));
+});
 
 test('LOCATION validates coordinates and preserves retry identity', async () => {
   const f = fixture();

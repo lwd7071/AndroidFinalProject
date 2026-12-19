@@ -63,6 +63,10 @@ function createFixture(initialDocs = {}) {
           assert.equal(staged.length, 0, 'Firestore requires reads before writes');
           return snapshot(ref.path);
         },
+        async getAll(...refs) {
+          assert.equal(staged.length, 0, 'Firestore requires reads before writes');
+          return refs.map(ref => snapshot(ref.path));
+        },
         create(ref, value) {
           assert.ok(!documents.has(ref.path));
           staged.push({ path: ref.path, value });
