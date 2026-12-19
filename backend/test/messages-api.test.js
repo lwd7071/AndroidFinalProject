@@ -137,6 +137,7 @@ function fixture(overrides = {}) {
     { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) },
     () => null,
     schedule,
+    overrides.rateLimit ?? false,
   );
 
   async function flush() {
@@ -173,6 +174,21 @@ test('existing DIRECT text send uses two Firestore transaction read requests', a
   assert.equal(sent.status, 200);
   assert.equal(sent.body.createdAtEpochMs, Math.floor(savedAt.toMillis()));
   assert.equal(f.readBatches.length, 2, JSON.stringify(f.readBatches));
+});
+
+test('production text send checks the rate limit in the message transaction', async () => {
+  const f = fixture({ rateLimit: true });
+  const key = 'rateLimits/alice_messages_send';
+  f.documents.set(key, { uid: 'alice', bucket: 'messages_send', count: 29, windowStartMs: Date.now() });
+  const sent = await f.post();
+  assert.equal(sent.status, 200);
+  assert.ok(f.readBatches[0].includes(key));
+  assert.ok(f.readBatches[0].includes(`conversations/${route}/messages/${clientId}`));
+  assert.equal(f.documents.get(key).count, 30);
+  const retry = await f.post();
+  assert.equal(retry.status, 429);
+  assert.ok(Number(retry.headers['Retry-After']) > 0);
+  assert.equal(f.writes.filter(path => path.endsWith(`/messages/${clientId}`)).length, 1);
 });
 
 test('LOCATION validates coordinates and preserves retry identity', async () => {
