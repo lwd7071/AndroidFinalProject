@@ -26,18 +26,22 @@ final class CallApi {
         connection.setRequestProperty("Content-Type", "application/json");
         connection.setRequestProperty("Authorization", "Bearer " + token);
         try {
-            connection.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
-            var stream = connection.getResponseCode() < 400
-                    ? connection.getInputStream() : connection.getErrorStream();
-            var bytes = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            int read;
-            while ((read = stream.read(buffer)) != -1) bytes.write(buffer, 0, read);
-            var result = new JSONObject(bytes.toString(StandardCharsets.UTF_8));
-            if (connection.getResponseCode() >= 400) {
-                throw new IllegalStateException(result.optString("code", "CALL_FAILED"));
+            try (var output = connection.getOutputStream()) {
+                output.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
-            return result;
+            int status = connection.getResponseCode();
+            try (var stream = status < 400 ? connection.getInputStream() : connection.getErrorStream()) {
+                if (stream == null) throw new IllegalStateException("CALL_FAILED");
+                var bytes = new ByteArrayOutputStream();
+                byte[] buffer = new byte[4096];
+                int read;
+                while ((read = stream.read(buffer)) != -1) bytes.write(buffer, 0, read);
+                var result = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+                if (status >= 400) {
+                    throw new IllegalStateException(result.optString("code", "CALL_FAILED"));
+                }
+                return result;
+            }
         } finally {
             connection.disconnect();
         }
