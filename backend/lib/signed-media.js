@@ -29,7 +29,9 @@ export function cloudinaryDirectMedia(env = process.env, fetcher = fetch) {
     },
     async inspect(target) {
       const credentials = Buffer.from(env.CLOUDINARY_API_KEY + ':' + env.CLOUDINARY_API_SECRET).toString('base64');
-      const response = await fetcher(base + '/resources/' + target.resource + '/' + target.delivery + '/' + target.id, {
+      const url = base + '/resources/' + target.resource + '/' + target.delivery + '/' + target.id;
+      const metadata = target.resource === 'video' ? '?media_metadata=true' : '';
+      const response = await fetcher(url + metadata, {
         headers: { Authorization: 'Basic ' + credentials }, redirect: 'error', signal: AbortSignal.timeout(10_000),
       });
       if (response.status === 404) return null;
