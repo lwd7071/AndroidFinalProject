@@ -1,7 +1,9 @@
 package vn.edu.lwd7071.androidfinalproject.data.remote;
 
 import org.json.JSONObject;
+import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
@@ -11,6 +13,8 @@ import java.nio.file.Path;
 import java.util.UUID;
 
 final class SignedMediaUpload {
+    private static final byte[] M4A_BRAND = "M4A ".getBytes(StandardCharsets.US_ASCII);
+
     private SignedMediaUpload() {}
 
     static MessageApi.Reply upload(URL endpoint, String token, JSONObject request, Path file)
@@ -62,7 +66,7 @@ final class SignedMediaUpload {
             upload.setFixedLengthStreamingMode(head.length + Files.size(file) + end.length);
             try (var out = upload.getOutputStream()) {
                 out.write(head);
-                Files.copy(file, out);
+                writeUploadFile(file, out, audio);
                 out.write(end);
             }
             int status = upload.getResponseCode();
@@ -70,6 +74,29 @@ final class SignedMediaUpload {
             return new MessageApi.Reply(status == 420 ? 429 : status, null);
         } finally {
             upload.disconnect();
+        }
+    }
+
+    static void writeUploadFile(Path file, OutputStream out, boolean audio) throws IOException {
+        byte[] header = new byte[12];
+        if (!audio || Files.size(file) < header.length) {
+            Files.copy(file, out);
+            return;
+        }
+
+        try (var in = new DataInputStream(Files.newInputStream(file))) {
+            in.readFully(header);
+            // MediaRecorder brands its audio-only AAC container as mp42. Cloudinary's signed
+            // voice upload requires M4A. Update the major brand without changing size or AAC data.
+            if ("ftypmp42".equals(new String(header, 4, 8, StandardCharsets.US_ASCII))) {
+                System.arraycopy(M4A_BRAND, 0, header, 8, M4A_BRAND.length);
+            }
+            out.write(header);
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
         }
     }
 
