@@ -2,12 +2,27 @@
 
 ## 2026-12-22 — Phase 3 — Retry audio/video và nghiệm thu media offline
 
-- **Bản kiểm thử** Bản sửa media trên nền `dev` tại `bd9e842`. Cùng APK debug trên `Medium_Phone_API_37.0` (A) và `Convo_Test_B` (B), cả hai dùng Google Play API 37. Môi trường thật dùng Vercel `convo-api-delta.vercel.app`, Firebase test `android-final-project-211ad` và Cloudinary.
+- **Bản kiểm thử lượt đầu** Bản sửa media trên nền `dev` tại `bd9e842`. Cùng APK debug trên `Medium_Phone_API_37.0` (A) và `Convo_Test_B` (B), cả hai dùng Google Play API 37. Môi trường thật dùng Vercel `convo-api-delta.vercel.app`, Firebase test `android-final-project-211ad` và Cloudinary.
 - **Retry AUDIO/VIDEO** Android gọi API xác nhận bằng cùng `clientId`, tên và kích thước đã lưu trong Room. Nếu Cloudinary đã có asset, Vercel ghi tin từ asset đó ngay cả khi app đã khởi động lại hoặc tệp tạm không còn. Backend yêu cầu `media_metadata=true` khi đọc tài nguyên video, gồm cả tệp ghi âm, để lấy thời lượng phục vụ xác nhận. [Tài liệu Cloudinary](https://cloudinary.com/documentation/ts_how_can_i_get_the_size_or_dimensions_of_an_image_by_its_public_id)
-- **Đã đạt trên Vercel hiện tại** Cả bảy ca GROUP ở trạng thái `SENDING` trong Room khi hai máy mất mạng. Sau khi bật mạng và mở lại app, `IMAGE` và `FILE` từ A sang B, cùng `LOCATION` từ B sang A, được ghi đúng một bản mỗi tin trên Firestore và hiện `SENT` trong Room của cả hai máy. Tài khoản nhận tải ảnh và tệp qua API và đối chiếu đúng byte. Tọa độ của tin vị trí khớp dữ liệu thử. Đã xác nhận tệp tạm ảnh và tệp đính kèm được dọn trên máy gửi. Ca ảnh dùng PNG tổng hợp đưa vào outbox.
-- **Audio/video còn chờ nghiệm thu trên bản triển khai mới** Bốn ca gửi mới hoặc mở lại app dừng ở `400 INVALID_PAYLOAD` trên Vercel hiện tại. Hai ca mở lại app đã upload thật lên Cloudinary trước, dùng `clientId` của hàng đợi và chuyển tệp tạm ra khỏi đường dẫn gốc để kiểm tra khả năng dùng lại asset. Gọi API xác nhận trực tiếp sau upload vẫn trả `400`. Hai ca này là VIDEO `3ae40b60-28cc-4213-ba9f-690b60847903` và AUDIO `f60a62c2-3fe0-4a86-9bc5-c458340e2364`. Preview đã kiểm tra yêu cầu xác thực Vercel trước khi đến API. Cần triển khai bản sửa backend lên endpoint test mà APK truy cập được để chạy lại bốn ca.
+- **Kết quả lượt đầu** Cả bảy ca GROUP ở trạng thái `SENDING` trong Room khi hai máy mất mạng. Sau khi bật mạng và mở lại app, `IMAGE` và `FILE` từ A sang B, cùng `LOCATION` từ B sang A, được ghi đúng một bản mỗi tin trên Firestore và hiện `SENT` trong Room của cả hai máy. Tài khoản nhận tải ảnh và tệp qua API và đối chiếu đúng byte. Tọa độ của tin vị trí khớp dữ liệu thử. Đã xác nhận tệp tạm ảnh và tệp đính kèm được dọn trên máy gửi. Ca ảnh dùng PNG tổng hợp đưa vào outbox.
+- **Audio/video trước khi triển khai bản sửa** Bốn ca gửi mới hoặc mở lại app dừng ở `400 INVALID_PAYLOAD`, kể cả khi hai ca mở lại app đã upload lên Cloudinary theo `clientId` của hàng đợi. Hai ca đó là VIDEO `3ae40b60-28cc-4213-ba9f-690b60847903` và AUDIO `f60a62c2-3fe0-4a86-9bc5-c458340e2364`. Preview yêu cầu xác thực Vercel trước khi đến API.
 - **Kiểm thử cục bộ** Qua 63/63 unit test Android, 6/6 ca hồi quy audio/video và migration Room trên mỗi AVD, và 42/42 ca API Node. Hai bài hồi quy bắt được lỗi cũ trước khi sửa. Bản Android có thể xác nhận tin từ asset đã có mà không cần tệp tạm, và bản backend đọc được thời lượng khi yêu cầu metadata.
 - **Dọn môi trường thử** Đã đăng xuất và tắt hai AVD, xóa ba tài khoản Auth tổng hợp cùng đăng ký FCM và danh bạ. Hồ sơ, hội thoại thử và các asset tổng hợp còn trên môi trường test.
+
+### Nghiệm thu lại sau triển khai `dev` — Đạt 4/4 ca audio/video offline
+
+Build APK debug từ `dev` tại `87bef4e` và chạy luân phiên trên hai AVD Android API 36 (`MediaRetry_A` và `MediaRetry_B`). Alias `convo-api-delta.vercel.app` trỏ vào bản production `Ready` của cùng commit. Lượt chạy dùng hội thoại GROUP tổng hợp `group_fd3487f2-44a0-423b-89fe-e397413d630b` trên Firebase test `android-final-project-211ad` và Cloudinary. [Deployment Vercel](https://vercel.com/dong9a13011-6594s-projects/convo-api/5f2EKwSF2czUh5MT3jLySDRWs13C)
+
+| Ca | `clientId` | Kết quả |
+| --- | --- | --- |
+| AUDIO A → B, gửi lần đầu | `ccb5c6de-569c-4d44-bbf2-4dff2620f3bf` | Đạt, 2.400 ms, 22.310 byte |
+| VIDEO B → A, gửi lần đầu | `91e7bb07-fa49-4cee-b53f-1c4b50160a94` | Đạt, 2.417 ms, 28.061 byte |
+| VIDEO A → B, mở lại app sau upload | `49fc081f-2699-4370-bb8d-309860308413` | Đạt, 2.417 ms, 28.061 byte |
+| AUDIO B → A, mở lại app sau upload | `9834d507-9b7c-4dd0-ad70-2190d5387f2a` | Đạt, 2.400 ms, 22.310 byte |
+
+- Cả bốn tin ở `SENDING` trong Room khi mất mạng và lên `SENT` khi kết nối lại. Firestore có đúng bốn bản ghi theo bốn `clientId` trên. Dữ liệu tải về khớp từng byte với tệp thử. Ở hai ca mở lại app, tài nguyên được upload khi tin còn trong hàng đợi. Sau đó chuyển tệp tạm khỏi đường dẫn gốc, buộc dừng app và mở lại khi có mạng. App xác nhận tài nguyên đã upload theo cùng `clientId`.
+- **Xác minh VIDEO B → A** Room trên máy B đã ghi `SENT`. Bước kiểm tra tự động phía nhận bị ngắt do tiến trình Android thoát khi AVD A vừa khởi động lại. Đọc trực tiếp cơ sở dữ liệu Room trên máy A sau khi đồng bộ và xác nhận cùng `clientId` có trạng thái `SENT`, có thời điểm tạo từ máy chủ và thời lượng `2417` ms. Đối chiếu đúng một bản ghi Firestore cho ID đó và tải trực tiếp tài nguyên Cloudinary tương ứng để so từng byte với tệp video tổng hợp gốc. Hai tệp khớp đủ `28061` byte.
+- Đã tắt AVD và xóa tài khoản Auth tổng hợp của lượt nghiệm thu lại. Bản ghi hội thoại và tài nguyên media tổng hợp còn trên môi trường test để đối chiếu.
 
 ## 2026-12-14 — Phase 3 — Thư viện Android và kiểm thử outbox ảnh/tệp
 
