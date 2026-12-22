@@ -1,8 +1,17 @@
 # Tiến độ TV1 — Core, Room, Sync
 
+## 2026-12-22 — Phase 3 — Retry audio/video và nghiệm thu media offline
+
+- **Bản kiểm thử** Bản sửa media trên nền `dev` tại `bd9e842`. Cùng APK debug trên `Medium_Phone_API_37.0` (A) và `Convo_Test_B` (B), cả hai dùng Google Play API 37. Môi trường thật dùng Vercel `convo-api-delta.vercel.app`, Firebase test `android-final-project-211ad` và Cloudinary.
+- **Retry AUDIO/VIDEO** Android gọi API xác nhận bằng cùng `clientId`, tên và kích thước đã lưu trong Room. Nếu Cloudinary đã có asset, Vercel ghi tin từ asset đó ngay cả khi app đã khởi động lại hoặc tệp tạm không còn. Backend yêu cầu `media_metadata=true` khi đọc tài nguyên video, gồm cả tệp ghi âm, để lấy thời lượng phục vụ xác nhận. [Tài liệu Cloudinary](https://cloudinary.com/documentation/ts_how_can_i_get_the_size_or_dimensions_of_an_image_by_its_public_id)
+- **Đã đạt trên Vercel hiện tại** Cả bảy ca GROUP ở trạng thái `SENDING` trong Room khi hai máy mất mạng. Sau khi bật mạng và mở lại app, `IMAGE` và `FILE` từ A sang B, cùng `LOCATION` từ B sang A, được ghi đúng một bản mỗi tin trên Firestore và hiện `SENT` trong Room của cả hai máy. Tài khoản nhận tải ảnh và tệp qua API và đối chiếu đúng byte. Tọa độ của tin vị trí khớp dữ liệu thử. Đã xác nhận tệp tạm ảnh và tệp đính kèm được dọn trên máy gửi. Ca ảnh dùng PNG tổng hợp đưa vào outbox.
+- **Audio/video còn chờ nghiệm thu trên bản triển khai mới** Bốn ca gửi mới hoặc mở lại app dừng ở `400 INVALID_PAYLOAD` trên Vercel hiện tại. Hai ca mở lại app đã upload thật lên Cloudinary trước, dùng `clientId` của hàng đợi và chuyển tệp tạm ra khỏi đường dẫn gốc để kiểm tra khả năng dùng lại asset. Gọi API xác nhận trực tiếp sau upload vẫn trả `400`. Hai ca này là VIDEO `3ae40b60-28cc-4213-ba9f-690b60847903` và AUDIO `f60a62c2-3fe0-4a86-9bc5-c458340e2364`. Preview đã kiểm tra yêu cầu xác thực Vercel trước khi đến API. Cần triển khai bản sửa backend lên endpoint test mà APK truy cập được để chạy lại bốn ca.
+- **Kiểm thử cục bộ** Qua 63/63 unit test Android, 6/6 ca hồi quy audio/video và migration Room trên mỗi AVD, và 42/42 ca API Node. Hai bài hồi quy bắt được lỗi cũ trước khi sửa. Bản Android có thể xác nhận tin từ asset đã có mà không cần tệp tạm, và bản backend đọc được thời lượng khi yêu cầu metadata.
+- **Dọn môi trường thử** Đã đăng xuất và tắt hai AVD, xóa ba tài khoản Auth tổng hợp cùng đăng ký FCM và danh bạ. Hồ sơ, hội thoại thử và các asset tổng hợp còn trên môi trường test.
+
 ## 2026-12-14 — Phase 3 — Thư viện Android và kiểm thử outbox ảnh/tệp
 
-- **Trạng thái** Chờ review ở [PR #31 vào `dev`](https://github.com/lwd7071/AndroidFinalProject/pull/31). Nhánh `feat/tv1-phase3-media-outbox` bắt đầu từ `dev` tại `d595c55`.
+- **Trạng thái** Đã merge vào `dev` tại `23a1d18`. Nhánh `feat/tv1-phase3-media-outbox` bắt đầu từ `dev` tại `d595c55`. [PR #31](https://github.com/lwd7071/AndroidFinalProject/pull/31)
 - **Bằng chứng** Commit `d60491a` chứa cấu hình Gradle, các bài kiểm thử và kết quả xác minh build.
 - **Đã làm** Khai báo Glide, Media3 ExoPlayer và UI, Google Play services Location và Maps. Kiểm tra `MESSAGE_API_BASE_URL` và giá trị Maps API key sinh ra là chuỗi rỗng khi thiếu `local.properties`.
 - **Outbox** Kiểm thử `IMAGE` và `FILE` với Firebase Emulator và API mô phỏng. Bài test giữ công việc trong hàng đợi khi offline, mô phỏng mã `503`, đóng và mở lại Room cùng repository, rồi đối chiếu `clientId`, nội dung tệp và việc dọn bản tạm sau `SENT`. [ChatSyncEmulatorTest](../../android/app/src/androidTest/java/vn/edu/lwd7071/androidfinalproject/data/repository/ChatSyncEmulatorTest.java)

@@ -278,6 +278,25 @@ test('AUDIO and VIDEO verify size and duration, replay the receipt and gate play
   }
 });
 
+test('AUDIO and VIDEO can finalize a Cloudinary asset when its duration metadata is requested', async () => {
+  for (const [type, format] of [['AUDIO', 'm4a'], ['VIDEO', 'mp4']]) {
+    const f = fixture();
+    const body = { type, clientId, conversationId: 'group', fileName: 'sample.' + format, fileSize: 100 };
+    const target = mediaTarget('alice', body);
+    const cloud = cloudinaryDirectMedia({ CLOUDINARY_CLOUD_NAME: 'fake', CLOUDINARY_API_KEY: 'test',
+      CLOUDINARY_API_SECRET: 'secret' }, async requestUrl => {
+      const url = new URL(requestUrl);
+      assert.equal(url.pathname, '/v1_1/fake/resources/video/authenticated/' + target.id);
+      return Response.json({ public_id: target.id, resource_type: 'video', type: 'authenticated',
+        format, bytes: 100, ...(url.searchParams.get('media_metadata') === 'true' ? { duration: 2.4 } : {}) });
+    });
+    const handler = createMessageHandler(f.getFirebase, console, () => null, f.schedule, false, () => cloud);
+    const result = await f.post({ body, handler });
+    assert.equal(result.status, 200);
+    assert.equal(f.documents.get('conversations/group/messages/' + clientId).durationMs, 2400);
+  }
+});
+
 function expectError(response, status, code) {
   assert.equal(response.status, status);
   assert.equal(response.body.code, code);
