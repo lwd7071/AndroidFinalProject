@@ -338,6 +338,8 @@
     <string name="convo_call_speaker_off">Tắt loa</string>
     <string name="convo_call_connecting">Đang kết nối…</string>
     <string name="convo_call_connected">Đã kết nối</string>
+    <string name="convo_call_reconnecting">Đang kết nối lại…</string>
+    <string name="convo_call_audio_only_network">Mạng yếu · Chỉ âm thanh</string>
     <string name="convo_call_incoming">Cuộc gọi đến</string>
     <string name="convo_call_ended">Cuộc gọi đã kết thúc</string>
     <string name="convo_call_no_answer">Không trả lời</string>

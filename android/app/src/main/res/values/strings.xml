@@ -340,6 +340,8 @@
     <string name="convo_call_speaker_off">Speaker off</string>
     <string name="convo_call_connecting">Connecting…</string>
     <string name="convo_call_connected">Connected</string>
+    <string name="convo_call_reconnecting">Reconnecting…</string>
+    <string name="convo_call_audio_only_network">Weak connection · Audio only</string>
     <string name="convo_call_incoming">Incoming call</string>
     <string name="convo_call_ended">Call ended</string>
     <string name="convo_call_no_answer">No answer</string>
