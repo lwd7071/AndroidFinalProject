@@ -5,15 +5,15 @@
 | Người | Gói việc chính | Kiểm thử |
 |---|---|---|
 | TV1 | Mở rộng Room/outbox cho `localMediaPath` và `mediaUrl`, bảo đảm retry API không upload lại; kiểm tra migration/schema, build release và đóng gói. | Media outbox offline, app restart giữa upload/API, DAO + lint. |
-| TV2 | Photo Picker và sửa avatar hồ sơ bằng `MediaRepository`; hoàn thiện EN/VI, dark mode, báo cáo Word và khai báo AI cùng cả nhóm. | Avatar đổi trên hai máy; đăng xuất/đăng nhập vẫn hiển thị đúng. |
+| TV2 | Photo Picker và sửa avatar bằng `AvatarMediaRepository`; hoàn thiện EN/VI, dark mode, báo cáo Word và khai báo AI cùng cả nhóm. | Avatar đổi trên hai máy; đăng xuất/đăng nhập vẫn hiển thị đúng. |
 | TV3 | Bubble ảnh/voice/video/file/location, preview/viewer, chia sẻ/sao chép tin, layout xoay màn hình/tablet, kịch bản demo 2 máy. | Espresso luồng chat, nội dung hiển thị EN/VI, deep link. |
-| TV4 | Vercel ký upload và kiểm tra tải ảnh/tệp riêng tư; camera `FileProvider`, `AudioRecorder`/`AudioPlayer`, Media3, `LocationMapFragment`, `ACTION_DIAL`; bàn giao cấu hình test cho TV2/TV3. | Quyền tải ảnh/tệp, file quá dung lượng, URI bị thu hồi, audio <1s, quyền camera/location bị từ chối. |
+| TV4 | Vercel ký upload và kiểm tra tải ảnh/tệp riêng tư; camera `FileProvider`, `ChatVoiceRecording`, Media3, `LocationMapFragment`, gọi thoại/video trong Convo; bàn giao cấu hình test cho TV2/TV3. | Quyền tải ảnh/tệp, file quá dung lượng, URI bị thu hồi, audio <1s, quyền camera/location bị từ chối. |
 
 ## Quy tắc tích hợp
 
 - Ảnh/tệp được copy vào thư mục nội bộ trước khi enqueue. Worker giữ `clientId` khi retry; Vercel giữ cùng định danh Cloudinary để lần gửi lại không tạo thêm asset hoặc message. Khi gửi thành công, app dọn bản tạm.
-- Ảnh từ Camera được chuẩn hóa thành JPEG. Ghi âm AAC/M4A dài 1 giây đến 2 phút. Video chọn từ thiết bị ở định dạng MP4. Ảnh, ghi âm, video và tệp dùng Vercel với Cloudinary `authenticated`, giới hạn 3 MiB mỗi tệp. Chia sẻ vị trí gần đúng yêu cầu xác nhận trước khi gửi và chỉ lưu tọa độ trong tin nhắn. [Hợp đồng media riêng tư](../../backend/README.md#ảnh-và-tệp-riêng-tư-trong-chat)
-- Avatar bắt đầu được nghiệm thu ở Phase 3; ảnh nhóm có thể dùng cùng helper. Không thêm private key Vercel/Firebase Admin vào APK hoặc ZIP.
+- Ảnh từ Camera được chuẩn hóa thành JPEG. Ghi âm AAC/M4A dài 1 giây đến 2 phút. Video chọn từ thiết bị ở định dạng MP4. Ảnh và tệp dùng Vercel với Cloudinary `authenticated`, tối đa 3 MiB. Audio/video dùng chữ ký từ Vercel để upload trực tiếp lên Cloudinary, tối đa 20.000.000 byte. Chia sẻ vị trí yêu cầu xác nhận trước khi gửi và chỉ lưu tọa độ trong tin nhắn. [Hợp đồng gửi và tải media](../CONTRACTS.md#2-api-vercel-post-apimessages)
+- Avatar cá nhân gọi `/api/profile-avatar`. `/api/media-upload` hỗ trợ ký và xác nhận ảnh nhóm cho admin. Không thêm private key Vercel/Firebase Admin vào APK hoặc ZIP.
 
 ## Nghiệm thu và nộp
 
@@ -28,10 +28,10 @@ Chuẩn bị sẵn 2 thiết bị (Máy A — tài khoản 1, Máy B — tài kh
 
 | Mốc thời gian | Luồng trình diễn | Điểm cần chỉ rõ theo Rubric |
 |---|---|---|
-| **0:00 – 1:00** | **Tài khoản & Danh bạ:** Máy A đăng nhập (hoặc minh họa đăng ký trùng SĐT rollback chuẩn), tìm Máy B bằng SĐT, thêm liên hệ, mở Hồ sơ người khác bấm **Gọi điện (`ACTION_DIAL`)** rồi bấm **Nhắn tin**. | Auth/Firestore transaction `phone_index`, không xin quyền `CALL_PHONE`, tự tạo phòng DIRECT trong Room trước khi vào Chat. |
+| **0:00 – 1:00** | **Tài khoản & Danh bạ:** Máy A đăng nhập (hoặc minh họa đăng ký trùng SĐT rollback chuẩn), tìm Máy B bằng SĐT, thêm liên hệ, mở Hồ sơ người khác mở lựa chọn **Gọi thoại / Gọi video**, rồi bấm **Nhắn tin**. | Auth/Firestore transaction `phone_index`, cuộc gọi dùng WebRTC, app tạo phòng DIRECT trong Room trước khi vào Chat. |
 | **1:00 – 2:15** | **Chat 1-1 Realtime & Offline Outbox:** Máy A bật chế độ máy bay, gửi 2 tin nhắn chữ (hiện `Đang chờ gửi`); tắt máy bay → tự gửi không trùng, Máy B nhận realtime kèm trạng thái `Đã chuyển đến / Đã đọc`. | Offline-first Room SSOT, WorkManager giữ `clientId` chống trùng. |
 | **2:15 – 3:15** | **Chat Nhóm & FCM khi đóng app:** Mở/tạo nhóm từ menu `+` trên Danh bạ, xem quyền Admin/Thành viên ở Thông tin nhóm; đóng hẳn app Máy B, Máy A gửi tin → Máy B hiện thông báo FCM, chạm mở đúng phòng. | Phân quyền nhóm qua Vercel API, `ChatMessagingService` + deep link. |
-| **3:15 – 4:45** | **Multimedia, Maps & Sáng tạo:** Mở Sheet đính kèm 1 tầng (6 mục), gửi ảnh/tệp riêng tư qua Vercel, xem toàn màn hình (`ImageViewerFragment`), phát video (`VideoPlayerFragment`), mở vị trí (`LocationMapFragment` → Mở bằng Bản đồ), nhấn giữ bong bóng để **Chia sẻ (`ACTION_SEND`) / Sao chép**. | Cloudinary `authenticated` ≤ 3 MiB, giữ tỷ lệ ảnh & vị trí phát video khi xoay, không xin quyền vị trí chỉ để xem. |
+| **3:15 – 4:45** | **Multimedia, Maps & Sáng tạo:** Mở Sheet đính kèm 1 tầng (6 mục), gửi ảnh/tệp riêng tư qua Vercel, xem toàn màn hình (`ImageViewerFragment`), phát video (`VideoPlayerFragment`), mở vị trí (`LocationMapFragment` → Mở bằng Bản đồ), nhấn giữ bong bóng để **Chia sẻ (`ACTION_SEND`) / Sao chép**. | Cloudinary `authenticated`, ảnh/tệp ≤ 3 MiB, audio/video ≤ 20.000.000 byte, giữ tỷ lệ ảnh & vị trí phát video khi xoay, không xin quyền vị trí chỉ để xem. |
 | **4:45 – 6:00** | **EN/VI, Dark mode, Xoay màn hình & Tablet:** Vào Cá nhân đổi Tiếng Việt ↔ English và Sáng ↔ Tối; xoay ngang giữ nguyên bản nháp chữ; minh họa giao diện hai pane `sw600dp` trên tablet. | `AppCompatDelegate.setApplicationLocales`, `SavedStateHandle`, Material 3 DayNight. |
 
 ## Nghiệm thu TV3 (Chặng 1–3) — 14/12/2026
@@ -41,4 +41,4 @@ Chuẩn bị sẵn 2 thiết bị (Máy A — tài khoản 1, Máy B — tài kh
   - **i18n EN/VI:** Khớp 100% key dịch (`strings.xml` 193/193, `account_strings.xml` 66/66).
   - **Espresso trên `Pixel_API_36` (`-PdemoInbox=true`):** Qua **8/8 ca** (`InboxToChatEspressoTest` 5/5 gồm Sheet 6 mục, giữ draft, chia sẻ link Maps, điều hướng `LocationMapFragment` & `VideoPlayerFragment`; `DemoGroupTest` 1/1; `InboxE2eTest` 2/2).
   - **Fallback `local.properties`:** Tạm ẩn `android/local.properties` và chạy `./gradlew testDebugUnitTest lintDebug` đạt **100% (`BUILD SUCCESSFUL`)**, đã khôi phục `local.properties`.
-- **Còn chờ ghép trước khi đóng gói `.zip`:** TV4 hoàn thiện Camera `FileProvider`, `AudioRecorder`/`AudioPlayer`, Media3 `PlayerView`, `SupportMapFragment` và upload avatar; TV2 nối Photo Picker sửa avatar & tổng hợp báo cáo `.docx`; TV1 hoàn thiện media outbox offline, build release và đóng gói. [Nhật ký TV3](../progress/TV3.md)
+- **Còn chờ ghép tại mốc 14/12/2026:** TV4 hoàn thiện Camera `FileProvider`, `AudioRecorder`/`AudioPlayer`, Media3 `PlayerView`, `SupportMapFragment` và upload avatar; TV2 nối Photo Picker sửa avatar & tổng hợp báo cáo `.docx`; TV1 hoàn thiện media outbox offline, build release và đóng gói. [Nhật ký TV3](../progress/TV3.md)

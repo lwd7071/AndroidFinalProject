@@ -1,6 +1,6 @@
 # Hướng dẫn đọc tài liệu Convo
 
-Thư mục này dành cho **4 thành viên** trước khi chia nhánh và trong lúc triển khai. Đây là hướng dẫn đọc tài liệu; hướng dẫn cài đặt/chạy app và khai báo sử dụng AI sẽ nằm ở `README.md` tại gốc repo khi project Android được tạo.
+Thư mục này dành cho **4 thành viên** trước khi chia nhánh và trong lúc triển khai. Hướng dẫn cài đặt, chạy app và khai báo sử dụng AI nằm trong [README gốc](../README.md).
 
 **Môi trường build:** theo [SPEC §2.1](SPEC.md#21-môi-trường-phát-triển-chuẩn): JDK 21, Android SDK API 36, Gradle Wrapper 8.13 và AGP 8.13.2. App viết Java với source/target 17. Mỗi người tự đặt đường dẫn JDK/SDK trên máy mình; không commit `android/local.properties`.
 
@@ -9,11 +9,12 @@ Thư mục này dành cho **4 thành viên** trước khi chia nhánh và trong 
 1. **[SPEC.md](SPEC.md)** — Đọc mục 1–2 để hiểu yêu cầu và stack; mục 4–9 để hiểu dữ liệu, gửi tin, đồng bộ, bảo mật; mục 10–12 để biết cách nghiệm thu và nộp bài. Đây là nguồn chuẩn cao nhất.
 2. **[CONTRACTS.md](CONTRACTS.md)** — Đọc trước khi code song song: chữ ký Repository, API `POST /api/messages`, retry theo `clientId`, cursor, UI tokens, i18n và quy tắc PR. Không tự đổi interface hoặc payload trong nhánh riêng.
 3. **[UI_SPEC.md](UI_SPEC.md)** — Đọc các mục của màn mình phụ trách. File này quy định bố cục, nội dung, thao tác, trạng thái và bản điện thoại/tablet của từng màn.
-4. **Tài liệu phase hiện tại** — Xem gói việc, điểm ghép và checklist nghiệm thu của phase; chỉ làm phase sau khi phase trước đã nghiệm thu:
+4. **Tài liệu phase** — Xem phân công, điểm tích hợp và các mốc nghiệm thu đã ghi:
    - [Phase 1 — Nền móng, Auth, Danh bạ](phases/phase-1-foundation.md)
    - [Phase 2 — Chat, Outbox, Vercel, FCM](phases/phase-2-core-chat.md)
    - [Phase 3 — Media, Maps, kiểm thử, nộp bài](phases/phase-3-media-and-release.md)
-5. **[progress/](progress/README.md)** — Mẫu cập nhật và 4 nhật ký riêng TV1–TV4. Khi hoàn thành một gói việc hoặc bàn giao cho người khác, cập nhật file của mình cùng PR theo mẫu trước khi nhờ review.
+5. **[Báo cáo nghiệm thu](convo-android-qa-2026-12-17.md)** và **[ma trận QA](qa/full-app-audit-2026-12-17.md)** — Kết quả và phần chưa kiểm tra ở mốc 17/12/2026.
+6. **[progress/](progress/README.md)** — Mẫu cập nhật và 4 nhật ký riêng TV1–TV4. Khi hoàn thành một gói việc hoặc bàn giao cho người khác, cập nhật file của mình cùng PR theo mẫu trước khi nhờ review.
 
 ## Mỗi thành viên bắt đầu từ đâu?
 
@@ -28,7 +29,7 @@ Mọi thành viên vẫn đọc phần tổng quan SPEC và tài liệu phase c�
 
 ## Khi tài liệu không khớp
 
-Thứ tự ưu tiên: **SPEC → CONTRACTS → UI_SPEC → tài liệu phase**. Tài liệu phase chỉ chia việc, không được thay đổi nghiệp vụ hoặc interface đã chốt. Nếu phát hiện mâu thuẫn, ghi rõ hai vị trí trong PR và sửa các file liên quan **trong cùng PR**, để người review thấy một quyết định thống nhất. Không thêm chức năng chưa được SPEC đặc tả, ví dụ trạng thái presence hoặc đặt lại mật khẩu.
+Đối chiếu hành vi đang mô tả với mã nguồn, cấu hình và test. Khi thay đổi hành vi hoặc interface, cập nhật các mục tương ứng trong SPEC, CONTRACTS và UI_SPEC cùng PR. Mốc nghiệm thu trong các phase, báo cáo QA và nhật ký phản ánh bản build được ghi tại thời điểm đó.
 
 ## Trước khi mở PR
 

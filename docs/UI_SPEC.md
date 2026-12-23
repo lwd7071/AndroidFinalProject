@@ -26,20 +26,20 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ## 2. Màn tài khoản — Phase 1
 
-### 2.1 Đăng nhập — `LoginFragment`
+### 2.1 Đăng nhập — `loginFragment` (`AccountFragment`)
 
 - **Bố cục.** Thanh công cụ có tiêu đề “Đăng nhập”. Nền dùng `@color/convo_canvas` liền mạch với thanh công cụ; form cuộn rộng tối đa 480dp, gồm wordmark `Convo` 28sp + phụ đề ngắn, Email, Mật khẩu với nút hiện/ẩn, nút Đăng nhập bo 14dp màu nhấn `@color/convo_accent`, dải phân cách “hoặc” và nút Tiếp tục với Google theo theme (nếu khả dụng), cùng liên kết chuyển sang Đăng ký ở cuối. Ô nhập dùng nhãn nổi, bo 14dp, nền `@color/convo_muted`, viền 1dp khi thường và 2dp khi có tiêu điểm; lỗi có thông báo dưới trường nhập.
-- **Hành vi:** validate email/rỗng trước khi gửi; hỗ trợ autofill/password manager; Enter ở mật khẩu có thể submit. Đăng nhập thành công mở Tin nhắn, xóa back stack auth. Nếu hồ sơ Firestore chưa hoàn tất, mở màn 2.3.
+- **Hành vi:** kiểm tra email hoặc tên đăng nhập khi API username khả dụng và yêu cầu mật khẩu; hỗ trợ autofill/password manager; Enter ở mật khẩu có thể submit. Đăng nhập thành công mở Tin nhắn, xóa back stack auth. Nếu hồ sơ Firestore chưa hoàn tất, mở màn 2.3.
 - **Trạng thái:** sai thông tin báo lỗi tại form; mất mạng giữ input và hiện Thử lại; nút có loading khi đang xác thực. Không hiển thị mật khẩu mẫu trong bản chạy thật.
 - **Quên mật khẩu.** Nút dưới trường mật khẩu mở form email, điền sẵn email từ màn Đăng nhập nếu có. Form hiển thị hướng dẫn kiểm tra hộp thư đến và thư rác sau khi gửi yêu cầu, cùng đường quay lại Đăng nhập.
 
-### 2.2 Đăng ký — `RegisterFragment`
+### 2.2 Đăng ký — `registerFragment` (`AccountFragment`)
 
 - **Bố cục:** toolbar Quay lại trên nền `@color/convo_canvas` liền mạch; wordmark `Convo` + phụ đề tạo tài khoản mới; các field Tên hiển thị, Email, Số điện thoại Việt Nam, Mật khẩu dùng chung hệ thống ô nhập bo 14dp và luồng Next/Done; helper cho định dạng SĐT; nút “Tạo tài khoản” bo 14dp và liên kết quay về Đăng nhập.
 - **Hành vi:** trim tên/email, chuẩn hóa SĐT theo `Validators`, mật khẩu tối thiểu 6 ký tự. Khi tạo hồ sơ thành công, Firebase Auth gửi email xác minh. Màn Tin nhắn báo kết quả gửi và mục Hồ sơ hiển thị trạng thái xác minh, kèm nút gửi lại khi cần. Email/SĐT đã tồn tại báo ngay cạnh field tương ứng.
 - **Trạng thái:** đang tạo tài khoản khóa submit; transaction lỗi/mất mạng giữ nguyên dữ liệu để thử lại. Nếu rollback Auth không hoàn tất, chỉ dẫn đăng nhập để hoàn tất hồ sơ; không nói “đăng ký thành công” khi chưa có user profile.
 
-### 2.3 Hoàn tất hồ sơ — `CompleteProfileFragment`
+### 2.3 Hoàn tất hồ sơ — `completeProfileFragment` (`AccountFragment`)
 
 - **Bố cục:** tiêu đề “Hoàn tất hồ sơ”, giải thích ngắn; Tên hiển thị, SĐT, nút “Tiếp tục”. Email đã đăng nhập hiển thị chỉ đọc.
 - **Hành vi:** dành cho tài khoản Firebase Auth có thật nhưng `users/{uid}` chưa tồn tại. Chạy lại transaction hồ sơ; không mở các màn chính trước khi hoàn tất.
@@ -49,7 +49,7 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 3.1 Tin nhắn — `ConversationListFragment`
 
-- **Bố cục:** toolbar “Convo”, ô tìm kiếm có nền hiển thị 44dp trong vùng chạm 48dp và bộ lọc “Tất cả”/“Chưa đọc” cao 32dp trong vùng chạm 48dp. Danh sách phẳng chiếm phần còn lại và cuộn qua thanh tab. Dòng tối thiểu 60dp, gồm avatar 42dp, tên và preview một dòng co giãn, thời gian và badge căn về mép cuối. FAB soạn tin 48dp nằm trên thanh tab. Padding cuối danh sách giữ hàng cuối có thể đọc và chạm.
+- **Bố cục:** toolbar “Convo”, ô tìm kiếm có nền hiển thị 44dp trong vùng chạm 48dp và bộ lọc “Tất cả”/“Cá nhân”/“Nhóm”/“Chưa đọc” cao 32dp trong vùng chạm 48dp. Danh sách phẳng chiếm phần còn lại và cuộn qua thanh tab. Dòng tối thiểu 60dp, gồm avatar 42dp, tên và preview một dòng co giãn, thời gian và badge căn về mép cuối. FAB soạn tin 48dp nằm trên thanh tab. Padding cuối danh sách giữ hàng cuối có thể đọc và chạm.
 - **Hành vi:** tìm tên phòng/người chat hoặc preview từ Room; tab Chưa đọc chỉ lọc `unreadCount > 0`; kéo làm mới đồng bộ; chạm dòng mở chat. “Tin nhắn mới” mở Danh bạ để chọn người. Badge cập nhật sau sync mọi phòng.
 - **Quản lý hội thoại.** Nhấn giữ một hàng để ghim hoặc bỏ ghim, lưu trữ hoặc bỏ lưu trữ, và tắt hoặc bật lại thông báo. Phòng ghim gần nhất đứng trước. Có thể tắt thông báo 1 giờ, 8 giờ, 24 giờ hoặc vô thời hạn. Hàng hội thoại có nhãn trạng thái tương ứng.
 - **Hội thoại lưu trữ.** Nút “Hội thoại lưu trữ” nằm trên danh sách để hàng hội thoại không che vùng chạm. Trong danh sách lưu trữ, nút đổi thành “Về hộp thư”. Phòng vẫn giữ lịch sử và số chưa đọc. Tin mới từ người khác đưa phòng về hộp thư nếu phòng đang bật thông báo tại thời điểm server lưu tin.
@@ -62,16 +62,16 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 - **Hành vi:** tìm trong danh bạ local theo tên/SĐT; chọn *Thêm liên hệ* mở màn 3.3; chạm người mở Hồ sơ người khác; chọn *Tạo nhóm* mở 5.1.
 - **Trạng thái:** danh bạ rỗng có CTA “Thêm liên hệ”; tìm không thấy có mô tả riêng; offline giữ cache, việc tra cứu SĐT mới báo cần mạng.
 
-### 3.3 Thêm liên hệ — `AddContactDialog` hoặc `AddContactFragment`
+### 3.3 Thêm liên hệ — `addContactFragment` (`AccountFragment`)
 
-- **Bố cục:** mặc định có một field “Số điện thoại Việt Nam”, ví dụ định dạng và nút “Tìm”; toolbar Quay lại để hủy. Công tắc “Tìm theo tên” đổi sang field tên hiển thị. Nếu tìm theo tên, chọn người từ danh sách kết quả để xem trước avatar/tên/SĐT và nút “Thêm liên hệ”.
-- **Hành vi:** chuẩn hóa SĐT và tra `phone_index`, hoặc tra tiền tố `displayNameLower` trên Firestore. Không tự thêm khi chỉ tìm/chọn kết quả, không cho thêm chính mình hoặc liên hệ đã có. Thêm thành công trở về Danh bạ và hiển thị dòng mới.
+- **Bố cục:** mặc định có một field “Số điện thoại Việt Nam”, ví dụ định dạng và nút “Tìm”; toolbar Quay lại để hủy. Công tắc “Tìm theo tên” đổi sang field tên hiển thị. Nếu tìm theo tên, chọn người từ danh sách kết quả để xem trước avatar và tên, kèm SĐT nếu kết quả có số và nút “Thêm liên hệ”.
+- **Hành vi:** chuẩn hóa SĐT và tra `phone_index`, hoặc gọi `POST /api/user-search` để tra tiền tố tên hiển thị theo quyền riêng tư. Không tự thêm khi chỉ tìm/chọn kết quả, không cho thêm chính mình hoặc liên hệ đã có. Thêm thành công trở về Danh bạ và hiển thị dòng mới.
 - **Trạng thái:** số sai, không tìm thấy, trùng liên hệ, mất mạng là bốn thông báo khác nhau; giữ số đã nhập sau lỗi.
 
-### 3.4 Cá nhân và Cài đặt — `ProfileFragment`
+### 3.4 Cá nhân và Cài đặt — `ProfileFragment` và `SettingsFragment`
 
-- **Bố cục:** avatar 72dp, tên 22sp, email và SĐT căn giữa trong cụm thông tin. Các mục “Tài khoản” và “Giao diện & Ngôn ngữ” nằm trong hai card bo 18dp. Hàng thao tác cao tối thiểu 52dp, icon đặt trong khung 28dp. Đăng xuất nằm riêng bên dưới. Nội dung cuộn và rộng tối đa 480dp để các thao tác cuối vẫn nằm ngoài thanh tab khi cuộn hết.
-- **Hành vi:** đổi ngôn ngữ/theme áp dụng ngay và lưu cài đặt; mở màn 6.1/6.2; Đăng xuất xác nhận rồi xóa session/cache theo SPEC. Phase 1 avatar chỉ xem; Phase 3 mới hiện nút đổi ảnh.
+- **Cá nhân:** hiển thị avatar, tên, email, SĐT, hành động chỉnh sửa hồ sơ và lối tắt Tin nhắn đã lưu.
+- **Cài đặt:** chọn chủ đề và ngôn ngữ, mở cài đặt thông báo Android hoặc Quyền riêng tư và bảo mật. Khi tài khoản và cấu hình hỗ trợ, màn hiển thị các mục username, đổi mật khẩu và gửi email đặt lại mật khẩu. Đăng xuất có bước xác nhận.
 - **Trạng thái:** cập nhật setting có thông báo nhỏ; nếu hồ sơ cache cũ, vẫn hiển thị và báo offline.
 - **Bản demo:** `-PdemoInbox=true` tiếp tục hiện thông báo màn Cá nhân chưa có tài khoản; không tạo hồ sơ giả hoặc thao tác đăng xuất giả.
 
@@ -80,7 +80,7 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 ### 4.1 Hồ sơ người khác — `UserProfileFragment`
 
 - **Bố cục:** avatar lớn, tên, SĐT; nút chính “Nhắn tin” và nút phụ “Gọi điện”. Toolbar Quay lại; không có bottom navigation.
-- **Hành vi:** Nhắn tin tạo dòng DIRECT trong Room trước khi mở Chat; Gọi điện mở dialer qua `ACTION_DIAL`. Nếu máy không có dialer, báo Snackbar.
+- **Hành vi:** Nhắn tin tạo dòng DIRECT trong Room trước khi mở Chat; Gọi điện mở lựa chọn gọi thoại hoặc video trong Convo. Khi API khả dụng, hồ sơ cũng có thao tác chặn/bỏ chặn và báo cáo.
 - **Trạng thái:** user không tồn tại/quyền đọc lỗi có màn lỗi và Quay lại; không hiện số điện thoại rỗng thành “null”.
 
 ### 4.2 Trò chuyện 1-1 — `ChatFragment` với `DIRECT`
@@ -103,10 +103,10 @@ Form: label luôn hiện, lỗi nằm dưới đúng field; nút chính disabled
 
 ### 4.4 Sheet đính kèm — Phase 3, trong `ChatFragment`
 
-- **Ảnh/tệp riêng tư.** Nút Đính kèm mở lựa chọn ảnh JPG/PNG/WebP hoặc tệp. Tệp tối đa 3 MiB, đi qua outbox và có trạng thái gửi. Nhấn tin đã gửi để xem ảnh trong Chat hoặc chọn nơi lưu tệp. Vercel kiểm tra quyền khi mở nội dung.
+- **Ảnh/tệp riêng tư.** Nút Đính kèm mở lựa chọn ảnh JPG/PNG/WebP hoặc tệp. Ảnh và tệp tối đa 3 MiB, đi qua outbox và có trạng thái gửi. Nhấn tin đã gửi để xem ảnh trong Chat hoặc chọn nơi lưu tệp. Vercel kiểm tra quyền khi mở nội dung.
 - **Bố cục:** Material bottom sheet một tầng, các lựa chọn Ảnh, Camera, Ghi âm, Video, Tệp, Vị trí với icon và label; đóng bằng vuốt xuống hoặc Quay lại. Không che toàn bộ nội dung chat nếu không cần.
 - **Hành vi:** mỗi lựa chọn mở Android picker/permission/recording tương ứng. Chỉ xin quyền đúng lúc bấm; từ chối quyền có giải thích và đường vào Cài đặt khi bị từ chối vĩnh viễn.
-- **Trạng thái.** Ảnh hoặc tệp quá 3 MiB, voice dưới 1 giây, dữ liệu vị trí rỗng hoặc upload lỗi đều hiển thị lý do và giữ bản nháp chữ.
+- **Trạng thái.** Ảnh/tệp quá 3 MiB, audio/video quá 20.000.000 byte, tin thoại dưới 1 giây, dữ liệu vị trí rỗng hoặc upload lỗi đều hiển thị lý do và giữ bản nháp chữ.
 
 ## 5. Tạo và quản lý nhóm — Phase 2–3
 
@@ -114,14 +114,14 @@ Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. B�
 
 ### 5.1 Tạo nhóm — `CreateGroupFragment`
 
-- **Bố cục:** toolbar Quay lại; field Tên nhóm; avatar nhóm tùy chọn (Phase 3); tìm/chọn người từ danh bạ, chip người đã chọn; nút “Tạo nhóm” cố định trên vùng an toàn cuối màn.
+- **Bố cục:** toolbar Quay lại; trường Tên nhóm, tìm/chọn người từ danh bạ, chip người đã chọn; nút “Tạo nhóm” cố định trên vùng an toàn cuối màn.
 - **Hành vi:** cần tên không rỗng và ít nhất **2 người khác**; nút disabled trước khi đủ. Tạo thành công mở chat nhóm. Người tạo là admin.
 - **Trạng thái:** danh bạ rỗng có đường Thêm liên hệ; lỗi mạng/tạo thất bại giữ tên và người đã chọn; không tạo trùng khi bấm nhiều lần.
 
 ### 5.2 Thông tin nhóm — `GroupInfoFragment`
 
-- **Bố cục:** avatar/tên nhóm, số thành viên; danh sách người với nhãn Admin; hành động “Thêm thành viên”, “Đổi tên nhóm”, “Đổi ảnh nhóm” (Phase 3), “Rời nhóm”. Nút xóa thành viên chỉ hiện cho admin và không áp dụng cho chính mình.
-- **Hành vi:** admin sửa thông tin/quản lý thành viên; thành viên thường chỉ xem và tự rời nhóm. Rời/xóa thành viên cần dialog xác nhận nêu rõ người/nhóm.
+- **Bố cục:** avatar/tên nhóm, số thành viên; danh sách người với nhãn Admin; hành động “Thêm thành viên”, “Đổi tên nhóm”, quản lý mã mời và “Rời nhóm”. Nút xóa thành viên chỉ hiện cho admin và không áp dụng cho chính mình.
+- **Hành vi:** admin đổi tên, quản lý mã mời và thành viên; thành viên thường chỉ xem và tự rời nhóm. Rời/xóa thành viên cần dialog xác nhận nêu rõ người/nhóm.
 - **Trạng thái:** quyền thay đổi giữa lúc mở màn thì cập nhật nút theo dữ liệu mới; server từ chối quyền thì báo lỗi và tải lại. Không hiện thao tác admin cho người thường.
 
 ### 5.3 Thêm thành viên — `AddMemberFragment`
@@ -132,7 +132,7 @@ Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. B�
 
 ## 6. Media, bản đồ và chỉnh hồ sơ — Phase 1/3
 
-### 6.1 Chỉnh sửa hồ sơ — `EditProfileFragment`
+### 6.1 Chỉnh sửa hồ sơ — `editProfileFragment` (`AccountFragment`)
 
 - **Bố cục:** avatar, field Tên hiển thị và SĐT có thể sửa, Email chỉ đọc; nút “Lưu”. Không hiển thị UID như một trường có thể sửa. Phase 3 thêm hành động “Đổi ảnh đại diện”.
 - **Hành vi:** Phase 1 chuẩn hóa SĐT rồi gọi `UserRepository.updateProfile(displayName, normalizedPhone)`; nếu đổi số, transaction trong SPEC §6.1 kiểm tra trùng và đổi index cùng hồ sơ. Chỉ cập nhật tên/số hiển thị sau khi server xác nhận. Phase 3 chọn ảnh, preview trước khi upload và chỉ cập nhật avatar URL khi upload thành công.
@@ -146,26 +146,26 @@ Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. B�
 
 ### 6.3 Xem ảnh — `ImageViewerFragment`
 
-- **Bố cục:** nền tối, ảnh fit-center giữ tỷ lệ, toolbar Quay lại và tên người gửi/thời gian gọn; có nút Chia sẻ nếu URL hợp lệ.
+- **Bố cục:** nền tối, ảnh fit-center giữ tỷ lệ, toolbar Quay lại và tên người gửi/thời gian gọn; có nút Chia sẻ khi ảnh có nội dung chia sẻ được.
 - **Hành vi:** tap để ẩn/hiện toolbar; ảnh luôn giữ tỷ lệ khi xoay màn hình. Không kéo ảnh méo hoặc crop mất nội dung chính.
 - **Trạng thái:** loading ảnh, URL lỗi/mất mạng có thông báo và Thử lại; ảnh trong outbox có thể xem từ file local.
 
 ### 6.4 Xem video — `VideoPlayerFragment`
 
 - **Bố cục:** PlayerView trên nền tối, nút Play/Pause, thanh tiến trình, Quay lại. Không phát tự động khi vừa mở.
-- **Hành vi:** giữ vị trí phát qua xoay màn hình; dừng/giải phóng player theo lifecycle.
+- **Hành vi:** giữ vị trí phát qua xoay màn hình; dừng và giải phóng player theo vòng đời màn. Tin thoại cũng mở ở màn này với tiêu đề Ghi âm và điều khiển phát âm thanh.
 - **Trạng thái:** loading, không phát được/URL lỗi với Thử lại; không để màn đen không giải thích.
 
 ### 6.5 Xem vị trí — `LocationMapFragment`
 
 - **Bố cục:** toolbar Quay lại, bản đồ chiếm vùng chính với một marker; dải dưới có tọa độ hoặc mô tả và nút “Mở bằng Bản đồ”.
 - **Hành vi:** nhận `latitude/longitude` qua Safe Args, đặt camera ở marker; nút mở ứng dụng bản đồ ngoài. Nếu không có app bản đồ, báo Snackbar.
-- **Trạng thái:** Maps key/tiles lỗi vẫn giữ tọa độ và nút mở ngoài; không xin quyền vị trí chỉ để xem vị trí người khác.
+- **Trạng thái:** Khi style hoặc tiles OpenFreeMap chưa tải được, màn vẫn giữ tọa độ và nút mở ngoài; không xin quyền vị trí chỉ để xem vị trí người khác.
 
 ### 6.6 Tệp đính kèm — trong bubble chat
 
 - **Bố cục:** icon loại tệp, tên tối đa 2 dòng, dung lượng, hành động Mở; bubble theo chiều người gửi.
-- **Hành vi:** tải/mở bằng app phù hợp qua `ACTION_VIEW` + `FileProvider`; không có app xử lý thì báo rõ. Long-press vẫn có Chia sẻ/Sao chép URL khi phù hợp.
+- **Hành vi:** chạm tệp để mở trình chọn nơi lưu của Android. App tải tệp qua API và ghi vào URI đã chọn.
 - **Trạng thái:** tệp còn trong outbox hiện “Đang gửi”; mở/tải thất bại có Thử lại. Không tự tải tệp khi chỉ cuộn qua bubble.
 
 ### 6.7 Các tương tác mở rộng kiểu Telegram (Chat, Inbox, Nhóm, Hồ sơ)
@@ -181,7 +181,7 @@ Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. B�
 
 ### 6.8 Màn gọi 1–1
 
-Từ thanh công cụ chat trực tiếp hoặc hồ sơ liên hệ, chạm Gọi để chọn thoại/video. Màn gọi hiển thị tên, ảnh đại diện, trạng thái kết nối và thời lượng sau khi nối; có điều khiển tắt mic, tắt camera, đổi camera và kết thúc. Cuộc gọi đến có Nhận/Từ chối trên thông báo và màn gọi; khi khóa màn hình, Android có thể hiện toàn màn hình nếu được cấp quyền. Nếu không có quyền đó, người dùng vẫn thao tác từ thông báo.
+Từ thanh công cụ chat trực tiếp hoặc hồ sơ liên hệ, chạm Gọi để chọn thoại/video. Màn gọi hiển thị tên, ảnh đại diện, trạng thái kết nối và thời lượng sau khi nối; có nút tắt mic và kết thúc. Cuộc gọi thoại có nút loa ngoài. Cuộc gọi video có điều khiển tắt và đổi camera khi thiết bị hỗ trợ. Cuộc gọi đến có Nhận/Từ chối trên thông báo và màn gọi; khi khóa màn hình, Android có thể hiện toàn màn hình nếu được cấp quyền. Nếu không có quyền đó, người dùng vẫn thao tác từ thông báo.
 
 ### 6.9 Màn gọi video nhóm
 
