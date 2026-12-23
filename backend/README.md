@@ -151,4 +151,4 @@ Cron `GET /api/wallpaper-cleanup` (xác thực `Authorization: Bearer <CRON_SECR
 2. Trỏ `MESSAGE_API_BASE_URL` đến backend thử nghiệm và build với `./gradlew :app:assembleDebug -PgroupVideoCalls=true`.
 3. Dùng 8 tài khoản trong cùng nhóm để kiểm tra giới hạn phòng, rời và tham gia lại. Thử chuyển Wi-Fi sang 4G khi đang gọi nhóm và 1–1. Khi xóa một thành viên đang gọi, xác nhận thiết bị đó ngắt kết nối và những người còn lại vẫn gọi được.
 
-Nếu API nhóm trả `503 TEMPORARY_UNAVAILABLE` do LiveKit chưa thu hồi quyền, gửi lại cùng yêu cầu `remove` hoặc `leave`. Xem [hợp đồng cuộc gọi](../docs/CONTRACTS.md#7-cuộc-gọi).
+Nếu LiveKit tạm lỗi, API trả `503 TEMPORARY_UNAVAILABLE` và giữ thành viên trong nhóm để thao tác xóa hoặc rời nhóm vẫn có thể thử lại. Xem [hợp đồng cuộc gọi](../docs/CONTRACTS.md#7-cuộc-gọi).

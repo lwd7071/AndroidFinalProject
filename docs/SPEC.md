@@ -589,7 +589,7 @@ Chat trực tiếp và hồ sơ liên hệ mở lựa chọn gọi thoại hoặ
 
 ### 11.5 Gọi video nhóm và chất lượng video theo mạng
 
-Thành viên có thể mở cuộc gọi từ chat nhóm, nhận lời mời hoặc tham gia cuộc gọi đang diễn ra. Phòng LiveKit Cloud có tối đa 8 người, tính cả người gọi. Khi một người bị xóa hoặc tự rời nhóm, backend dừng cấp token và thu hồi quyền truy cập phòng của người đó.
+Thành viên có thể mở cuộc gọi từ chat nhóm, nhận lời mời hoặc tham gia cuộc gọi đang diễn ra. Phòng LiveKit Cloud có tối đa 8 người, tính cả người gọi. Khi có yêu cầu xóa hoặc rời nhóm, backend dừng cấp token và thu hồi quyền truy cập phòng trước khi hoàn tất thay đổi thành viên. Nếu LiveKit tạm lỗi, người dùng có thể thử lại thao tác trong thông tin nhóm.
 
 Gọi nhóm tự điều chỉnh lớp video nhận. Gọi 1–1 tự điều chỉnh độ phân giải và tốc độ khung hình gửi theo thống kê WebRTC. Cả hai có thể ưu tiên âm thanh khi mạng yếu và tự khôi phục video khi mạng ổn định. Nghiệm thu với phòng đủ 8 người, xoay dọc/ngang và chuyển Wi-Fi sang 4G trên cả gọi nhóm lẫn 1–1.
 
