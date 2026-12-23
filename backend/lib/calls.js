@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { authenticatedUid, isDocumentId, readJson, writeJson } from './http.js';
+import { groupCall, isGroupCallAction } from './group-calls.js';
 
 const lifetimeMs = 45_000;
 const terminal = new Set(['DECLINED', 'ENDED', 'MISSED']);
@@ -74,6 +75,7 @@ export function createCallsHandler(getFirebase, options = {}) {
       if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return writeJson(response, 400, { code: 'INVALID_PAYLOAD' });
       }
+      if (isGroupCallAction(body.action)) return await groupCall(firebase, uid, body, response, options);
       if (body.action === 'ice') {
         const metered = await meteredIce(firebase, options.fetcher);
         if (metered?.pending) return writeJson(response, 503, { code: 'TURN_WARMING_UP', retryAfterSeconds: metered.retryAfterSeconds });

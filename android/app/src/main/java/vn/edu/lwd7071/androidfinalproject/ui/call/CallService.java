@@ -13,7 +13,12 @@ import vn.edu.lwd7071.androidfinalproject.R;
 public final class CallService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String callId = intent == null ? null : intent.getStringExtra(CallActivity.CALL_ID);
-        var open = new Intent(this, CallActivity.class).putExtra(CallActivity.CALL_ID, callId);
+        String group = intent == null ? null : intent.getStringExtra(CallActivity.CONVERSATION_ID);
+        String kind = intent == null ? null : intent.getStringExtra(CallActivity.KIND);
+        var open = new Intent(this, group != null ? GroupCallActivity.class : CallActivity.class)
+                .putExtra(CallActivity.CALL_ID, callId).putExtra(CallActivity.KIND, kind);
+        if (group != null) open.putExtra(CallActivity.CONVERSATION_ID, group)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         var action = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notice = new NotificationCompat.Builder(this, "calls")

@@ -4,7 +4,6 @@ import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import java.util.concurrent.Executors;
 
 public final class CallActionReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
@@ -12,10 +11,14 @@ public final class CallActionReceiver extends BroadcastReceiver {
         if (callId == null) return;
         context.getSystemService(NotificationManager.class).cancel(callId.hashCode());
         var pending = goAsync();
-        Executors.newSingleThreadExecutor().execute(() -> {
-            try { CallApi.action("decline", callId); }
+        new Thread(() -> {
+            try {
+                var group = intent.getStringExtra(CallActivity.CONVERSATION_ID);
+                if (group == null) CallApi.action("decline", callId);
+                else CallApi.group("groupDecline", group, callId);
+            }
             catch (Exception ignored) {}
             finally { pending.finish(); }
-        });
+        }, "ConvoDeclineCall").start();
     }
 }

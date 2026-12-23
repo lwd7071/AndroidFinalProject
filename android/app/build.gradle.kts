@@ -1,7 +1,9 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.androidx.room)
     alias(libs.plugins.androidx.navigation.safeargs)
 }
@@ -39,6 +41,9 @@ android {
         buildConfigField("boolean", "PHASE2_LOCAL_API", "false")
         buildConfigField("boolean", "DEMO_INBOX", "false")
         buildConfigField("boolean", "PHOTO_WALLPAPERS", (localProperties.getProperty("PHOTO_WALLPAPERS") == "true").toString())
+        val groupVideoCalls = providers.gradleProperty("groupVideoCalls").orNull
+            ?: localProperties.getProperty("GROUP_VIDEO_CALLS")
+        buildConfigField("boolean", "GROUP_VIDEO_CALLS", (groupVideoCalls == "true").toString())
     }
 
     buildTypes {
@@ -73,6 +78,8 @@ android {
 
 room { schemaDirectory("$projectDir/schemas") }
 
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+
 dependencies {
     implementation(libs.androidx.appcompat)
     implementation("androidx.exifinterface:exifinterface:1.4.1")
@@ -97,6 +104,7 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.androidx.biometric)
     implementation(libs.webrtc)
+    implementation(libs.livekit)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))

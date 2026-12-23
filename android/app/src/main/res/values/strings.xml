@@ -342,6 +342,17 @@
     <string name="convo_call_connected">Connected</string>
     <string name="convo_call_reconnecting">Reconnecting…</string>
     <string name="convo_call_audio_only_network">Weak connection · Audio only</string>
+    <string name="convo_group_video_call">Group video call</string>
+    <string name="convo_group_call_full">This call already has 8 participants.</string>
+    <string name="convo_group_call_unavailable">Group video calling is unavailable.</string>
+    <string name="convo_group_call_you">You</string>
+    <string name="convo_group_call_member">Group member</string>
+    <string name="convo_group_call_status">%1$s · %2$s</string>
+    <string name="convo_group_call_speaking">%1$s is speaking</string>
+    <plurals name="convo_group_call_participants">
+        <item quantity="one">%d participant</item>
+        <item quantity="other">%d participants</item>
+    </plurals>
     <string name="convo_call_incoming">Incoming call</string>
     <string name="convo_call_ended">Call ended</string>
     <string name="convo_call_no_answer">No answer</string>

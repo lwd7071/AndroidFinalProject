@@ -6,6 +6,7 @@ build/
 */build/
 **/build/
 .gradle/
+.kotlin/
 node_modules/
 .firebase/
 firebase-debug*.log

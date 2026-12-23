@@ -13,6 +13,17 @@ public final class ChatMessagingService extends FirebaseMessagingService {
 
     @Override public void onMessageReceived(@NonNull RemoteMessage message) {
         var data = message.getData();
+        if ("GROUP_CALL".equals(data.get("type"))) {
+            if (vn.edu.lwd7071.androidfinalproject.BuildConfig.GROUP_VIDEO_CALLS) {
+                try {
+                    vn.edu.lwd7071.androidfinalproject.ui.call.CallNotifier.verifyGroup(
+                            this, data.get("conversationId"), data.get("callId"));
+                } catch (Exception unavailable) {
+                    Log.d("ChatMessagingService", "Could not verify incoming group call");
+                }
+            }
+            return;
+        }
         if ("CALL".equals(data.get("type"))) {
             String callId = data.get("callId");
             String uid = com.google.firebase.auth.FirebaseAuth.getInstance().getUid();

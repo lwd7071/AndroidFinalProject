@@ -43,6 +43,9 @@
             android:configChanges="orientation|screenSize"
             android:showWhenLocked="true" android:turnScreenOn="true" />
         <receiver android:name=".ui.call.CallActionReceiver" android:exported="false" />
+        <activity android:name=".ui.call.GroupCallActivity" android:exported="false"
+            android:launchMode="singleTop" android:configChanges="orientation|screenSize"
+            android:showWhenLocked="true" android:turnScreenOn="true" />
         <service android:name=".ui.call.CallService" android:exported="false"
             android:foregroundServiceType="microphone|camera" />
         <service android:name=".ui.notification.ChatMessagingService" android:exported="false">

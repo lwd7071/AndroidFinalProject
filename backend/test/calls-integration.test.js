@@ -55,3 +55,57 @@ test('call lifecycle serializes busy locks and releases them on end',
     assert.equal((await send(caller, { action: 'start', conversationId: roomId,
       recipientUid: recipient, kind: 'VIDEO' })).status, 200);
   });
+
+test('group calls authorize members, reserve only eight seats and allow late joins after a departure',
+  { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async () => {
+    const conversationId = randomUUID();
+    const members = Array.from({ length: 10 }, (_, i) => `${conversationId}-${i}`);
+    const app = initializeApp({ projectId: 'demo-android-final-project' }, `group-calls-${conversationId}`);
+    const db = getFirestore(app);
+    await db.collection('conversations').doc(conversationId).set({ type: 'GROUP', participantIds: members, title: 'QA' });
+    await db.collection('users').doc(members[1]).collection('devices').doc('phone').set({ fcmToken: 'phone-1' });
+    const pushed = [];
+    const admitted = [];
+    let available = true;
+    const handler = createCallsHandler(() => ({
+      db, auth: { async verifyIdToken(uid) { return { uid }; } },
+      messaging: () => ({ async sendEachForMulticast(message) { pushed.push(message); } }),
+    }), { logger: { error() {} }, groupProvider: { url: 'wss://example.test', async admit(room, uid) {
+      if (!available) throw new Error('provider unavailable');
+      admitted.push({ room, uid });
+      return 'room-token';
+    } } });
+    async function send(uid, action, callId) {
+      const reply = response();
+      await handler({ method: 'POST', headers: { authorization: `Bearer ${uid}`,
+        'content-type': 'application/json' }, body: { action, conversationId, callId } }, reply);
+      return reply;
+    }
+
+    assert.equal((await send('outsider', 'groupJoin')).status, 403);
+    available = false;
+    assert.equal((await send(members[0], 'groupJoin')).status, 503);
+    assert.equal((await db.collection('activeCalls').doc(members[0]).get()).exists, false);
+    available = true;
+    const start = await send(members[0], 'groupJoin');
+    assert.equal(start.status, 200);
+    const { callId } = start.body;
+    assert.equal(pushed.length, 1);
+    assert.deepEqual(pushed[0].data, { type: 'GROUP_CALL', conversationId, callId });
+    assert.equal((await send(members[1], 'groupInvite', callId)).status, 200);
+    assert.equal((await send(members[1], 'groupDecline', callId)).status, 200);
+    assert.equal((await send(members[1], 'groupInvite', callId)).body.code, 'EXPIRED');
+    for (const member of members.slice(2, 8)) {
+      assert.equal((await send(member, 'groupJoin', callId)).status, 200);
+    }
+    const contenders = await Promise.all(members.slice(8).map(member => send(member, 'groupJoin', callId)));
+    assert.deepEqual(contenders.map(result => result.status).sort(), [200, 409]);
+    assert.equal(contenders.find(result => result.status === 409).body.code, 'GROUP_CALL_FULL');
+    assert.equal(admitted.length, 8);
+    assert.equal((await send(members[0], 'groupHeartbeat', callId)).status, 200);
+    assert.equal((await send(members[0], 'groupLeave', callId)).status, 200);
+    assert.equal((await send(members[1], 'groupJoin')).body.callId, callId);
+    assert.equal(pushed.length, 1);
+    await db.collection('conversations').doc(conversationId).update({ participantIds: members.slice(2) });
+    assert.equal((await send(members[1], 'groupHeartbeat', callId)).status, 403);
+  });
