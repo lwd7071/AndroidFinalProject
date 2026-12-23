@@ -14,6 +14,7 @@ import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -65,6 +66,10 @@ public final class ConversationInfoFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         binding = FragmentConversationInfoBinding.bind(view);
+        ViewCompat.setAccessibilityHeading(binding.infoTitle, true);
+        ViewCompat.setAccessibilityHeading(binding.sectionCustomizeLabel, true);
+        ViewCompat.setAccessibilityHeading(binding.sectionGroupLabel, true);
+        ViewCompat.setAccessibilityHeading(binding.sectionPrivacyLabel, true);
         conversationId = ConversationInfoFragmentArgs.fromBundle(requireArguments()).getConversationId();
         var app = (ChatApplication) requireActivity().getApplication();
         repository = app.container().chat();

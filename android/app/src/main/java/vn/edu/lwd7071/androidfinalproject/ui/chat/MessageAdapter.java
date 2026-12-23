@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.core.view.ViewCompat;
 import java.util.function.Consumer;
 import com.google.android.material.color.MaterialColors;
 import vn.edu.lwd7071.androidfinalproject.R;
@@ -290,7 +291,8 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         b.chatPollQuestion.setTextColor(primaryText);
         b.chatPollTotal.setTextColor(primaryText);
         b.chatPollQuestion.setText(poll.question());
-        b.chatPollTotal.setText(context.getString(R.string.poll_votes_count, poll.totalVotes()));
+        int votes = poll.totalVotes();
+        b.chatPollTotal.setText(context.getResources().getQuantityString(R.plurals.poll_votes_count, votes, votes));
         b.chatPollOptions.removeAllViews();
         int minHeight = context.getResources().getDimensionPixelSize(R.dimen.touch_target_min);
         int gap = context.getResources().getDimensionPixelSize(R.dimen.spacing_8);
@@ -434,6 +436,8 @@ final class MessageAdapter extends ListAdapter<ChatViewModel.Message, MessageAda
         Holder(ItemChatMessageBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
+            ViewCompat.setScreenReaderFocusable(binding.chatMediaCard, true);
+            ViewCompat.setScreenReaderFocusable(binding.chatAttachment, true);
             binding.getRoot().addOnLayoutChangeListener((view, left, top, right, bottom,
                     oldLeft, oldTop, oldRight, oldBottom) -> limitBubbleWidth(right - left));
         }

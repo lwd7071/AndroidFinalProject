@@ -11,6 +11,8 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -18,6 +20,7 @@ import com.google.android.material.snackbar.Snackbar;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.ArrayList;
 
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
@@ -54,7 +57,7 @@ public final class ActiveDevicesFragment extends Fragment {
         security.observeActiveDevices().observe(getViewLifecycleOwner(), devices -> {
             if (binding == null) return;
             List<ActiveDevice> list = devices == null ? Collections.emptyList() : devices;
-            adapter.submit(list);
+            adapter.submitList(new ArrayList<>(list));
             binding.textDevicesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             binding.recyclerActiveDevices.setVisibility(list.isEmpty() ? View.GONE : View.VISIBLE);
         });
@@ -84,17 +87,20 @@ public final class ActiveDevicesFragment extends Fragment {
         super.onDestroyView();
     }
 
-    private static final class DevicesAdapter extends RecyclerView.Adapter<DevicesAdapter.Holder> {
+    private static final class DevicesAdapter extends ListAdapter<ActiveDevice, DevicesAdapter.Holder> {
         private final java.util.function.Consumer<ActiveDevice> onRevoke;
-        private List<ActiveDevice> items = Collections.emptyList();
 
         DevicesAdapter(java.util.function.Consumer<ActiveDevice> onRevoke) {
-            this.onRevoke = onRevoke;
-        }
+            super(new DiffUtil.ItemCallback<>() {
+                @Override public boolean areItemsTheSame(@NonNull ActiveDevice oldItem, @NonNull ActiveDevice newItem) {
+                    return oldItem.deviceId().equals(newItem.deviceId());
+                }
 
-        void submit(List<ActiveDevice> next) {
-            items = next;
-            notifyDataSetChanged();
+                @Override public boolean areContentsTheSame(@NonNull ActiveDevice oldItem, @NonNull ActiveDevice newItem) {
+                    return oldItem.equals(newItem);
+                }
+            });
+            this.onRevoke = onRevoke;
         }
 
         @NonNull
@@ -107,7 +113,7 @@ public final class ActiveDevicesFragment extends Fragment {
 
         @Override
         public void onBindViewHolder(@NonNull Holder holder, int position) {
-            ActiveDevice device = items.get(position);
+            ActiveDevice device = getItem(position);
             holder.binding.textDeviceName.setText(device.deviceName());
             String platform = device.platform().toUpperCase(Locale.ROOT);
             String timeText = device.lastActiveMs() > 0
@@ -118,11 +124,6 @@ public final class ActiveDevicesFragment extends Fragment {
             holder.binding.textCurrentBadge.setVisibility(device.currentDevice() ? View.VISIBLE : View.GONE);
             holder.binding.buttonRevokeDevice.setVisibility(device.currentDevice() ? View.GONE : View.VISIBLE);
             holder.binding.buttonRevokeDevice.setOnClickListener(device.currentDevice() ? null : v -> onRevoke.accept(device));
-        }
-
-        @Override
-        public int getItemCount() {
-            return items.size();
         }
 
         static final class Holder extends RecyclerView.ViewHolder {

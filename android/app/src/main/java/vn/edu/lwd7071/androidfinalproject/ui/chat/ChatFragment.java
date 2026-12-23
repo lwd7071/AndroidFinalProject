@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.core.view.ViewCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import vn.edu.lwd7071.androidfinalproject.BuildConfig;
@@ -381,7 +382,7 @@ public final class ChatFragment extends Fragment {
     private void toggleSelected(ChatViewModel.Message message) {
         if (!message.confirmed() || message.systemActor() != null) return;
         if (!selected.remove(message.id()) && selected.size() < 50) selected.add(message.id());
-        binding.chatSelection.setText(getString(R.string.chat_selection, selected.size()));
+        binding.chatSelection.setText(getResources().getQuantityString(R.plurals.chat_selection, selected.size(), selected.size()));
         binding.chatSelection.setVisibility(selected.isEmpty() ? View.GONE : View.VISIBLE);
         if (binding.chatMessages.getAdapter() instanceof MessageAdapter adapter) adapter.select(selected);
     }
@@ -485,6 +486,7 @@ public final class ChatFragment extends Fragment {
                     new java.io.File(requireContext().getCacheDir(), "chat-captures"), name);
         }
         binding = FragmentChatBinding.bind(view);
+        ViewCompat.setAccessibilityHeading(binding.chatPaneTitle, true);
         String id = conversationId();
         embedded = getParentFragment() instanceof vn.edu.lwd7071.androidfinalproject.ui.inbox.ConversationListFragment;
         binding.chatPaneHeader.setVisibility(embedded ? View.VISIBLE : View.GONE);
@@ -902,7 +904,8 @@ public final class ChatFragment extends Fragment {
         if (binding == null) return;
         boolean away = binding.chatMessages.canScrollVertically(1);
         binding.chatLatest.setVisibility(away ? View.VISIBLE : View.GONE);
-        binding.chatLatest.setText(newMessages > 0 ? getString(R.string.chat_new_count, newMessages) : getText(R.string.chat_latest));
+        binding.chatLatest.setText(newMessages > 0 ? getResources().getQuantityString(R.plurals.chat_new_count, newMessages, newMessages)
+                : getText(R.string.chat_latest));
     }
 
     private void updateAppearanceButton() {
@@ -923,7 +926,7 @@ public final class ChatFragment extends Fragment {
         var infoItem = toolbar.getMenu().findItem(R.id.chat_group_info);
         if (infoItem != null) infoItem.setVisible(infoVisible);
         var callItem = toolbar.getMenu().findItem(R.id.chat_call);
-        if (callItem != null) callItem.setVisible(callPeerUid != null);
+        if (callItem != null) callItem.setVisible(callPeerUid != null || canCallGroup());
     }
 
     private void watchCallPeer(ChatApplication app,
@@ -931,7 +934,10 @@ public final class ChatFragment extends Fragment {
             String currentUid) {
         String peerUid = row != null && "DIRECT".equals(row.type()) ? row.peerUserId() : null;
         if (peerUid != null && peerUid.equals(currentUid)) peerUid = null;
-        if (java.util.Objects.equals(callPeerUid, peerUid)) return;
+        if (java.util.Objects.equals(callPeerUid, peerUid)) {
+            updateCallAction();
+            return;
+        }
         if (callPeer != null) callPeer.removeObservers(getViewLifecycleOwner());
         callPeerUid = peerUid;
         callPhone = null;
@@ -945,7 +951,7 @@ public final class ChatFragment extends Fragment {
     }
 
     private void updateCallAction() {
-        boolean visible = callPeerUid != null;
+        boolean visible = callPeerUid != null || canCallGroup();
         if (embedded) binding.chatPaneCall.setVisibility(visible ? View.VISIBLE : View.GONE);
         else if (toolbar != null) {
             var item = toolbar.getMenu().findItem(R.id.chat_call);
@@ -953,7 +959,17 @@ public final class ChatFragment extends Fragment {
         }
     }
 
+    private boolean canCallGroup() {
+        return vn.edu.lwd7071.androidfinalproject.BuildConfig.GROUP_VIDEO_CALLS
+                && room != null && "GROUP".equals(room.type());
+    }
+
     private void dialPeer() {
+        if (canCallGroup()) {
+            startActivity(new Intent(requireContext(), vn.edu.lwd7071.androidfinalproject.ui.call.GroupCallActivity.class)
+                    .putExtra(vn.edu.lwd7071.androidfinalproject.ui.call.CallActivity.CONVERSATION_ID, room.id()));
+            return;
+        }
         if (room == null || callPeerUid == null) return;
         new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.call_contact)
                 .setItems(new String[]{getString(R.string.convo_voice_call), getString(R.string.convo_video_call)}, (dialog, choice) ->

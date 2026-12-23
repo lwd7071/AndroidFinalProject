@@ -50,4 +50,8 @@ final class CallApi {
     static JSONObject action(String action, String callId) throws Exception {
         return send(new JSONObject().put("action", action).put("callId", callId));
     }
+
+    static JSONObject group(String action, String conversationId, String callId) throws Exception {
+        return send(new JSONObject().put("action", action).put("conversationId", conversationId).put("callId", callId));
+    }
 }

@@ -18,9 +18,6 @@
     <string name="group_no_contacts">ไม่มีที่อยู่ติดต่อที่จะเพิ่ม</string>
     <string name="group_action_failed">ไม่สามารถปรับปรุงกลุ่มข่าวได้ เลือกแล้วลองใหม่อีกครั้ง</string>
     <string name="notification_new_message">คุณมีข้อความใหม่</string>
-    <string name="app_name" translatable="false">Convo</string>
-    <string name="foundation_title">ตั้งค่า Chart</string>
-    <string name="foundation_description">มูลนิธิแอนดรอยด์พร้อมแล้ว เข้าสู่ระบบและที่อยู่ติดต่อ จะปรากฏที่นี่หลังจากทําการรวมเข้า</string>
     <string name="notification_channel_messages">จดหมาย</string>
     <string name="nav_inbox">ข้อความ</string>
     <string name="nav_contacts">รายชื่อ</string>
@@ -60,7 +57,6 @@
     <string name="inbox_no_preview">ยังไม่มีข้อความ</string>
     <string name="inbox_sender_preview">%1$s: %2$s</string>
     <plurals name="inbox_unread_count">
-        <item quantity="one">จดหมายที่ยังไม่ได้อ่าน %d</item>
         <item quantity="other">จดหมายที่ยังไม่ได้อ่าน %d</item>
     </plurals>
     <string name="profile_pending">โปรไฟล์สร้างโดยทีมบัญชี</string>
@@ -76,7 +72,6 @@
     <string name="go_back">กลับไป</string>
     <string name="permission_dialog_title">ต้องการสิทธิ์ที่อนุญาต</string>
     <string name="permission_settings_title">ต้องการสิทธิ์ที่อนุญาต</string>
-    <string name="permission_settings_message">คุณสมบัตินี้ต้องการสิทธิ์ในการใช้งานในปัจจุบัน โปรดเปิดใช้งานในการตั้งค่าโปรแกรม</string>
     <string name="permission_action_settings">ตั้งค่า</string>
     <string name="permission_action_cancel">ยกเลิก</string>
     <string name="permission_action_continue">ทําต่อไป</string>
@@ -138,8 +133,13 @@
     <string name="chat_read_count">Read by %1$d of %2$d</string>
     <string name="chat_search">ค้นหาข้อความ</string>
     <string name="chat_search_cached">ค้นหาอุปกรณ์นี้</string>
-    <string name="chat_search_progress">%1$d matches · %2$d messages searched</string>
-    <string name="chat_search_total">%1$d matches</string>
+    <string name="chat_search_progress">%1$s · %2$s</string>
+    <plurals name="chat_search_scanned">
+        <item quantity="other">ค้นหาในข้อความแล้ว %d ข้อความ</item>
+    </plurals>
+    <plurals name="chat_search_total">
+        <item quantity="other">พบ %1$d รายการ</item>
+    </plurals>
     <string name="chat_search_more">ค้นหาต่อไป</string>
     <string name="chat_search_failed">ไม่สามารถค้นหาได้ ลองค้นหาหรือค้นหาจดหมายที่ถูกจัดเก็บบนอุปกรณ์นี้</string>
     <string name="chat_react">ปฏิกิริยา</string>
@@ -152,10 +152,14 @@
     <string name="chat_hide_confirmation">สมาชิกคนอื่นจะเก็บสําเนาไว้</string>
     <string name="chat_hide_history">ล้างประวัติให้ฉัน</string>
     <string name="chat_select">เลือกจดหมาย</string>
-    <string name="chat_selection">%1$d selected</string>
+    <plurals name="chat_selection">
+        <item quantity="other">เลือกแล้ว %1$d รายการ</item>
+    </plurals>
     <string name="chat_typing">กำลังพิมพ์…</string>
     <string name="chat_latest">ไปยังรายการล่าสุด</string>
-    <string name="chat_new_count">%1$d new</string>
+    <plurals name="chat_new_count">
+        <item quantity="other">ใหม่ %1$d รายการ</item>
+    </plurals>
     <string name="chat_unread_separator">จดหมายที่ยังไม่ได้อ่าน</string>
     <string name="chat_info">ข้อมูลการสนทนา</string>
     <string name="chat_attach">แนบสื่อหรือแฟ้ม</string>
@@ -166,10 +170,7 @@
     <string name="chat_attach_video">วิดีโอ</string>
     <string name="chat_attach_file">แฟ้ม</string>
     <string name="chat_attach_location">ตําแหน่ง</string>
-    <string name="chat_attach_pending_integration">ตัวเลือกของสื่อจะถูกเปิดใช้งาน เมื่อมีการเชื่อมต่อสื่อเพื่อจับภาพเฟส 3</string>
     <string name="chat_attach_demo_unavailable">สิ่งที่แนบมาด้วยต้องการบัญชีผู้ใช้ที่เชื่อมต่ออยู่ การร่างของคุณถูกเก็บไว้</string>
-    <string name="chat_send_image">เลือกรูปภาพ</string>
-    <string name="chat_send_file">เลือกแฟ้ม</string>
     <string name="chat_image_bubble">Image · %1$s</string>
     <string name="chat_file_bubble">File · %1$s</string>
     <string name="chat_audio_bubble">ข้อความเสียง</string>
@@ -191,15 +192,12 @@
     <string name="media_image_load_error">ไม่สามารถโหลดรูปภาพนี้ได้ ตรวจสอบการเชื่อมต่อของคุณแล้วลองใหม่อีกครั้ง</string>
     <string name="media_video_title">วิดีโอ</string>
     <string name="media_video_load_error">ไม่สามารถเล่นวิดีโอนี้ได้ในตอนนี้</string>
-    <string name="media_play">เล่น</string>
-    <string name="media_pause">หยุดชั่วคราว</string>
     <string name="media_retry">ลองใหม่</string>
-    <string name="media_time_zero">0:00 / 0:00</string>
     <string name="location_map_title">ตําแหน่ง</string>
-    <string name="location_map_loading">กําลังโหลดแผนที่...</string>
+    <string name="location_map_loading">กําลังโหลดแผนที่…</string>
     <string name="location_map_fallback_hint">ไม่สามารถโหลดแผนที่ได้ คุณยังสามารถดูพิกัด หรือเปิดแอพของแผนที่ข้างล่างได้</string>
     <string name="chat_forward">ส่งต่อ</string>
-    <string name="chat_forward_to">ส่งต่อไปยัง...</string>
+    <string name="chat_forward_to">ส่งต่อไปยัง…</string>
     <string name="chat_forwarded_from">Forwarded from %1$s</string>
     <string name="chat_forwarded_to">Forwarded to %1$s</string>
     <string name="saved_messages">บันทึกจดหมาย</string>
@@ -213,7 +211,9 @@
     <string name="poll_option_3">ตัวเลือก 3 (ตัวเลือก)</string>
     <string name="poll_option_4">ตัวเลือก 4 (ตัวเลือก)</string>
     <string name="poll_invalid">ใส่คําถามและอย่างน้อย 2 ตัวเลือกที่แตกต่างกัน</string>
-    <string name="poll_votes_count">%1$d votes</string>
+    <plurals name="poll_votes_count">
+        <item quantity="other">%1$d คะแนนโหวต</item>
+    </plurals>
     <string name="poll_option_row">%1$s · %2$d%%</string>
     <string name="poll_option_selected">✓ %1$s · %2$d%%</string>
     <string name="group_invite_code">รหัสการเชิญกลุ่ม</string>
@@ -233,12 +233,12 @@
     <string name="chat_microphone_permission_denied">อนุญาตให้ไมโครโฟนบันทึกเสียงข้อความเสียงได้</string>
     <string name="chat_location_permission_denied">อนุญาตให้เข้าถึงตําแหน่งโดยประมาณ เพื่อแบ่งปันตําแหน่งของคุณ</string>
     <string name="chat_location_unavailable">ไม่สามารถอ่านตําแหน่งของคุณได้ ตรวจสอบการตั้งค่าที่ตั้งแล้วลองใหม่อีกครั้ง</string>
-    <string name="chat_location_locating">การรู้สถานที่ประมาณของคุณ...</string>
+    <string name="chat_location_locating">การรู้สถานที่ประมาณของคุณ…</string>
     <string name="chat_location_confirm">ส่งตําแหน่งประมาณนี้หรือไม่?</string>
     <string name="chat_camera_unavailable">ไม่สามารถเปิดกล้องได้</string>
     <string name="chat_recording_error">ไม่สามารถเริ่มบันทึกได้ ลองอีกที</string>
     <string name="chat_recording_too_short">บันทึกอย่างน้อยหนึ่งวินาทีและลองอีกครั้ง</string>
-    <string name="chat_recording_in_progress">บันทึกเสียง... สูงสุด 2 นาที</string>
+    <string name="chat_recording_in_progress">บันทึกเสียง… สูงสุด 2 นาที</string>
     <string name="chat_recording_finished">บันทึกเสียงเสร็จแล้ว ส่งข้อความนี้?</string>
     <string name="chat_video_pick_error">ไม่สามารถแนบวิดีโอนี้ได้ เลือกแฟ้ม MP4 ถึง 3 MiB</string>
     <string name="privacy_security_title">การแสดงตัวและความปลอดภัย</string>
@@ -277,7 +277,6 @@
     <string name="report_details_hint">รายละเอียดเพิ่มเติม (ตัวเลือกเพิ่มเติม)</string>
     <string name="report_submit">รายงานการส่งข้อมูล</string>
     <string name="report_submitted">ส่งรายงานมา ขอบคุณที่ช่วยรักษาคอนโวให้ปลอดภัย</string>
-    <string name="chat_blocked_banner">คุณปิดกั้นผู้ใช้นี้ ยกเลิกการบล็อคในการส่งจดหมาย</string>
     <string name="security_section">เปิดใช้งานความปลอดภัย</string>
     <string name="app_lock_title">ล็อค แอป (Biotrics / PN)</string>
     <string name="app_lock_desc">ต้องการลายนิ้วมือ, หน้า, หรืออุปกรณ์ PN เมื่อกลับไปยังคอนโว</string>
@@ -318,4 +317,42 @@
     <string name="chat_recording_limit">/ 02:00</string>
     <string name="chat_forward_group">กลุ่ม</string>
     <string name="chat_forward_direct">ตรง</string>
+    <string name="convo_voice_call">โทรด้วยเสียง</string>
+    <string name="convo_video_call">วิดีโอคอล</string>
+    <string name="convo_call_channel">การโทร</string>
+    <string name="convo_incoming_call">สายเรียกเข้าจาก Convo</string>
+    <string name="convo_tap_to_answer">แตะเพื่อรับสาย</string>
+    <string name="convo_call_in_progress">กำลังอยู่ในสาย</string>
+    <string name="convo_call_accept">รับสาย</string>
+    <string name="convo_call_decline">ปฏิเสธสาย</string>
+    <string name="convo_call_end">วางสาย</string>
+    <string name="convo_call_mute">ปิดไมโครโฟน</string>
+    <string name="convo_call_unmute">เปิดไมโครโฟน</string>
+    <string name="convo_call_camera_off">ปิดกล้อง</string>
+    <string name="convo_call_camera_on">เปิดกล้อง</string>
+    <string name="convo_call_flip">สลับกล้อง</string>
+    <string name="convo_call_speaker_on">เปิดลำโพง</string>
+    <string name="convo_call_speaker_off">ปิดลำโพง</string>
+    <string name="convo_call_connecting">กำลังเชื่อมต่อ…</string>
+    <string name="convo_call_connected">เชื่อมต่อแล้ว</string>
+    <string name="convo_call_reconnecting">กำลังเชื่อมต่อใหม่…</string>
+    <string name="convo_call_audio_only_network">สัญญาณอ่อน · ใช้เสียงเท่านั้น</string>
+    <string name="convo_group_video_call">วิดีโอคอลแบบกลุ่ม</string>
+    <string name="convo_group_call_full">สายนี้มีผู้เข้าร่วมครบ 8 คนแล้ว</string>
+    <string name="convo_group_call_unavailable">ไม่สามารถใช้วิดีโอคอลแบบกลุ่มได้</string>
+    <string name="convo_group_call_you">คุณ</string>
+    <string name="convo_group_call_member">สมาชิกกลุ่ม</string>
+    <string name="convo_group_call_status">%1$s · %2$s</string>
+    <string name="convo_group_call_speaking">%1$s กำลังพูด</string>
+    <plurals name="convo_group_call_participants">
+        <item quantity="other">ผู้เข้าร่วม %d คน</item>
+    </plurals>
+    <string name="convo_call_incoming">สายเรียกเข้า</string>
+    <string name="convo_call_ended">สิ้นสุดการโทรแล้ว</string>
+    <string name="convo_call_no_answer">ไม่มีผู้รับสาย</string>
+    <string name="convo_call_missed">สายที่ไม่ได้รับ</string>
+    <string name="convo_call_permission_denied">ไม่ได้รับอนุญาตให้ใช้ไมโครโฟนหรือกล้อง</string>
+    <string name="convo_call_connection_failed">เชื่อมต่อสายไม่สำเร็จ</string>
+    <string name="convo_call_signed_out">ออกจากระบบแล้ว</string>
+    <string name="privacy_setting_value">%1$s: %2$s</string>
 </resources>

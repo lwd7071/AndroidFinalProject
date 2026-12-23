@@ -94,7 +94,6 @@
     <string name="account_rollback">Đã tạo tài khoản nhưng chưa lưu hồ sơ. Hãy đăng nhập để hoàn tất.</string>
     <string name="account_error">Có lỗi xảy ra. Vui lòng thử lại.</string>
     <string name="account_done">Đã lưu.</string>
-    <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
     <string name="account_google">Tiếp tục với Google</string>
     <string name="account_google_configuration">Bản cài đặt này chưa có cấu hình đăng nhập Google.</string>

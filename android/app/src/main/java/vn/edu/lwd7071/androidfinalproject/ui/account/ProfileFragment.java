@@ -6,6 +6,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -24,6 +25,7 @@ public final class ProfileFragment extends Fragment {
 
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         binding = FragmentProfileBinding.bind(view);
+        ViewCompat.setAccessibilityHeading(binding.profileAccountLabel, true);
         var container = ((ChatApplication) requireActivity().getApplication()).container();
         FirebaseAccounts repo;
         try { repo = BuildConfig.DEMO_INBOX ? null : container.accounts(); }

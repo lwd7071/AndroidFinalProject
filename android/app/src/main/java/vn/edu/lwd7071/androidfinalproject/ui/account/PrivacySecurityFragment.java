@@ -180,7 +180,7 @@ public final class PrivacySecurityFragment extends Fragment {
         String choice = PrivacySettings.GROUP_CONTACTS_ONLY.equals(policy)
                 ? getString(R.string.privacy_group_contacts)
                 : getString(R.string.privacy_group_everyone);
-        binding.buttonGroupInvitePolicy.setText(getString(R.string.privacy_group_invite) + ": " + choice);
+        binding.buttonGroupInvitePolicy.setText(getString(R.string.privacy_setting_value, getString(R.string.privacy_group_invite), choice));
     }
 
     private void updateTimeoutLabel(long timeoutMs) {
@@ -189,7 +189,7 @@ public final class PrivacySecurityFragment extends Fragment {
                 : timeoutMs == AppLockManager.TIMEOUT_FIVE_MINUTES_MS
                         ? R.string.app_lock_timeout_5m
                         : R.string.app_lock_timeout_1m;
-        binding.buttonAppLockTimeout.setText(getString(R.string.app_lock_timeout) + ": " + getString(res));
+        binding.buttonAppLockTimeout.setText(getString(R.string.privacy_setting_value, getString(R.string.app_lock_timeout), getString(res)));
     }
 
     private void savePrivacy(PrivacySettings next) {

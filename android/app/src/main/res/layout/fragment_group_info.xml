@@ -44,7 +44,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/spacing_12"
-                    android:accessibilityHeading="true"
                     android:gravity="center"
                     android:textAppearance="@style/TextAppearance.Chat.CompactHeading"
                     android:textColor="@color/convo_text" />

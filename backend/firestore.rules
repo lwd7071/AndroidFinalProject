@@ -152,7 +152,13 @@ service cloud.firestore {
             || (call().state == 'RINGING' && call().expiresAt > request.time))
           && request.resource.data.keys().hasOnly(['senderUid', 'type', 'value', 'createdAt'])
           && request.resource.data.senderUid == request.auth.uid
-          && request.resource.data.type in ['OFFER', 'ANSWER', 'CANDIDATE']
+          && request.resource.data.type in ['OFFER', 'ANSWER', 'CANDIDATE', 'ICE_RESTART', 'VIDEO_MODE']
+          && (request.resource.data.type != 'ICE_RESTART'
+            || (call().state == 'ACTIVE' && request.auth.uid == call().recipientUid
+              && request.resource.data.value == ''))
+          && (request.resource.data.type != 'VIDEO_MODE'
+            || (call().state == 'ACTIVE' && call().kind == 'VIDEO'
+              && request.resource.data.value in ['AUDIO', 'VIDEO']))
           && request.resource.data.value is string && request.resource.data.value.size() <= 16384
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;

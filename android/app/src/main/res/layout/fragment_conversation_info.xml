@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The conversation canvas uses a different color from the host window. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/convo_canvas"
+    tools:ignore="Overdraw"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:paddingBottom="@dimen/spacing_24">
@@ -59,7 +62,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/spacing_12"
-                    android:accessibilityHeading="true"
                     android:gravity="center"
                     android:textAppearance="@style/TextAppearance.Chat.CompactHeading"
                     android:textColor="@color/convo_text" />
@@ -222,10 +224,10 @@
 
             <!-- Nhóm 1: Tùy chỉnh -->
             <TextView
+                android:id="@+id/section_customize_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_24"
-                android:accessibilityHeading="true"
                 android:fontFamily="sans-serif-medium"
                 android:paddingHorizontal="@dimen/spacing_12"
                 android:text="@string/chat_info_section_customize"
@@ -275,7 +277,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_20"
-                android:accessibilityHeading="true"
                 android:fontFamily="sans-serif-medium"
                 android:paddingHorizontal="@dimen/spacing_12"
                 android:text="@string/chat_info_section_group"
@@ -305,10 +306,10 @@
 
             <!-- Nhóm 3: Quyền riêng tư & dữ liệu -->
             <TextView
+                android:id="@+id/section_privacy_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_20"
-                android:accessibilityHeading="true"
                 android:fontFamily="sans-serif-medium"
                 android:paddingHorizontal="@dimen/spacing_12"
                 android:text="@string/chat_info_section_privacy"

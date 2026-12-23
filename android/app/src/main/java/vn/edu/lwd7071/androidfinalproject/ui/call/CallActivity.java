@@ -14,6 +14,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -68,6 +69,13 @@ public final class CallActivity extends AppCompatActivity {
     private boolean closed;
     private boolean accepted;
     private boolean heartbeatStarted;
+    private boolean cameraRequested = true;
+    private boolean remoteAudioOnly;
+    private boolean remoteVideoAvailable;
+    private boolean reconnecting;
+    private boolean restartInFlight;
+    private final CallVideoQuality videoQuality = new CallVideoQuality();
+    private CallVideoQuality.Level qualityLevel = CallVideoQuality.Level.HIGH;
     private TextView status;
     private TextView duration;
     private TextView peerName;
@@ -104,6 +112,39 @@ public final class CallActivity extends AppCompatActivity {
     private AudioManager audioManager;
     private int previousAudioMode;
     private boolean previousSpeakerphone;
+    private final Runnable sampleQuality = new Runnable() {
+        @Override public void run() {
+            if (closed || peer == null || !video) return;
+            if (!reconnecting && videoSource != null) peer.getStats(report -> main.post(() -> {
+                if (closed || reconnecting) return;
+                var next = videoQuality.update(report);
+                if (next == qualityLevel) return;
+                boolean audioModeChanged = (qualityLevel == CallVideoQuality.Level.AUDIO_ONLY)
+                        != (next == CallVideoQuality.Level.AUDIO_ONLY);
+                qualityLevel = next;
+                if (next != CallVideoQuality.Level.AUDIO_ONLY) videoSource.adaptOutputFormat(next.width, next.height, next.fps);
+                updateCamera();
+                updateRemoteVideo();
+                if (audioModeChanged) signal("VIDEO_MODE", next == CallVideoQuality.Level.AUDIO_ONLY ? "AUDIO" : "VIDEO");
+                showConnectionStatus();
+            }));
+            main.postDelayed(this, 2_000);
+        }
+    };
+    private final Runnable reconnectDeadline = () -> {
+        if (!reconnecting || peer == null) return;
+        var state = peer.iceConnectionState();
+        if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED) {
+            reconnecting = false;
+            restartInFlight = false;
+            showConnectionStatus();
+        } else finishCall(getString(R.string.convo_call_connection_failed));
+    };
+    private final Runnable restartMedia = () -> {
+        if (!reconnecting || closed || peer == null) return;
+        if (incoming) signal("ICE_RESTART", "");
+        else restartIce();
+    };
     private final Runnable timer = new Runnable() {
         @Override public void run() {
             if (closed || connectedAt == 0) return;
@@ -143,6 +184,11 @@ public final class CallActivity extends AppCompatActivity {
         if (callId != null) CallSession.track(callId);
         video = "VIDEO".equals(getIntent().getStringExtra(KIND));
         buildScreen();
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                finishCall(getString(R.string.convo_call_ended));
+            }
+        });
         FirebaseAuth.getInstance().addAuthStateListener(authListener);
         if (incoming) {
             status.setText(R.string.convo_call_incoming);
@@ -171,6 +217,7 @@ public final class CallActivity extends AppCompatActivity {
         remoteView.init(egl.getEglBaseContext(), new RendererCommon.RendererEvents() {
             @Override public void onFirstFrameRendered() {
                 main.post(() -> {
+                    if (closed || remoteAudioOnly || qualityLevel == CallVideoQuality.Level.AUDIO_ONLY) return;
                     avatar.setVisibility(View.GONE);
                     avatarHalo.setVisibility(View.GONE);
                 });
@@ -218,7 +265,7 @@ public final class CallActivity extends AppCompatActivity {
         peerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         peerName.setGravity(Gravity.CENTER);
         peerName.setPadding(0, dp(9), 0, 0);
-        peerName.setText("Convo");
+        peerName.setText(R.string.app_name);
         header.addView(peerName);
         status = new TextView(this);
         status.setTextColor(getColor(R.color.call_text_secondary));
@@ -281,8 +328,9 @@ public final class CallActivity extends AppCompatActivity {
             var camera = addControl((LinearLayout) activeControls, R.drawable.ic_call_camera,
                     R.string.convo_call_camera_off, R.drawable.bg_call_control, v -> {
             if (videoTrack != null) {
-                boolean enabled = !videoTrack.enabled();
-                videoTrack.setEnabled(enabled);
+                cameraRequested = !cameraRequested;
+                boolean enabled = cameraRequested;
+                updateCamera();
                 cameraButton.setImageResource(enabled ? R.drawable.ic_call_camera : R.drawable.ic_call_camera_off);
                 cameraButton.setBackgroundResource(enabled ? R.drawable.bg_call_control : R.drawable.bg_call_control_active);
                 cameraLabel.setText(enabled ? R.string.convo_call_camera_off : R.string.convo_call_camera_on);
@@ -440,15 +488,28 @@ public final class CallActivity extends AppCompatActivity {
                     if (closed) return;
                     if (state == PeerConnection.IceConnectionState.CONNECTED
                             || state == PeerConnection.IceConnectionState.COMPLETED) {
-                        status.setText(R.string.convo_call_connected);
+                        reconnecting = false;
+                        restartInFlight = false;
+                        main.removeCallbacks(restartMedia);
+                        main.removeCallbacks(reconnectDeadline);
+                        showConnectionStatus();
                         if (connectedAt == 0) {
                             connectedAt = android.os.SystemClock.elapsedRealtime();
                             timer.run();
+                            if (video) sampleQuality.run();
+                        }
+                    } else if (connectedAt != 0 && (state == PeerConnection.IceConnectionState.DISCONNECTED
+                            || state == PeerConnection.IceConnectionState.FAILED)) {
+                        if (!reconnecting) {
+                            reconnecting = true;
+                            showConnectionStatus();
+                            main.postDelayed(restartMedia, 2_000);
+                            main.postDelayed(reconnectDeadline, 30_000);
                         }
                     } else if (state == PeerConnection.IceConnectionState.FAILED
-                            || state == PeerConnection.IceConnectionState.CLOSED)
+                            || state == PeerConnection.IceConnectionState.CLOSED) {
                         finishCall(getString(R.string.convo_call_connection_failed));
-                    else status.setText(R.string.convo_call_connecting);
+                    } else if (!reconnecting) status.setText(R.string.convo_call_connecting);
                 });
             }
             @Override public void onIceConnectionReceivingChange(boolean receiving) {}
@@ -466,7 +527,9 @@ public final class CallActivity extends AppCompatActivity {
             @Override public void onRenegotiationNeeded() {}
             @Override public void onAddTrack(org.webrtc.RtpReceiver receiver, MediaStream[] streams) {
                 if (receiver.track() instanceof VideoTrack track) main.post(() -> {
-                    remoteView.setVisibility(View.VISIBLE);
+                    if (closed) return;
+                    remoteVideoAvailable = true;
+                    updateRemoteVideo();
                     track.addSink(remoteView);
                 });
             }
@@ -493,6 +556,13 @@ public final class CallActivity extends AppCompatActivity {
                         if (remoteSet) peer.addIceCandidate(iceCandidate);
                         else pendingCandidates.add(iceCandidate);
                     } catch (Exception ignored) {}
+                } else if ("ICE_RESTART".equals(row.getString("type")) && !incoming && connectedAt != 0) {
+                    restartIce();
+                } else if ("VIDEO_MODE".equals(row.getString("type")) && video) {
+                    remoteAudioOnly = "AUDIO".equals(value);
+                    updateCamera();
+                    updateRemoteVideo();
+                    showConnectionStatus();
                 } else if ("OFFER".equals(row.getString("type")) && incoming) {
                     setRemote(SessionDescription.Type.OFFER, value, true);
                 } else if ("ANSWER".equals(row.getString("type")) && !incoming) {
@@ -502,6 +572,40 @@ public final class CallActivity extends AppCompatActivity {
         });
         if (!incoming) peer.createOffer(sdpObserver(description -> setLocal(description, "OFFER")),
                 new MediaConstraints());
+    }
+
+    private void restartIce() {
+        if (restartInFlight || peer.signalingState() != PeerConnection.SignalingState.STABLE) return;
+        restartInFlight = true;
+        remoteSet = false;
+        if (!reconnecting) {
+            reconnecting = true;
+            showConnectionStatus();
+            main.postDelayed(reconnectDeadline, 30_000);
+        }
+        peer.restartIce();
+        peer.createOffer(sdpObserver(description -> setLocal(description, "OFFER")), new MediaConstraints());
+    }
+
+    private void updateCamera() {
+        if (videoTrack == null) return;
+        boolean enabled = cameraRequested && !remoteAudioOnly && qualityLevel != CallVideoQuality.Level.AUDIO_ONLY;
+        videoTrack.setEnabled(enabled);
+        previewFrame.setVisibility(enabled ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateRemoteVideo() {
+        boolean visible = remoteVideoAvailable && !remoteAudioOnly && qualityLevel != CallVideoQuality.Level.AUDIO_ONLY;
+        remoteView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        avatar.setVisibility(visible ? View.GONE : View.VISIBLE);
+        avatarHalo.setVisibility(visible ? View.GONE : View.VISIBLE);
+    }
+
+    private void showConnectionStatus() {
+        if (reconnecting) status.setText(R.string.convo_call_reconnecting);
+        else if (remoteAudioOnly || qualityLevel == CallVideoQuality.Level.AUDIO_ONLY) {
+            status.setText(R.string.convo_call_audio_only_network);
+        } else status.setText(R.string.convo_call_connected);
     }
 
     private void startCamera() {
@@ -547,8 +651,12 @@ public final class CallActivity extends AppCompatActivity {
 
     private SdpObserver sdpObserver(SdpSuccess success) {
         return new SdpObserver() {
-            @Override public void onCreateSuccess(SessionDescription description) { success.accept(description); }
-            @Override public void onSetSuccess() { success.accept(null); }
+            @Override public void onCreateSuccess(SessionDescription description) {
+                main.post(() -> { if (!closed) success.accept(description); });
+            }
+            @Override public void onSetSuccess() {
+                main.post(() -> { if (!closed) success.accept(null); });
+            }
             @Override public void onCreateFailure(String error) { main.post(() -> finishCall(error)); }
             @Override public void onSetFailure(String error) { main.post(() -> finishCall(error)); }
         };
@@ -591,7 +699,7 @@ public final class CallActivity extends AppCompatActivity {
             if ("DECLINED".equals(state) || "ENDED".equals(state) || "MISSED".equals(state)) {
                 finishCall(getString(R.string.convo_call_ended));
             } else if ("ACTIVE".equals(state)) {
-                status.setText(R.string.convo_call_connecting);
+                if (connectedAt == 0) status.setText(R.string.convo_call_connecting);
                 if (!heartbeatStarted) {
                     heartbeatStarted = true;
                     main.postDelayed(heartbeat, 30_000);
@@ -606,6 +714,9 @@ public final class CallActivity extends AppCompatActivity {
         CallSession.clear(callId);
         main.removeCallbacks(timer);
         main.removeCallbacks(heartbeat);
+        main.removeCallbacks(sampleQuality);
+        main.removeCallbacks(restartMedia);
+        main.removeCallbacks(reconnectDeadline);
         status.setText(reason);
         if (callId != null) worker.execute(() -> {
             try { CallApi.action(incoming && !accepted ? "decline" : "end", callId); }
@@ -614,8 +725,6 @@ public final class CallActivity extends AppCompatActivity {
         stopService(new Intent(this, CallService.class));
         finish();
     }
-
-    @Override public void onBackPressed() { finishCall(getString(R.string.convo_call_ended)); }
 
     @Override protected void onDestroy() {
         FirebaseAuth.getInstance().removeAuthStateListener(authListener);

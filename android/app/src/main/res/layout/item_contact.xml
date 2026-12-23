@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:baselineAligned="false"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:minHeight="@dimen/compact_inbox_row"
@@ -7,7 +8,6 @@
     android:orientation="horizontal"
     android:foreground="?attr/selectableItemBackground"
     android:focusable="true"
-    android:screenReaderFocusable="true"
     android:paddingVertical="@dimen/spacing_4"
     android:paddingHorizontal="@dimen/screen_margin_horizontal">
 

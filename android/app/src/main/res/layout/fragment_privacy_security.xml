@@ -39,6 +39,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
+                        android:paddingStart="0dp"
                         android:paddingEnd="12dp">
 
                         <TextView
@@ -79,6 +80,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
+                        android:paddingStart="0dp"
                         android:paddingEnd="12dp">
 
                         <TextView
@@ -119,6 +121,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
+                        android:paddingStart="0dp"
                         android:paddingEnd="12dp">
 
                         <TextView
@@ -189,6 +192,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
+                        android:paddingStart="0dp"
                         android:paddingEnd="12dp">
 
                         <TextView

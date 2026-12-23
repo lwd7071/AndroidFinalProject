@@ -18,9 +18,6 @@
     <string name="group_no_contacts">Tidak ada kontak untuk ditambahkan</string>
     <string name="group_action_failed">Tidak dapat memperbarui grup. Periksa pilihan Anda dan coba lagi.</string>
     <string name="notification_new_message">Anda memiliki pesan baru!</string>
-    <string name="app_name" translatable="false">Convo</string>
-    <string name="foundation_title">Pengaturan obrolan</string>
-    <string name="foundation_description">Fondasi Android sudah siap. Login dan kontak akan muncul di sini setelah integrasi.</string>
     <string name="notification_channel_messages">Pesan</string>
     <string name="nav_inbox">Pesan</string>
     <string name="nav_contacts">Kontak</string>
@@ -60,7 +57,6 @@
     <string name="inbox_no_preview">Belum ada pesan</string>
     <string name="inbox_sender_preview">%1$s: %2$s</string>
     <plurals name="inbox_unread_count">
-        <item quantity="one">%d pesan yang belum dibaca</item>
         <item quantity="other">%d unread messages</item>
     </plurals>
     <string name="profile_pending">Profil sedang dibuat oleh tim akun.</string>
@@ -76,7 +72,6 @@
     <string name="go_back">Kembali</string>
     <string name="permission_dialog_title">Izin diperlukan</string>
     <string name="permission_settings_title">Izin Diperlukan</string>
-    <string name="permission_settings_message">Fitur ini memerlukan izin yang saat ini dinonaktifkan. Harap aktifkan izin tersebut di pengaturan aplikasi.</string>
     <string name="permission_action_settings">Pengaturan</string>
     <string name="permission_action_cancel">Batal</string>
     <string name="permission_action_continue">Lanjutkan</string>
@@ -138,8 +133,13 @@
     <string name="chat_read_count">Dibaca oleh %1$d dari %2$d</string>
     <string name="chat_search">Cari pesan</string>
     <string name="chat_search_cached">Cari di perangkat ini</string>
-    <string name="chat_search_progress">%1$d hasil · %2$d pesan dicari</string>
-    <string name="chat_search_total">%1$d hasil pencocokan</string>
+    <string name="chat_search_progress">%1$s · %2$s</string>
+    <plurals name="chat_search_scanned">
+        <item quantity="other">%d pesan ditelusuri</item>
+    </plurals>
+    <plurals name="chat_search_total">
+        <item quantity="other">%1$d hasil pencocokan</item>
+    </plurals>
     <string name="chat_search_more">Lanjutkan pencarian</string>
     <string name="chat_search_failed">Pencarian tidak tersedia. Coba lagi atau cari pesan yang di-cache di perangkat ini.</string>
     <string name="chat_react">Tanggapan</string>
@@ -152,10 +152,14 @@
     <string name="chat_hide_confirmation">Anggota lain akan menyimpan salinannya.</string>
     <string name="chat_hide_history">Hapus riwayat untuk saya</string>
     <string name="chat_select">Pilih pesan.</string>
-    <string name="chat_selection">%1$d dipilih</string>
-    <string name="chat_typing">Mengetik...</string>
+    <plurals name="chat_selection">
+        <item quantity="other">%1$d dipilih</item>
+    </plurals>
+    <string name="chat_typing">Mengetik…</string>
     <string name="chat_latest">Buka yang terbaru</string>
-    <string name="chat_new_count">%1$d baru</string>
+    <plurals name="chat_new_count">
+        <item quantity="other">%1$d baru</item>
+    </plurals>
     <string name="chat_unread_separator">Pesan yang belum dibaca</string>
     <string name="chat_info">Info percakapan</string>
     <string name="chat_attach">Lampirkan media atau file</string>
@@ -166,10 +170,7 @@
     <string name="chat_attach_video">Video</string>
     <string name="chat_attach_file">Berkas</string>
     <string name="chat_attach_location">Lokasi</string>
-    <string name="chat_attach_pending_integration">Opsi media ini akan diaktifkan setelah perekaman media Fase 3 terhubung.</string>
     <string name="chat_attach_demo_unavailable">Lampiran memerlukan akun yang terhubung. Draf Anda disimpan.</string>
-    <string name="chat_send_image">Pilih Gambar</string>
-    <string name="chat_send_file">Pilih berkas</string>
     <string name="chat_image_bubble">Gambar · %1$s</string>
     <string name="chat_file_bubble">File · %1$s</string>
     <string name="chat_audio_bubble">Pesan suara</string>
@@ -191,10 +192,7 @@
     <string name="media_image_load_error">Tidak dapat memuat foto ini. Periksa koneksi Anda dan coba lagi.</string>
     <string name="media_video_title">Video</string>
     <string name="media_video_load_error">Video ini tidak dapat diputar sekarang.</string>
-    <string name="media_play">Mainkan</string>
-    <string name="media_pause">Jeda</string>
     <string name="media_retry">Coba lagi</string>
-    <string name="media_time_zero">0:00 / 0:00</string>
     <string name="location_map_title">Lokasi</string>
     <string name="location_map_loading">Memuat peta…</string>
     <string name="location_map_fallback_hint">Tidak dapat memuat peta. Anda masih dapat melihat koordinat atau membuka aplikasi peta di bawah ini.</string>
@@ -213,7 +211,9 @@
     <string name="poll_option_3">Opsi 3 (opsional)</string>
     <string name="poll_option_4">Opsi 4 (opsional)</string>
     <string name="poll_invalid">Masukkan pertanyaan dan setidaknya 2 opsi yang berbeda.</string>
-    <string name="poll_votes_count">%1$d suara</string>
+    <plurals name="poll_votes_count">
+        <item quantity="other">%1$d suara</item>
+    </plurals>
     <string name="poll_option_row">%1$s · %2$d%%</string>
     <string name="poll_option_selected">✓ %1$s · %2$d%%</string>
     <string name="group_invite_code">Kode undangan grup</string>
@@ -277,7 +277,6 @@
     <string name="report_details_hint">Detail tambahan (opsional)</string>
     <string name="report_submit">Kirim laporan</string>
     <string name="report_submitted">Laporan telah dikirim. Terima kasih telah membantu menjaga keamanan Convo.</string>
-    <string name="chat_blocked_banner">Anda memblokir pengguna ini. Buka blokir untuk mengirim pesan.</string>
     <string name="security_section">Keamanan aplikasi</string>
     <string name="app_lock_title">Kunci aplikasi (Biometrik/PIN)</string>
     <string name="app_lock_desc">Wajibkan sidik jari, wajah, atau PIN perangkat saat kembali ke Convo</string>
@@ -318,4 +317,42 @@
     <string name="chat_recording_limit">/ 02:00</string>
     <string name="chat_forward_group">Grup</string>
     <string name="chat_forward_direct">Terarah </string>
+    <string name="convo_voice_call">Panggilan suara</string>
+    <string name="convo_video_call">Panggilan video</string>
+    <string name="convo_call_channel">Panggilan</string>
+    <string name="convo_incoming_call">Panggilan masuk dari Convo</string>
+    <string name="convo_tap_to_answer">Ketuk untuk menjawab</string>
+    <string name="convo_call_in_progress">Panggilan sedang berlangsung</string>
+    <string name="convo_call_accept">Jawab</string>
+    <string name="convo_call_decline">Tolak</string>
+    <string name="convo_call_end">Akhiri panggilan</string>
+    <string name="convo_call_mute">Nonaktifkan mikrofon</string>
+    <string name="convo_call_unmute">Aktifkan mikrofon</string>
+    <string name="convo_call_camera_off">Matikan kamera</string>
+    <string name="convo_call_camera_on">Nyalakan kamera</string>
+    <string name="convo_call_flip">Ganti kamera</string>
+    <string name="convo_call_speaker_on">Aktifkan speaker</string>
+    <string name="convo_call_speaker_off">Nonaktifkan speaker</string>
+    <string name="convo_call_connecting">Menghubungkan…</string>
+    <string name="convo_call_connected">Terhubung</string>
+    <string name="convo_call_reconnecting">Menghubungkan kembali…</string>
+    <string name="convo_call_audio_only_network">Koneksi lemah · Hanya audio</string>
+    <string name="convo_group_video_call">Panggilan video grup</string>
+    <string name="convo_group_call_full">Panggilan ini sudah memiliki 8 peserta.</string>
+    <string name="convo_group_call_unavailable">Panggilan video grup tidak tersedia.</string>
+    <string name="convo_group_call_you">Anda</string>
+    <string name="convo_group_call_member">Anggota grup</string>
+    <string name="convo_group_call_status">%1$s · %2$s</string>
+    <string name="convo_group_call_speaking">%1$s sedang berbicara</string>
+    <plurals name="convo_group_call_participants">
+        <item quantity="other">%d peserta</item>
+    </plurals>
+    <string name="convo_call_incoming">Panggilan masuk</string>
+    <string name="convo_call_ended">Panggilan berakhir</string>
+    <string name="convo_call_no_answer">Tidak ada jawaban</string>
+    <string name="convo_call_missed">Panggilan tak terjawab</string>
+    <string name="convo_call_permission_denied">Izin mikrofon atau kamera ditolak</string>
+    <string name="convo_call_connection_failed">Gagal menghubungkan panggilan</string>
+    <string name="convo_call_signed_out">Anda telah keluar</string>
+    <string name="privacy_setting_value">%1$s: %2$s</string>
 </resources>

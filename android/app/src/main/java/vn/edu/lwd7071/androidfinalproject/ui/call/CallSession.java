@@ -4,24 +4,30 @@ import android.os.Handler;
 import android.os.Looper;
 
 public final class CallSession {
-    private static volatile String activeCallId;
+    private record Session(String callId, String conversationId) {}
+    private static volatile Session active;
 
     private CallSession() {}
 
-    static void track(String callId) { activeCallId = callId; }
+    static void track(String callId) { trackGroup(callId, null); }
+    static void trackGroup(String callId, String conversationId) { active = new Session(callId, conversationId); }
 
     static void clear(String callId) {
-        if (callId != null && callId.equals(activeCallId)) activeCallId = null;
+        var session = active;
+        if (session != null && session.callId().equals(callId)) active = null;
     }
 
     public static void endBeforeSignOut(Runnable signOut) {
-        String callId = activeCallId;
-        if (callId == null) {
+        var session = active;
+        if (session == null) {
             signOut.run();
             return;
         }
         new Thread(() -> {
-            try { CallApi.action("end", callId); }
+            try {
+                if (session.conversationId() == null) CallApi.action("end", session.callId());
+                else CallApi.group("groupLeave", session.conversationId(), session.callId());
+            }
             catch (Exception ignored) {}
             new Handler(Looper.getMainLooper()).post(signOut);
         }, "ConvoEndCallForSignOut").start();

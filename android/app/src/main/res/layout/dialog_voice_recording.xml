@@ -28,7 +28,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/spacing_12"
             android:fontFamily="sans-serif-medium"
-            android:text="00:00"
+            android:text="@string/recording_timer_initial"
             android:textColor="@color/convo_text"
             android:textSize="22sp" />
 

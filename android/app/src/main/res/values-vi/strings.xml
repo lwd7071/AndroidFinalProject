@@ -18,8 +18,6 @@
     <string name="group_no_contacts">Chưa có liên hệ để thêm</string>
     <string name="group_action_failed">Không cập nhật được nhóm. Kiểm tra lựa chọn rồi thử lại.</string>
     <string name="notification_new_message">Bạn có tin nhắn mới</string>
-    <string name="foundation_title">Thiết lập Chat</string>
-    <string name="foundation_description">Phần nền Android đã sẵn sàng. Đăng nhập và danh bạ sẽ hiển thị sau khi tích hợp.</string>
     <string name="notification_channel_messages">Tin nhắn</string>
     <string name="nav_inbox">Tin nhắn</string>
     <string name="nav_contacts">Danh bạ</string>
@@ -76,7 +74,6 @@
     <!-- Permission Requester Strings -->
     <string name="permission_dialog_title">Yêu cầu cấp quyền</string>
     <string name="permission_settings_title">Cần cấp quyền</string>
-    <string name="permission_settings_message">Tính năng này cần quyền đã bị từ chối. Vui lòng cấp quyền trong phần Cài đặt ứng dụng.</string>
     <string name="permission_action_settings">Cài đặt</string>
     <string name="permission_action_cancel">Hủy</string>
     <string name="permission_action_continue">Tiếp tục</string>
@@ -138,8 +135,13 @@
     <string name="chat_read_count">%1$d/%2$d người đã đọc</string>
     <string name="chat_search">Tìm tin nhắn</string>
     <string name="chat_search_cached">Tìm trên thiết bị này</string>
-    <string name="chat_search_progress">%1$d kết quả · đã quét %2$d tin</string>
-    <string name="chat_search_total">%1$d kết quả</string>
+    <string name="chat_search_progress">%1$s · %2$s</string>
+    <plurals name="chat_search_scanned">
+        <item quantity="other">đã quét %d tin</item>
+    </plurals>
+    <plurals name="chat_search_total">
+        <item quantity="other">%1$d kết quả</item>
+    </plurals>
     <string name="chat_search_more">Tìm tiếp</string>
     <string name="chat_search_failed">Chưa tìm được. Thử lại hoặc tìm trong tin đã lưu trên thiết bị.</string>
     <string name="chat_react">Cảm xúc</string>
@@ -152,10 +154,14 @@
     <string name="chat_hide_confirmation">Các thành viên khác vẫn giữ tin nhắn của họ.</string>
     <string name="chat_hide_history">Dọn lịch sử phía tôi</string>
     <string name="chat_select">Chọn tin nhắn</string>
-    <string name="chat_selection">Đã chọn %1$d tin</string>
+    <plurals name="chat_selection">
+        <item quantity="other">Đã chọn %1$d tin</item>
+    </plurals>
     <string name="chat_typing">Đang nhập…</string>
     <string name="chat_latest">Tin mới nhất</string>
-    <string name="chat_new_count">%1$d tin mới</string>
+    <plurals name="chat_new_count">
+        <item quantity="other">%1$d tin mới</item>
+    </plurals>
     <string name="chat_unread_separator">Tin nhắn chưa đọc</string>
     <string name="chat_info">Thông tin hội thoại</string>
     <string name="chat_attach">Đính kèm đa phương tiện hoặc tệp</string>
@@ -166,10 +172,7 @@
     <string name="chat_attach_video">Video</string>
     <string name="chat_attach_file">Tệp</string>
     <string name="chat_attach_location">Vị trí</string>
-    <string name="chat_attach_pending_integration">Tùy chọn này sẽ hoạt động khi nối phần thu đa phương tiện ở Phase 3.</string>
     <string name="chat_attach_demo_unavailable">Đính kèm cần tài khoản đã kết nối. Bản nháp chữ vẫn được giữ.</string>
-    <string name="chat_send_image">Chọn ảnh</string>
-    <string name="chat_send_file">Chọn tệp</string>
     <string name="chat_image_bubble">Ảnh · %1$s</string>
     <string name="chat_file_bubble">Tệp · %1$s</string>
     <string name="chat_audio_bubble">Tin nhắn thoại</string>
@@ -191,10 +194,7 @@
     <string name="media_image_load_error">Không thể tải ảnh này. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="media_video_title">Xem video</string>
     <string name="media_video_load_error">Không thể phát video này lúc này.</string>
-    <string name="media_play">Phát</string>
-    <string name="media_pause">Tạm dừng</string>
     <string name="media_retry">Thử lại</string>
-    <string name="media_time_zero">0:00 / 0:00</string>
     <string name="location_map_title">Vị trí</string>
     <string name="location_map_loading">Đang tải bản đồ…</string>
     <string name="location_map_fallback_hint">Không tải được bản đồ. Bạn vẫn có thể xem tọa độ hoặc mở ứng dụng Bản đồ bên dưới.</string>
@@ -213,7 +213,9 @@
     <string name="poll_option_3">Lựa chọn 3 (tùy chọn)</string>
     <string name="poll_option_4">Lựa chọn 4 (tùy chọn)</string>
     <string name="poll_invalid">Nhập câu hỏi và ít nhất 2 lựa chọn khác nhau.</string>
-    <string name="poll_votes_count">%1$d lượt bình chọn</string>
+    <plurals name="poll_votes_count">
+        <item quantity="other">%1$d lượt bình chọn</item>
+    </plurals>
     <string name="poll_option_row">%1$s · %2$d%%</string>
     <string name="poll_option_selected">✓ %1$s · %2$d%%</string>
     <string name="group_invite_code">Mã mời nhóm</string>
@@ -279,7 +281,6 @@
     <string name="report_details_hint">Mô tả thêm (không bắt buộc)</string>
     <string name="report_submit">Gửi báo cáo</string>
     <string name="report_submitted">Đã gửi báo cáo. Cảm ơn bạn đã góp phần giữ Convo an toàn.</string>
-    <string name="chat_blocked_banner">Bạn đã chặn người này. Bỏ chặn để tiếp tục nhắn tin.</string>
     <string name="security_section">Bảo mật ứng dụng</string>
     <string name="app_lock_title">Khóa ứng dụng (Vân tay / PIN)</string>
     <string name="app_lock_desc">Yêu cầu vân tay, khuôn mặt hoặc mã PIN thiết bị khi mở lại Convo</string>
@@ -338,6 +339,18 @@
     <string name="convo_call_speaker_off">Tắt loa</string>
     <string name="convo_call_connecting">Đang kết nối…</string>
     <string name="convo_call_connected">Đã kết nối</string>
+    <string name="convo_call_reconnecting">Đang kết nối lại…</string>
+    <string name="convo_call_audio_only_network">Mạng yếu · Chỉ âm thanh</string>
+    <string name="convo_group_video_call">Gọi video nhóm</string>
+    <string name="convo_group_call_full">Cuộc gọi đã đủ 8 người.</string>
+    <string name="convo_group_call_unavailable">Hiện chưa thể gọi video nhóm.</string>
+    <string name="convo_group_call_you">Bạn</string>
+    <string name="convo_group_call_member">Thành viên nhóm</string>
+    <string name="convo_group_call_status">%1$s · %2$s</string>
+    <string name="convo_group_call_speaking">%1$s đang nói</string>
+    <plurals name="convo_group_call_participants">
+        <item quantity="other">%d người</item>
+    </plurals>
     <string name="convo_call_incoming">Cuộc gọi đến</string>
     <string name="convo_call_ended">Cuộc gọi đã kết thúc</string>
     <string name="convo_call_no_answer">Không trả lời</string>
@@ -345,4 +358,5 @@
     <string name="convo_call_permission_denied">Chưa cấp quyền micro hoặc camera</string>
     <string name="convo_call_connection_failed">Không thể kết nối cuộc gọi</string>
     <string name="convo_call_signed_out">Đã đăng xuất</string>
+    <string name="privacy_setting_value">%1$s: %2$s</string>
 </resources>

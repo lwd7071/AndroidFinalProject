@@ -6,6 +6,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.core.view.ViewCompat;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
@@ -24,6 +25,7 @@ public final class GroupInfoFragment extends GroupScreen {
 
     @Override public void onViewCreated(@NonNull View view, Bundle saved) {
         binding = FragmentGroupInfoBinding.bind(view);
+        ViewCompat.setAccessibilityHeading(binding.groupInfoTitle, true);
         id = requireArguments().getString("conversationId");
     }
 
