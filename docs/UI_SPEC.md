@@ -187,7 +187,7 @@ Từ thanh công cụ chat trực tiếp hoặc hồ sơ liên hệ, chạm Gọ
 
 Từ chat nhóm hoặc lời mời, mở màn gọi nền tối với tên nhóm, trạng thái, số người và thời lượng. Lưới tối đa 8 ô hiển thị video hoặc tên khi camera tắt và đánh dấu người đang nói. Các nút mic, camera, đổi camera và kết thúc có nhãn EN/VI.
 
-Ở màn dọc, hàng nút nằm dưới lưới. Ở màn ngang đủ rộng, các nút chuyển sang bên phải. Ở cửa sổ thấp hoặc cỡ chữ lớn, ưu tiên giữ nút và nhãn truy cập được. Thanh trạng thái báo khi đang kết nối lại hoặc đang ưu tiên âm thanh.
+Ở màn dọc, hàng nút nằm dưới lưới. Ở màn ngang đủ rộng, các nút chuyển sang bên phải. Ở cửa sổ thấp hoặc cỡ chữ lớn, ưu tiên giữ nút và nhãn truy cập được. Thanh trạng thái báo khi đang kết nối lại hoặc đang ưu tiên âm thanh. Trong thông tin nhóm, nếu máy chủ chưa thể thu hồi quyền gọi khi xóa thành viên hoặc rời nhóm, ứng dụng báo lỗi và giữ thao tác để người dùng thử lại.
 
 ## 7. Kiểm tra trước khi coi là thiết kế hoàn tất
 

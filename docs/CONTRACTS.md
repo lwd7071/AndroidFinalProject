@@ -175,4 +175,4 @@ Nguồn quy ước role và typography: [Material 3 color roles](https://m3.mate
 
 - Backend kiểm tra tư cách thành viên, giới hạn 8 người mỗi phòng và dùng khóa `activeCalls/{uid}` chung với gọi 1–1. Client gửi `groupHeartbeat` mỗi 25 giây để gia hạn khóa 90 giây. Chỉ backend truy cập trạng thái nhóm và yêu cầu thu hồi.
 - Lỗi gọi nhóm gồm `403 NOT_PARTICIPANT`, `409 BUSY`, `409 EXPIRED`, `409 GROUP_CALL_FULL`, `409 REVOCATION_PENDING` và `503 GROUP_CALL_UNAVAILABLE` khi thiếu cấu hình LiveKit.
-- `POST /api/groups` với `remove` hoặc `leave` cập nhật thành viên, ngắt kết nối LiveKit và thu hồi token của UID trong phòng tương ứng. Khi LiveKit tạm lỗi, API trả `503 TEMPORARY_UNAVAILABLE` và giữ yêu cầu thu hồi để xử lý khi gọi lại. Backend chặn cấp token mới trong lúc chờ thu hồi.
+- `POST /api/groups` với `remove` hoặc `leave` hoàn tất thay đổi thành viên sau khi ngắt kết nối LiveKit và thu hồi token của UID trong phòng tương ứng. Khi LiveKit tạm lỗi hoặc yêu cầu trùng đang chạy, API trả `503 TEMPORARY_UNAVAILABLE`. Thành viên vẫn có trong danh sách để có thể thử lại. Backend chặn cấp token mới trong lúc chờ thu hồi.

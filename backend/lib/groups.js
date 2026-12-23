@@ -1,8 +1,9 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { groupCallRevocation, liveKit } from './group-calls.js';
 import { authenticatedUid, fail, isDocumentId, readJson, writeJson } from './http.js';
 
 const MAX_MEMBERS = 50;
+const revocationLeaseMs = 60_000;
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const generateInviteCode = () => Array.from(randomBytes(8), b => INVITE_ALPHABET[b % INVITE_ALPHABET.length]).join('');
 const nameOf = profile => typeof profile.get('displayName') === 'string'
@@ -43,7 +44,7 @@ const errors = {
   unavailable: [503, 'TEMPORARY_UNAVAILABLE', 'Group service is temporarily unavailable.'],
 };
 
-async function changeGroup({ db, serverTimestamp }, uid, input) {
+async function changeGroup({ db, serverTimestamp }, uid, input, completed) {
   if (input.action === 'join') {
     const inviteRef = db.collection('groupInvites').doc(input.code);
     return db.runTransaction(async tx => {
@@ -99,8 +100,7 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
     if (stored?.type !== 'GROUP') return { error: errors.forbidden };
     if (!participants.includes(uid)) {
       if (input.action === 'leave') {
-        const revocationRef = groupCallRevocation(call, uid);
-        if ((await tx.get(revocationRef)).exists) return { id: input.id, revocationRef };
+        return removeGroupMember(db, tx, room, call, stored, participants, admins, uid, completed, true);
       }
       return { error: errors.forbidden };
     }
@@ -142,27 +142,51 @@ async function changeGroup({ db, serverTimestamp }, uid, input) {
     } else {
       const removed = input.action === 'leave' ? uid : input.member;
       if (input.action === 'remove' && removed === uid) return { error: errors.forbidden };
-      const participantIds = participants.filter(id => id !== removed);
-      const adminIds = admins.filter(id => id !== removed);
-      if (participantIds.length && !adminIds.length) return { error: errors.needsAdmin };
-      const revocationRef = groupCallRevocation(call, removed);
-      const pending = await tx.get(revocationRef);
-      if (!participants.includes(removed)) return pending.exists ? { id: input.id, revocationRef } : { id: input.id };
-      const activeCall = db.collection('activeCalls').doc(removed);
-      const [session, lock] = await Promise.all([tx.get(call), tx.get(activeCall)]);
-      const trackedInRoom = session.get('participants')?.some(member => member.uid === removed);
-      const sessionId = trackedInRoom ? session.get('id') : null;
-      const callId = lock.get('conversationId') === input.id ? lock.get('callId') : sessionId;
-      const memberNames = { ...stored.memberNames };
-      const memberAvatars = { ...stored.memberAvatars };
-      delete memberNames[removed];
-      delete memberAvatars[removed];
-      tx.update(room, { participantIds, adminIds, memberNames, memberAvatars });
-      if (!pending.exists && callId) tx.create(revocationRef, { callId });
-      if (pending.exists || callId) return { id: input.id, revocationRef };
+      return removeGroupMember(db, tx, room, call, stored, participants, admins, removed, completed);
     }
     return { id: input.id };
   });
+}
+
+async function removeGroupMember(db, tx, room, call, stored, participants, admins, uid, completed, selfRetry = false) {
+  const id = room.id;
+  const revocationRef = groupCallRevocation(call, uid);
+  const pending = await tx.get(revocationRef);
+  const isMember = participants.includes(uid);
+  if (!isMember && !pending.exists) return selfRetry && !completed ? { error: errors.forbidden } : { id };
+
+  const participantIds = participants.filter(person => person !== uid);
+  const adminIds = admins.filter(person => person !== uid);
+  if (isMember && participantIds.length && !adminIds.length) return { error: errors.needsAdmin };
+
+  const activeCall = db.collection('activeCalls').doc(uid);
+  if (completed) {
+    if (pending.get('claimId') !== completed.claimId) return { error: errors.unavailable };
+    const lock = await tx.get(activeCall);
+    if (lock.get('callId') === pending.get('callId')) tx.delete(activeCall);
+    tx.delete(revocationRef);
+  } else {
+    if (pending.get('attemptUntil')?.toMillis() > Date.now()) return { error: errors.unavailable };
+    const [session, lock] = await Promise.all([tx.get(call), tx.get(activeCall)]);
+    const trackedInRoom = session.get('participants')?.some(member => member.uid === uid);
+    const sessionId = trackedInRoom ? session.get('id') : null;
+    const trackedCallId = lock.get('conversationId') === id ? lock.get('callId') : sessionId;
+    const callId = pending.get('callId') ?? trackedCallId;
+    if (callId) {
+      const claimId = randomUUID();
+      tx.set(revocationRef, { callId, claimId, attemptUntil: new Date(Date.now() + revocationLeaseMs) });
+      return { id, revocation: { ref: revocationRef, callId, claimId } };
+    }
+  }
+
+  if (isMember) {
+    const memberNames = { ...stored.memberNames };
+    const memberAvatars = { ...stored.memberAvatars };
+    delete memberNames[uid];
+    delete memberAvatars[uid];
+    tx.update(room, { participantIds, adminIds, memberNames, memberAvatars });
+  }
+  return { id };
 }
 
 async function readPeople(db, tx, uid, ids) {
@@ -219,25 +243,26 @@ export function createGroupsHandler(getFirebase, { rateLimiter = null, groupProv
           return fail(response, errors.rateLimited);
         }
       }
-      const result = await changeGroup(firebase, uid, input);
-      if (result.error) return fail(response, result.error);
-      if (result.revocationRef) {
-        const pending = await result.revocationRef.get();
-        if (pending.exists) {
+      let result = await changeGroup(firebase, uid, input);
+      if (result.revocation) {
+        const revocation = result.revocation;
+        try {
           const provider = groupProvider ?? liveKit();
           if (!provider) return fail(response, errors.unavailable);
-          const callId = pending.get('callId');
-          const activeCall = firebase.db.collection('activeCalls').doc(pending.id);
-          await provider.disconnect(callId, pending.id);
-          await firebase.db.runTransaction(async tx => {
-            const [current, lock] = await Promise.all([tx.get(pending.ref), tx.get(activeCall)]);
-            if (!current.updateTime?.isEqual(pending.updateTime)) return;
-            if (lock.get('callId') === callId) tx.delete(activeCall);
-            tx.delete(pending.ref);
-          });
+          await provider.disconnect(revocation.callId, revocation.ref.id);
+          result = await changeGroup(firebase, uid, input, revocation);
+        } finally {
+          if (result.revocation || result.error) {
+            await firebase.db.runTransaction(async tx => {
+              const pending = await tx.get(revocation.ref);
+              if (pending.get('claimId') === revocation.claimId) {
+                tx.update(revocation.ref, { attemptUntil: new Date(0) });
+              }
+            });
+          }
         }
-        return writeJson(response, 200, { id: result.id });
       }
+      if (result.error) return fail(response, result.error);
       return writeJson(response, 200, result);
     } catch {
       return fail(response, errors.unavailable);

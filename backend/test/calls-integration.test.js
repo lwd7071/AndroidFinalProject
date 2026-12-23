@@ -121,7 +121,12 @@ test('removing or leaving a group revokes media access, including an in-flight a
     await conversation.set({ type: 'GROUP', participantIds: [admin, removed, leaving], adminIds: [admin] });
     const admissionStarted = Promise.withResolvers();
     const releaseAdmission = Promise.withResolvers();
+    const disconnectStarted = Promise.withResolvers();
+    const finishDisconnect = Promise.withResolvers();
+    const callerAdmissionStarted = Promise.withResolvers();
+    const finishCallerAdmission = Promise.withResolvers();
     const disconnected = [];
+    const pushed = [];
     let allowDisconnect = false;
     const groupProvider = {
       url: 'wss://example.test',
@@ -129,17 +134,24 @@ test('removing or leaving a group revokes media access, including an in-flight a
         if (uid === removed) {
           admissionStarted.resolve();
           await releaseAdmission.promise;
+        } else if (uid === 'late-caller') {
+          callerAdmissionStarted.resolve();
+          await finishCallerAdmission.promise;
         }
         return 'room-token';
       },
       async disconnect(room, uid) {
         if (!allowDisconnect) throw new Error('provider unavailable');
         disconnected.push({ room, uid });
+        if (uid === removed) {
+          disconnectStarted.resolve();
+          await finishDisconnect.promise;
+        }
       },
     };
     const getFirebase = () => ({
       db, auth: { async verifyIdToken(uid) { return { uid }; } },
-      messaging: () => ({ async sendEachForMulticast() {} }),
+      messaging: () => ({ async sendEachForMulticast(message) { pushed.push(message); } }),
     });
     const calls = createCallsHandler(getFirebase, { groupProvider });
     const groups = createGroupsHandler(getFirebase, { groupProvider });
@@ -160,10 +172,19 @@ test('removing or leaving a group revokes media access, including an in-flight a
       const remove = { action: 'remove', id: conversationId, member: removed };
       assert.equal((await send(groups, leaving, remove)).status, 403);
       assert.equal((await send(groups, admin, remove)).status, 503);
-      assert.deepEqual((await conversation.get()).get('participantIds'), [admin, leaving]);
-      assert.equal((await send(calls, removed, join)).status, 403);
+      assert.deepEqual((await conversation.get()).get('participantIds'), [admin, removed, leaving]);
+      assert.equal((await send(calls, removed, join)).body.code, 'REVOCATION_PENDING');
       allowDisconnect = true;
-      assert.deepEqual((await send(groups, admin, remove)).body, { id: conversationId });
+      const retry = send(groups, admin, remove);
+      await Promise.race([disconnectStarted.promise, retry.then(() => assert.fail('disconnect did not start'))]);
+      try {
+        assert.equal((await send(groups, admin, remove)).status, 503);
+        assert.deepEqual((await conversation.get()).get('participantIds'), [admin, removed, leaving]);
+      } finally {
+        finishDisconnect.resolve();
+      }
+      assert.deepEqual((await retry).body, { id: conversationId });
+      assert.deepEqual((await conversation.get()).get('participantIds'), [admin, leaving]);
       assert.deepEqual(disconnected, [{ room: callId, uid: removed }]);
       assert.equal((await db.collection('activeCalls').doc(removed).get()).exists, false);
     } finally {
@@ -176,9 +197,24 @@ test('removing or leaving a group revokes media access, including an in-flight a
     const leave = { action: 'leave', id: conversationId };
     allowDisconnect = false;
     assert.equal((await send(groups, leaving, leave)).status, 503);
+    assert.deepEqual((await conversation.get()).get('participantIds'), [admin, leaving]);
     allowDisconnect = true;
     assert.deepEqual((await send(groups, leaving, leave)).body, { id: conversationId });
     assert.deepEqual(disconnected, [{ room: callId, uid: removed }, { room: callId, uid: leaving }]);
     assert.equal((await send(calls, leaving, { ...join, action: 'groupHeartbeat' })).status, 403);
     assert.equal((await send(calls, admin, { ...join, action: 'groupHeartbeat' })).status, 200);
+
+    const caller = 'late-caller';
+    const newGroup = randomUUID();
+    await db.collection('conversations').doc(newGroup).set({ type: 'GROUP', participantIds: [admin, caller], adminIds: [admin] });
+    await db.collection('users').doc(admin).collection('devices').doc(conversationId).set({ fcmToken: newGroup });
+    const lateStart = send(calls, caller, { action: 'groupJoin', conversationId: newGroup });
+    await Promise.race([callerAdmissionStarted.promise, lateStart.then(() => assert.fail('caller admission did not start'))]);
+    try {
+      assert.equal((await send(groups, admin, { action: 'remove', id: newGroup, member: caller })).status, 200);
+    } finally {
+      finishCallerAdmission.resolve();
+    }
+    assert.equal((await lateStart).status, 403);
+    assert.equal(pushed.length, 0);
   });
