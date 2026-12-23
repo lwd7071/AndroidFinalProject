@@ -167,6 +167,12 @@ Nguồn quy ước role và typography: [Material 3 color roles](https://m3.mate
 
 - Nhánh `feat/<feature>` hoặc `fix/<issue>`; mỗi PR có ít nhất một người khác review và ghi test đã chạy.
 - Thay đổi interface/API/rules hoặc UI token/component style phải cập nhật SPEC + CONTRACTS trong cùng PR; đổi bố cục/hành vi màn cập nhật `UI_SPEC.md`. PR có màn hình mới kèm ảnh light/dark và EN/VI ở kích thước điện thoại; màn chat/inbox thêm ảnh tablet.
-# Calls
+## 7. Cuộc gọi
 
 `POST /api/calls` accepts authenticated `start`, `answer`, `decline`, `end`, `heartbeat` and `ice` actions for one-to-one voice and video calls. The `start` payload contains `conversationId`, `recipientUid` and `kind` (`AUDIO` or `VIDEO`). Transitions use `callId`; active clients renew busy locks with `heartbeat` every 30 seconds. Firebase clients exchange SDP and ICE candidates in the call's `signals` subcollection.
+
+`POST /api/calls` nhận thêm `groupJoin`, `groupInvite`, `groupDecline`, `groupLeave` và `groupHeartbeat`, dùng Firebase ID token và `conversationId`. Các thao tác ngoài `groupJoin` yêu cầu `callId`. `groupJoin` trả `{ callId, title, url, token }`, `groupInvite` trả `{ title, remainingMs }` và các thao tác nhóm khác thành công trả `{ ok: true }`.
+
+- Backend kiểm tra tư cách thành viên, giới hạn 8 người mỗi phòng và dùng khóa `activeCalls/{uid}` chung với gọi 1–1. Client gửi `groupHeartbeat` mỗi 25 giây để gia hạn khóa 90 giây. Chỉ backend truy cập trạng thái nhóm và yêu cầu thu hồi.
+- Lỗi gọi nhóm gồm `403 NOT_PARTICIPANT`, `409 BUSY`, `409 EXPIRED`, `409 GROUP_CALL_FULL`, `409 REVOCATION_PENDING` và `503 GROUP_CALL_UNAVAILABLE` khi thiếu cấu hình LiveKit.
+- `POST /api/groups` với `remove` hoặc `leave` cập nhật thành viên, ngắt kết nối LiveKit và thu hồi token của UID trong phòng tương ứng. Khi LiveKit tạm lỗi, API trả `503 TEMPORARY_UNAVAILABLE` và giữ yêu cầu thu hồi để xử lý khi gọi lại. Backend chặn cấp token mới trong lúc chờ thu hồi.

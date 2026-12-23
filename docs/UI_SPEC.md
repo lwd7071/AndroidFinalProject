@@ -183,6 +183,12 @@ Bản thường đã nối tạo và quản lý nhóm với API từ PR #17. B�
 
 Từ thanh công cụ chat trực tiếp hoặc hồ sơ liên hệ, chạm Gọi để chọn thoại/video. Màn gọi hiển thị tên, ảnh đại diện, trạng thái kết nối và thời lượng sau khi nối; có điều khiển tắt mic, tắt camera, đổi camera và kết thúc. Cuộc gọi đến có Nhận/Từ chối trên thông báo và màn gọi; khi khóa màn hình, Android có thể hiện toàn màn hình nếu được cấp quyền. Nếu không có quyền đó, người dùng vẫn thao tác từ thông báo.
 
+### 6.9 Màn gọi video nhóm
+
+Từ chat nhóm hoặc lời mời, mở màn gọi nền tối với tên nhóm, trạng thái, số người và thời lượng. Lưới tối đa 8 ô hiển thị video hoặc tên khi camera tắt và đánh dấu người đang nói. Các nút mic, camera, đổi camera và kết thúc có nhãn EN/VI.
+
+Ở màn dọc, hàng nút nằm dưới lưới. Ở màn ngang đủ rộng, các nút chuyển sang bên phải. Ở cửa sổ thấp hoặc cỡ chữ lớn, ưu tiên giữ nút và nhãn truy cập được. Thanh trạng thái báo khi đang kết nối lại hoặc đang ưu tiên âm thanh.
+
 ## 7. Kiểm tra trước khi coi là thiết kế hoàn tất
 
 1. Có màn/biến thể cho toàn bộ mục 2–6; token chính thức nằm ở `CONTRACTS.md` §5.

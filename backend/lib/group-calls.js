@@ -11,7 +11,7 @@ export function isGroupCallAction(action) {
   return actions.has(action);
 }
 
-function liveKit() {
+export function liveKit() {
   const { LIVEKIT_URL: url, LIVEKIT_API_KEY: key, LIVEKIT_API_SECRET: secret } = process.env;
   if (!url || !key || !secret || new URL(url).protocol !== 'wss:') return null;
   const rooms = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
@@ -22,6 +22,15 @@ function liveKit() {
       const token = new AccessToken(key, secret, { identity: uid, name: displayName, ttl: '60s' });
       token.addGrant({ roomJoin: true, room: name, canPublish: true, canSubscribe: true, canPublishData: false });
       return token.toJwt();
+    },
+    async disconnect(name, uid) {
+      // Include tokens issued in the same second as removal.
+      const revokeTokenTs = BigInt(Math.floor(Date.now() / 1000) + 1);
+      try {
+        await rooms.removeParticipant(name, uid, { revokeTokenTs });
+      } catch (error) {
+        if (error?.code !== 'not_found') throw error;
+      }
     },
   };
 }
@@ -37,6 +46,10 @@ async function invite(firebase, members, conversationId, callId) {
   }
 }
 
+export function groupCallRevocation(session, uid) {
+  return session.collection('revocations').doc(uid);
+}
+
 export async function groupCall(firebase, uid, body, response, options) {
   const { action, conversationId, callId } = body;
   if (!isDocumentId(conversationId) || (callId !== undefined && !isDocumentId(callId))
@@ -48,6 +61,7 @@ export async function groupCall(firebase, uid, body, response, options) {
   const conversation = firebase.db.collection('conversations').doc(conversationId);
   const session = firebase.db.collection('groupCalls').doc(conversationId);
   const lock = firebase.db.collection('activeCalls').doc(uid);
+  const revocation = groupCallRevocation(session, uid);
   const result = await firebase.db.runTransaction(async tx => {
     const [group, current, busy] = await Promise.all([tx.get(conversation), tx.get(session), tx.get(lock)]);
     const members = group.get('participantIds');
@@ -67,6 +81,7 @@ export async function groupCall(firebase, uid, body, response, options) {
       return {};
     }
     if (!isMember) return { error: 'NOT_PARTICIPANT' };
+    if (action === 'groupJoin' && (await tx.get(revocation)).exists) return { error: 'REVOCATION_PENDING' };
     if (callId && (!existing || stored.id !== callId)) return { error: 'EXPIRED' };
     if (action === 'groupInvite' || action === 'groupDecline') {
       const until = stored.ringUntil.toMillis();
@@ -82,7 +97,7 @@ export async function groupCall(firebase, uid, body, response, options) {
     const participants = [...active.filter(member => member.uid !== uid), { uid, until }];
     if (existing) tx.update(session, { participants });
     else tx.set(session, { id, callerUid: uid, ringUntil: new Date(now + ringMs), declined: [], participants });
-    tx.set(lock, { callId: id, expiresAt: until });
+    tx.set(lock, { callId: id, conversationId, expiresAt: until });
     return { id, created: !existing, reservedUntil: mine ? null : until.getTime(), title: group.get('title') ?? '',
       displayName: group.get('memberNames')?.[uid] ?? '', invitees: members.filter(member => member !== uid) };
   });
@@ -108,5 +123,20 @@ export async function groupCall(firebase, uid, body, response, options) {
     try { await invite(firebase, result.invitees, conversationId, result.id); }
     catch (error) { (options.logger ?? console).warn('Group call push failed', { callId: result.id, error: error?.code }); }
   }
+  // The provider call runs outside the transaction. Recheck the reservation
+  // and membership before returning any token minted during that interval.
+  const accessError = await firebase.db.runTransaction(async tx => {
+    const [group, current, busy, pending] = await Promise.all([
+      tx.get(conversation), tx.get(session), tx.get(lock), tx.get(revocation),
+    ]);
+    if (!(group.get('participantIds') ?? []).includes(uid)) return 'NOT_PARTICIPANT';
+    if (pending.exists) return 'REVOCATION_PENDING';
+    if (current.get('id') !== result.id || busy.get('callId') !== result.id
+        || !current.get('participants')?.some(member => member.uid === uid && member.until.toMillis() > Date.now())) {
+      return 'EXPIRED';
+    }
+    return null;
+  });
+  if (accessError) return writeJson(response, accessError === 'NOT_PARTICIPANT' ? 403 : 409, { code: accessError });
   return writeJson(response, 200, { callId: result.id, title: result.title, url: provider.url, token });
 }

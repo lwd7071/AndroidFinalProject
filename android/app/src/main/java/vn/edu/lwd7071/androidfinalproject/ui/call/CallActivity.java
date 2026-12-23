@@ -109,6 +109,10 @@ public final class CallActivity extends AppCompatActivity {
         if (auth.getCurrentUser() == null && !closed) finishCall(getString(R.string.convo_call_signed_out));
     };
     private long connectedAt;
+    private boolean foregroundStarted;
+    private final Runnable unanswered = () -> {
+        if (!closed && connectedAt == 0) finishCall(getString(R.string.convo_call_no_answer));
+    };
     private AudioManager audioManager;
     private int previousAudioMode;
     private boolean previousSpeakerphone;
@@ -196,12 +200,7 @@ public final class CallActivity extends AppCompatActivity {
             if (getIntent().getBooleanExtra(ACCEPT, false)) checkPermissions();
             else listenCall();
         } else {
-            main.postDelayed(() -> {
-                var stateNow = peer == null ? null : peer.iceConnectionState();
-                if (!closed && stateNow != PeerConnection.IceConnectionState.CONNECTED
-                        && stateNow != PeerConnection.IceConnectionState.COMPLETED)
-                    finishCall(getString(R.string.convo_call_no_answer));
-            }, 45_000);
+            main.postDelayed(unanswered, 45_000);
             checkPermissions();
         }
     }
@@ -441,6 +440,7 @@ public final class CallActivity extends AppCompatActivity {
         if (closed) return;
         startForegroundService(new Intent(this, CallService.class).putExtra(CALL_ID, callId)
                 .putExtra(KIND, video ? "VIDEO" : "AUDIO"));
+        foregroundStarted = true;
         getSystemService(NotificationManager.class).cancel(callId.hashCode());
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         previousAudioMode = audioManager.getMode();
@@ -495,6 +495,7 @@ public final class CallActivity extends AppCompatActivity {
                         showConnectionStatus();
                         if (connectedAt == 0) {
                             connectedAt = android.os.SystemClock.elapsedRealtime();
+                            main.removeCallbacks(unanswered);
                             timer.run();
                             if (video) sampleQuality.run();
                         }
@@ -712,6 +713,7 @@ public final class CallActivity extends AppCompatActivity {
         if (closed) return;
         closed = true;
         CallSession.clear(callId);
+        main.removeCallbacks(unanswered);
         main.removeCallbacks(timer);
         main.removeCallbacks(heartbeat);
         main.removeCallbacks(sampleQuality);
@@ -722,7 +724,7 @@ public final class CallActivity extends AppCompatActivity {
             try { CallApi.action(incoming && !accepted ? "decline" : "end", callId); }
             catch (Exception ignored) {}
         });
-        stopService(new Intent(this, CallService.class));
+        if (foregroundStarted) stopService(new Intent(this, CallService.class));
         finish();
     }
 
