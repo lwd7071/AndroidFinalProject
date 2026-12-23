@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.core.view.ViewCompat;
 import java.util.function.Consumer;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.databinding.ItemInboxBinding;
@@ -72,6 +73,7 @@ final class InboxAdapter extends ListAdapter<InboxItem, InboxAdapter.Holder> {
         Holder(ItemInboxBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
+            ViewCompat.setScreenReaderFocusable(binding.getRoot(), true);
         }
     }
 }

@@ -37,28 +37,6 @@
         <item name="hintTextColor">@color/convo_login_hint</item>
     </style>
 
-    <!-- Outgoing Chat Bubble (Sender / Mình gửi) -->
-    <style name="Widget.Chat.MessageOutgoing" parent="">
-        <item name="android:background">@drawable/bg_message_outgoing</item>
-        <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
-        <item name="android:paddingStart">@dimen/chat_bubble_padding_horizontal</item>
-        <item name="android:paddingEnd">@dimen/chat_bubble_padding_horizontal</item>
-        <item name="android:paddingTop">@dimen/chat_bubble_padding_vertical</item>
-        <item name="android:paddingBottom">@dimen/chat_bubble_padding_vertical</item>
-        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
-    </style>
-
-    <!-- Incoming Chat Bubble (Receiver / Nhận) -->
-    <style name="Widget.Chat.MessageIncoming" parent="">
-        <item name="android:background">@drawable/bg_message_incoming</item>
-        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
-        <item name="android:paddingStart">@dimen/chat_bubble_padding_horizontal</item>
-        <item name="android:paddingEnd">@dimen/chat_bubble_padding_horizontal</item>
-        <item name="android:paddingTop">@dimen/chat_bubble_padding_vertical</item>
-        <item name="android:paddingBottom">@dimen/chat_bubble_padding_vertical</item>
-        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
-    </style>
-
     <!-- Top App Bar / Toolbar -->
     <style name="Widget.Chat.Toolbar" parent="Widget.Material3.Toolbar">
         <item name="android:background">?attr/colorSurface</item>

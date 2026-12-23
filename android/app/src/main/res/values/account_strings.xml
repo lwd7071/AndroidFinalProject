@@ -94,7 +94,6 @@
     <string name="account_rollback">The account was created, but the profile was not saved. Sign in to finish setup.</string>
     <string name="account_error">Something went wrong. Please try again.</string>
     <string name="account_done">Saved.</string>
-    <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
     <string name="account_google">Continue with Google</string>
     <string name="account_google_configuration">Google sign-in is not configured for this build.</string>

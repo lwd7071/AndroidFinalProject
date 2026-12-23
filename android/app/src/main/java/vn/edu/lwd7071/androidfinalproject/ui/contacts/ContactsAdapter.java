@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.core.view.ViewCompat;
 
 import java.util.function.Consumer;
 
@@ -56,6 +57,7 @@ final class ContactsAdapter extends ListAdapter<Contact, ContactsAdapter.Holder>
         Holder(ItemContactBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
+            ViewCompat.setScreenReaderFocusable(binding.getRoot(), true);
         }
     }
 }

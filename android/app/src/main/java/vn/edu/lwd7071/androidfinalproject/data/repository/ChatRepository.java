@@ -3,7 +3,6 @@ package vn.edu.lwd7071.androidfinalproject.data.repository;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
@@ -41,6 +40,7 @@ import vn.edu.lwd7071.androidfinalproject.data.worker.OutboxDelivery;
 import vn.edu.lwd7071.androidfinalproject.data.worker.OutboxQueue;
 import vn.edu.lwd7071.androidfinalproject.data.worker.WorkScheduler;
 import vn.edu.lwd7071.androidfinalproject.model.User;
+import timber.log.Timber;
 
 public final class ChatRepository implements ConversationRepository, MessageRepository {
     public enum Refresh { IDLE, REFRESHING, FAILED }
@@ -824,13 +824,13 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
                     catchUp(owner, header.room().id());
                     catchUpUpdates(owner, header.room().id());
                 } catch (Exception roomError) {
-                    Log.w("ChatRepository", "Room sync failed for " + header.room().id(), roomError);
+                    Timber.tag("ChatRepository").w(roomError, "Room sync failed for %s", header.room().id());
                     success = false;
                 }
             }
             return success;
         } catch (Exception unavailable) {
-            Log.w("ChatRepository", "Inbox sync failed", unavailable);
+            Timber.tag("ChatRepository").w(unavailable, "Inbox sync failed");
             return false;
         }
     }
@@ -888,8 +888,11 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
     }
 
     private void savePrivateReadPosition(String uid, String id, Position mark) {
-        if (privateReadMarkers != null) privateReadMarkers.edit()
+        if (privateReadMarkers == null) return;
+        // Persist the private read position before acknowledging the update.
+        boolean persisted = privateReadMarkers.edit()
                 .putString(readKey(uid, id), mark.micros() + ":" + mark.clientId()).commit();
+        if (!persisted) Timber.tag("ChatRepository").w("Could not persist private read position");
     }
 
     @Override public void syncMissedMessages(String id, ResultCallback<Void> callback) {
@@ -1090,7 +1093,7 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         try {
             work.enqueue(owner.uid(), conversationId, id);
         } catch (IllegalStateException unavailable) {
-            Log.w("ChatRepository", "Outbox enqueue failed. The pending row is available for recovery.");
+            Timber.tag("ChatRepository").w("Outbox enqueue failed. The pending row is available for recovery.");
         }
     }
 

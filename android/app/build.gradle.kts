@@ -82,7 +82,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
     implementation(libs.androidx.appcompat)
-    implementation("androidx.exifinterface:exifinterface:1.4.1")
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.lifecycle.livedata)
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.navigation.fragment)
@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.webrtc)
     implementation(libs.livekit)
+    implementation(libs.timber)
     annotationProcessor(libs.androidx.room.compiler)
 
     implementation(platform(libs.firebase.bom))

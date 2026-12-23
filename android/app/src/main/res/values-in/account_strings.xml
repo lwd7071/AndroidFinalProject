@@ -94,7 +94,6 @@
     <string name="account_rollback">Akun telah dibuat, tetapi profil tidak disimpan. Masuk untuk menyelesaikan penyiapan.</string>
     <string name="account_error">Terjadi kesalahan, silakan coba lagi.</string>
     <string name="account_done">Disimpan</string>
-    <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
     <string name="account_google">Lanjutkan dengan Google</string>
     <string name="account_google_configuration">Masuk dengan Google tidak dikonfigurasi untuk build ini.</string>

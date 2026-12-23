@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.os.StrictMode;
 
 import vn.edu.lwd7071.androidfinalproject.di.AppContainer;
+import timber.log.Timber;
 
 public final class ChatApplication extends Application {
     private AppContainer container;
@@ -13,6 +14,7 @@ public final class ChatApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Timber.plant(new Timber.DebugTree());
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(new StrictMode.ThreadPolicy.Builder()
                     .detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build());

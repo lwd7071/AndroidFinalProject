@@ -4,10 +4,10 @@ import android.content.ContentResolver;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
-import android.media.ExifInterface;
 import android.net.Uri;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import androidx.exifinterface.media.ExifInterface;
 
 record WallpaperPhoto(Bitmap preview, byte[] jpeg) {
     static WallpaperPhoto load(ContentResolver resolver, Uri uri) throws IOException {

@@ -10,7 +10,7 @@
     <string name="settings_security_section">セキュリティ</string>
     <string name="settings_reset_password">パスワードの再設定</string>
     <string name="settings_reset_confirmation">Send a password reset link to %1$s?</string>
-    <string name="settings_reset_sending">パスワードリセットリンクを送信...</string>
+    <string name="settings_reset_sending">パスワードリセットリンクを送信…</string>
     <string name="settings_google_sign_in">Googleでサインインします。 Googleアカウントでパスワードを管理します。</string>
     <string name="settings_no_password">このアカウントはコンボパスワードなしでサインインします。</string>
     <string name="settings_google_security">Googleアカウントのセキュリティを管理する</string>
@@ -94,7 +94,6 @@
     <string name="account_rollback">アカウントが作成されましたが、プロファイルは保存されません。 セットアップを完了するためにサインインします。</string>
     <string name="account_error">何かが間違っていた。 お問い合わせ</string>
     <string name="account_done">保存。</string>
-    <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
     <string name="account_google">Googleで続行</string>
     <string name="account_google_configuration">このビルドではGoogleサインインが設定されていません。</string>

@@ -24,12 +24,15 @@ public final class CallService extends Service {
         Notification notice = new NotificationCompat.Builder(this, "calls")
                 .setSmallIcon(R.drawable.ic_call_phone).setContentTitle(getString(R.string.convo_incoming_call))
                 .setContentText(getString(R.string.convo_call_in_progress)).setContentIntent(action).setOngoing(true).build();
-        int serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
-        if (intent != null && "VIDEO".equals(intent.getStringExtra(CallActivity.KIND))) {
-            serviceType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            int serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            if ("VIDEO".equals(kind)) {
+                serviceType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+            }
+            startForeground(201, notice, serviceType);
+        } else {
+            startForeground(201, notice);
         }
-        if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(201, notice, serviceType);
-        else startForeground(201, notice);
         return START_NOT_STICKY;
     }
 

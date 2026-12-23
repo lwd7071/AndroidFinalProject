@@ -17,6 +17,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -72,6 +73,8 @@ public final class AccountFragment extends Fragment {
 
     @Override public void onViewCreated(View view, Bundle saved) {
         binding = FragmentAccountBinding.bind(view);
+        ViewCompat.setAccessibilityHeading(binding.profileSectionLabel, true);
+        ViewCompat.setAccessibilityHeading(binding.addContactResultLabel, true);
         NavController nav = NavHostFragment.findNavController(this);
         screen = nav.getCurrentDestination().getId();
         vm = new ViewModelProvider(this).get(AccountViewModel.class);

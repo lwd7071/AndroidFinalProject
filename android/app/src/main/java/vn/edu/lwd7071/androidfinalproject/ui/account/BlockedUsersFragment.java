@@ -10,12 +10,15 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.ArrayList;
 
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
@@ -53,7 +56,7 @@ public final class BlockedUsersFragment extends Fragment {
         security.observeBlockedUsers().observe(getViewLifecycleOwner(), users -> {
             if (binding == null) return;
             List<User> list = users == null ? Collections.emptyList() : users;
-            adapter.submit(list);
+            adapter.submitList(new ArrayList<>(list));
             binding.textBlockedEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             binding.recyclerBlockedUsers.setVisibility(list.isEmpty() ? View.GONE : View.VISIBLE);
         });
@@ -83,17 +86,20 @@ public final class BlockedUsersFragment extends Fragment {
         super.onDestroyView();
     }
 
-    private static final class BlockedAdapter extends RecyclerView.Adapter<BlockedAdapter.Holder> {
+    private static final class BlockedAdapter extends ListAdapter<User, BlockedAdapter.Holder> {
         private final java.util.function.Consumer<User> onUnblock;
-        private List<User> items = Collections.emptyList();
 
         BlockedAdapter(java.util.function.Consumer<User> onUnblock) {
-            this.onUnblock = onUnblock;
-        }
+            super(new DiffUtil.ItemCallback<>() {
+                @Override public boolean areItemsTheSame(@NonNull User oldItem, @NonNull User newItem) {
+                    return oldItem.uid().equals(newItem.uid());
+                }
 
-        void submit(List<User> next) {
-            items = next;
-            notifyDataSetChanged();
+                @Override public boolean areContentsTheSame(@NonNull User oldItem, @NonNull User newItem) {
+                    return oldItem.equals(newItem);
+                }
+            });
+            this.onUnblock = onUnblock;
         }
 
         @NonNull
@@ -106,15 +112,10 @@ public final class BlockedUsersFragment extends Fragment {
 
         @Override
         public void onBindViewHolder(@NonNull Holder holder, int position) {
-            User user = items.get(position);
+            User user = getItem(position);
             AvatarImage.bind(holder.binding.imageAvatar, user.avatarUrl());
             holder.binding.textName.setText(user.displayName());
             holder.binding.buttonUnblock.setOnClickListener(v -> onUnblock.accept(user));
-        }
-
-        @Override
-        public int getItemCount() {
-            return items.size();
         }
 
         static final class Holder extends RecyclerView.ViewHolder {

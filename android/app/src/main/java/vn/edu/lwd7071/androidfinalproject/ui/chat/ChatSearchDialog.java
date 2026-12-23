@@ -15,6 +15,8 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,7 +51,7 @@ final class ChatSearchDialog {
             String value = b.searchQueryInput.getText() == null ? "" : b.searchQueryInput.getText().toString();
             if (!session.prepare(value, b.searchCachedSwitch.isChecked())) return;
             if (session.hits().isEmpty()) {
-                adapter.submit(session.hits());
+                adapter.submitList(new ArrayList<>(session.hits()));
                 b.searchResultsList.setVisibility(View.GONE);
             }
             b.searchSubmitButton.setEnabled(false);
@@ -63,12 +65,19 @@ final class ChatSearchDialog {
                         b.searchCachedSwitch.setEnabled(true);
                         if (result instanceof ApiResult.Success<ChatRepository.SearchPage> success) {
                             session.append(success.value());
-                            adapter.submit(session.hits());
+                            adapter.submitList(new ArrayList<>(session.hits()));
                             b.searchResultsList.setVisibility(session.hits().isEmpty() ? View.GONE : View.VISIBLE);
                             b.searchStatus.setTextColor(ContextCompat.getColor(context, R.color.convo_secondary));
-                            b.searchStatus.setText(!session.hasMore()
-                                    ? context.getString(R.string.chat_search_total, session.hits().size())
-                                    : context.getString(R.string.chat_search_progress, session.hits().size(), session.scanned()));
+                            var resources = context.getResources();
+                            int matches = session.hits().size();
+                            String total = resources.getQuantityString(R.plurals.chat_search_total, matches, matches);
+                            if (session.hasMore()) {
+                                int scanned = session.scanned();
+                                String scannedLabel = resources.getQuantityString(R.plurals.chat_search_scanned, scanned, scanned);
+                                b.searchStatus.setText(context.getString(R.string.chat_search_progress, total, scannedLabel));
+                            } else {
+                                b.searchStatus.setText(total);
+                            }
                             b.searchSubmitButton.setText(session.hasMore() ? R.string.chat_search_more : R.string.chat_search);
                         } else {
                             b.searchStatus.setTextColor(com.google.android.material.color.MaterialColors.getColor(
@@ -95,17 +104,20 @@ final class ChatSearchDialog {
         dialog.show();
     }
 
-    private static final class HitAdapter extends RecyclerView.Adapter<HitAdapter.Row> {
+    private static final class HitAdapter extends ListAdapter<ChatRepository.SearchHit, HitAdapter.Row> {
         private final java.util.function.Consumer<ChatRepository.SearchHit> onPick;
-        private List<ChatRepository.SearchHit> items = new ArrayList<>();
 
         HitAdapter(java.util.function.Consumer<ChatRepository.SearchHit> onPick) {
-            this.onPick = onPick;
-        }
+            super(new DiffUtil.ItemCallback<>() {
+                @Override public boolean areItemsTheSame(@NonNull ChatRepository.SearchHit oldItem, @NonNull ChatRepository.SearchHit newItem) {
+                    return oldItem.id().equals(newItem.id());
+                }
 
-        void submit(List<ChatRepository.SearchHit> next) {
-            items = new ArrayList<>(next);
-            notifyDataSetChanged();
+                @Override public boolean areContentsTheSame(@NonNull ChatRepository.SearchHit oldItem, @NonNull ChatRepository.SearchHit newItem) {
+                    return oldItem.equals(newItem);
+                }
+            });
+            this.onPick = onPick;
         }
 
         @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -114,7 +126,7 @@ final class ChatSearchDialog {
         }
 
         @Override public void onBindViewHolder(@NonNull Row holder, int position) {
-            var hit = items.get(position);
+            var hit = getItem(position);
             String text = hit.text() == null ? "" : hit.text();
             var span = new SpannableString(text);
             var range = ChatSearchSession.clampRange(text.length(), hit.start(), hit.end());
@@ -125,10 +137,6 @@ final class ChatSearchDialog {
             }
             holder.label.setText(span);
             holder.itemView.setOnClickListener(v -> onPick.accept(hit));
-        }
-
-        @Override public int getItemCount() {
-            return items.size();
         }
 
         static final class Row extends RecyclerView.ViewHolder {

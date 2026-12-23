@@ -1,10 +1,10 @@
 package vn.edu.lwd7071.androidfinalproject.ui.notification;
 
-import android.util.Log;
 import androidx.annotation.NonNull;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
+import timber.log.Timber;
 
 public final class ChatMessagingService extends FirebaseMessagingService {
     @Override public void onNewToken(@NonNull String token) {
@@ -19,7 +19,7 @@ public final class ChatMessagingService extends FirebaseMessagingService {
                     vn.edu.lwd7071.androidfinalproject.ui.call.CallNotifier.verifyGroup(
                             this, data.get("conversationId"), data.get("callId"));
                 } catch (Exception unavailable) {
-                    Log.d("ChatMessagingService", "Could not verify incoming group call");
+                    Timber.tag("ChatMessagingService").d("Could not verify incoming group call");
                 }
             }
             return;
@@ -42,7 +42,7 @@ public final class ChatMessagingService extends FirebaseMessagingService {
                                 this, callId, call.getString("kind"));
                     }
                 } catch (Exception unavailable) {
-                    Log.d("ChatMessagingService", "Could not verify incoming call");
+                    Timber.tag("ChatMessagingService").d("Could not verify incoming call");
                 }
             }
             return;
@@ -52,7 +52,7 @@ public final class ChatMessagingService extends FirebaseMessagingService {
         } catch (InterruptedException cancelled) {
             Thread.currentThread().interrupt();
         } catch (Exception unavailable) {
-            Log.d("ChatMessagingService", "Could not verify incoming message");
+            Timber.tag("ChatMessagingService").d("Could not verify incoming message");
         }
     }
 }

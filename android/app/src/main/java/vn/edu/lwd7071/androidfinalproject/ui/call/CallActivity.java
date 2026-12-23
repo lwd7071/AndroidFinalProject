@@ -265,7 +265,7 @@ public final class CallActivity extends AppCompatActivity {
         peerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         peerName.setGravity(Gravity.CENTER);
         peerName.setPadding(0, dp(9), 0, 0);
-        peerName.setText("Convo");
+        peerName.setText(R.string.app_name);
         header.addView(peerName);
         status = new TextView(this);
         status.setTextColor(getColor(R.color.call_text_secondary));

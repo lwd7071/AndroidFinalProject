@@ -10,7 +10,7 @@
     <string name="settings_security_section">ความปลอดภัย</string>
     <string name="settings_reset_password">ตั้งค่ารหัสผ่านใหม่</string>
     <string name="settings_reset_confirmation">Send a password reset link to %1$s?</string>
-    <string name="settings_reset_sending">กําลังส่งรหัสผ่านที่เชื่อมต่อใหม่...</string>
+    <string name="settings_reset_sending">กําลังส่งรหัสผ่านที่เชื่อมต่อใหม่…</string>
     <string name="settings_google_sign_in">คุณเซ็นสัญญากับกูเกิ้ล จัดการรหัสผ่านของคุณในบัญชีผู้ใช้ Google ของคุณ</string>
     <string name="settings_no_password">ป้ายบัญชีผู้ใช้นี้ ไม่มีรหัสผ่านConvo</string>
     <string name="settings_google_security">จัดการความปลอดภัยของบัญชีกูเกิ้ล</string>
@@ -94,7 +94,6 @@
     <string name="account_rollback">บัญชีถูกสร้างขึ้น แต่ประวัติไม่ได้ถูกบันทึกไว้ เข้าสู่ระบบการตั้งค่าเสร็จสิ้น</string>
     <string name="account_error">มีบางอย่างผิดปกติ กรุณาลองอีกครั้ง</string>
     <string name="account_done">บันทึกแล้ว</string>
-    <string name="account_profile_info">%1$s\n%2$s\n%3$s</string>
     <string name="account_contact_info">%1$s\n%2$s</string>
     <string name="account_google">ทําต่อด้วยกูเกิ้ล</string>
     <string name="account_google_configuration">ส่วนขยาย Google ไม่ได้รับการปรับแต่งสําหรับการสร้างนี้</string>
