@@ -24,6 +24,14 @@ Build APK debug từ `dev` tại `87bef4e` và chạy luân phiên trên hai AVD
 - **Xác minh VIDEO B → A** Room trên máy B đã ghi `SENT`. Bước kiểm tra tự động phía nhận bị ngắt do tiến trình Android thoát khi AVD A vừa khởi động lại. Đọc trực tiếp cơ sở dữ liệu Room trên máy A sau khi đồng bộ và xác nhận cùng `clientId` có trạng thái `SENT`, có thời điểm tạo từ máy chủ và thời lượng `2417` ms. Đối chiếu đúng một bản ghi Firestore cho ID đó và tải trực tiếp tài nguyên Cloudinary tương ứng để so từng byte với tệp video tổng hợp gốc. Hai tệp khớp đủ `28061` byte.
 - Đã tắt AVD và xóa tài khoản Auth tổng hợp của lượt nghiệm thu lại. Bản ghi hội thoại và tài nguyên media tổng hợp còn trên môi trường test để đối chiếu.
 
+## 2026-12-14 — Nghiệm thu DIRECT, GROUP và FCM trên `dev`
+
+- **Bản kiểm thử** Build `:app:assembleDebug` thành công từ `dev` tại `bd9e84263508a9d4f3d532986502168c572b08d7`. APK đã cài trên máy A `Medium_Phone_API_37.0` và máy B `Convo_Test_B` có cùng SHA-256. Cả hai là AVD Google Play API 37. [Commit `bd9e842`](https://github.com/lwd7071/AndroidFinalProject/commit/bd9e84263508a9d4f3d532986502168c572b08d7)
+- **Môi trường** Gửi tin từ ứng dụng qua HTTPS trên Vercel. Firebase Auth, Firestore và FCM dùng dự án test `android-final-project-211ad`. [Endpoint Vercel](https://convo-api-delta.vercel.app) · [Firebase test](https://console.firebase.google.com/project/android-final-project-211ad/overview)
+- **DIRECT A → B — Đạt** A gửi tin từ giao diện chat 1-1. Firestore ghi đúng một tin với `clientId` `32e673e1-fd7a-4378-b424-78b7976ee50e`. Tiến trình Convo trên B đã dừng trước khi gửi. B nhận FCM với đúng `clientId`, bấm thông báo mở đúng cuộc trò chuyện và hiển thị tin. `lastDeliveredIds` và `lastReadIds` của B cùng trỏ đến tin này.
+- **GROUP B → A — Đạt** B gửi tin từ giao diện chat nhóm thử. Firestore ghi đúng một tin với `clientId` `c6e023bc-7f29-4861-865c-15d6acdf0e71`. Tiến trình Convo trên A đã dừng trước khi gửi. A nhận FCM với đúng `clientId`, bấm thông báo mở đúng nhóm và hiển thị tin. `lastDeliveredIds` và `lastReadIds` của A cùng trỏ đến tin này.
+- **Dọn dữ liệu thử** Đã đăng xuất hai AVD, xóa ba tài khoản Firebase Auth tổng hợp và dọn đăng ký FCM cùng danh bạ của các tài khoản đó. Hồ sơ và hội thoại thử còn trong Firestore.
+
 ## 2026-12-14 — Phase 3 — Thư viện Android và kiểm thử outbox ảnh/tệp
 
 - **Trạng thái** Đã merge vào `dev` tại `23a1d18`. Nhánh `feat/tv1-phase3-media-outbox` bắt đầu từ `dev` tại `d595c55`. [PR #31](https://github.com/lwd7071/AndroidFinalProject/pull/31)
