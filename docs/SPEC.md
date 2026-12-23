@@ -585,7 +585,13 @@ Sử dụng **JUnit 4 + Mockito + `InstantTaskExecutorRule` + `FakeRepository`**
 
 ### 11.4 Gọi trong Convo 1–1
 
-Chat trực tiếp và hồ sơ liên hệ mở lựa chọn gọi thoại hoặc video trong ứng dụng. API xác thực tạo, nhận, từ chối và kết thúc cuộc gọi; Firestore chỉ cho hai UID tham gia đọc cuộc gọi và gửi tín hiệu WebRTC của chính mình. FCM ưu tiên cao báo cuộc gọi đến, thông báo Android có Nhận/Từ chối và giao diện toàn màn hình khi thiết bị cho phép. Cuộc gọi đang hoạt động giữ foreground service cho mic/camera. Relay qua Metered TURN hoặc coturn do API cấp, không lưu khóa nhà cung cấp trong APK. Bản đầu chỉ hỗ trợ một cuộc gọi 1–1 tại một thời điểm; cần nghiệm thu trên hai thiết bị và hai mạng khác nhau trước khi phát hành.
+Chat trực tiếp và hồ sơ liên hệ mở lựa chọn gọi thoại hoặc video trong ứng dụng. API xác thực tạo, nhận, từ chối và kết thúc cuộc gọi; Firestore chỉ cho hai UID tham gia đọc cuộc gọi và gửi tín hiệu WebRTC của chính mình. FCM ưu tiên cao báo cuộc gọi đến, thông báo Android có Nhận/Từ chối và giao diện toàn màn hình khi thiết bị cho phép. Cuộc gọi đang hoạt động giữ foreground service cho mic/camera. Relay qua Metered TURN hoặc coturn do API cấp, không lưu khóa nhà cung cấp trong APK. Mỗi tài khoản chỉ tham gia một cuộc gọi tại một thời điểm. Sau lần kết nối đầu tiên, thời hạn chờ trả lời được hủy và việc nối lại dùng thời hạn riêng.
+
+### 11.5 Gọi video nhóm và chất lượng video theo mạng
+
+Thành viên có thể mở cuộc gọi từ chat nhóm, nhận lời mời hoặc tham gia cuộc gọi đang diễn ra. Phòng LiveKit Cloud có tối đa 8 người, tính cả người gọi. Khi có yêu cầu xóa hoặc rời nhóm, backend dừng cấp token và thu hồi quyền truy cập phòng trước khi hoàn tất thay đổi thành viên. Nếu LiveKit tạm lỗi, người dùng có thể thử lại thao tác trong thông tin nhóm.
+
+Gọi nhóm tự điều chỉnh lớp video nhận. Gọi 1–1 tự điều chỉnh độ phân giải và tốc độ khung hình gửi theo thống kê WebRTC. Cả hai có thể ưu tiên âm thanh khi mạng yếu và tự khôi phục video khi mạng ổn định. Nghiệm thu với phòng đủ 8 người, xoay dọc/ngang và chuyển Wi-Fi sang 4G trên cả gọi nhóm lẫn 1–1.
 
 ## 12. Checklist Nghiệm thu & Đóng gói Nộp bài (`.zip`)
 

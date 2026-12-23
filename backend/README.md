@@ -144,3 +144,11 @@ Cron `GET /api/wallpaper-cleanup` (xác thực `Authorization: Bearer <CRON_SECR
 # Calls API
 
 `POST /api/calls` creates, answers, declines and ends one-to-one calls, and provides TURN ICE servers. Vercel rewrites this path to the existing `/api/messages` function to stay within the Hobby function limit. For Metered, configure `METERED_DOMAIN` (for example `example.metered.live`) and `METERED_TURN_API_KEY` on Vercel. The API key belongs to a TURN credential created in the Metered dashboard and must remain in server environment variables. To rotate credentials automatically, also set `METERED_SECRET_KEY`; the API creates the next credential ahead of expiry and waits two minutes for propagation. The client receives only TURN ICE URLs, username and password. For a self-hosted coturn server, configure `TURN_URL` and `TURN_SECRET` instead.
+
+### Gọi video nhóm với LiveKit Cloud
+
+1. Đặt `LIVEKIT_URL` (địa chỉ `wss://`), `LIVEKIT_API_KEY` và `LIVEKIT_API_SECRET` từ cùng dự án LiveKit Cloud vào môi trường backend thử nghiệm trên Vercel, rồi triển khai lại. Giữ khóa ở backend. Android nhận token 60 giây cho đúng phòng và UID.
+2. Trỏ `MESSAGE_API_BASE_URL` đến backend thử nghiệm và build với `./gradlew :app:assembleDebug -PgroupVideoCalls=true`.
+3. Dùng 8 tài khoản trong cùng nhóm để kiểm tra giới hạn phòng, rời và tham gia lại. Thử chuyển Wi-Fi sang 4G khi đang gọi nhóm và 1–1. Khi xóa một thành viên đang gọi, xác nhận thiết bị đó ngắt kết nối và những người còn lại vẫn gọi được.
+
+Nếu LiveKit tạm lỗi, API trả `503 TEMPORARY_UNAVAILABLE` và giữ thành viên trong nhóm để thao tác xóa hoặc rời nhóm vẫn có thể thử lại. Xem [hợp đồng cuộc gọi](../docs/CONTRACTS.md#7-cuộc-gọi).
