@@ -41,6 +41,7 @@ public final class ConversationInfoFragment extends Fragment {
     public static final String RESULT_ACTION = "action";
     public static final String RESULT_MESSAGE_ID = "messageId";
     public static final String ACTION_SEARCH = "search";
+    public static final String ACTION_SUMMARY = "summary";
     public static final String ACTION_JUMP = "jump";
 
     private FragmentConversationInfoBinding binding;
@@ -102,6 +103,7 @@ public final class ConversationInfoFragment extends Fragment {
         binding.rowMute.setOnClickListener(v -> showMuteDialog());
         binding.rowPinned.setOnClickListener(v -> showPinnedDialog());
         binding.rowPoll.setOnClickListener(v -> openPollDialog());
+        binding.rowSummary.setOnClickListener(v -> returnWithAction(ACTION_SUMMARY, null));
         binding.rowGroupManage.setOnClickListener(v -> openGroupManage());
         binding.rowArchive.setOnClickListener(v -> toggleArchive());
         binding.rowHideHistory.setOnClickListener(v -> confirmHideHistory());
@@ -137,6 +139,7 @@ public final class ConversationInfoFragment extends Fragment {
 
         // Nhóm & bình chọn.
         binding.rowPoll.setVisibility(isGroup ? View.VISIBLE : View.GONE);
+        binding.rowSummary.setVisibility(isGroup && room.isRemoteCreated() ? View.VISIBLE : View.GONE);
         binding.sectionGroupLabel.setVisibility(isGroup ? View.VISIBLE : View.GONE);
         binding.sectionGroupCard.setVisibility(isGroup ? View.VISIBLE : View.GONE);
 

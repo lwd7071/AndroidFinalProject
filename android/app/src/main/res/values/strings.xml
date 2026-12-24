@@ -136,6 +136,25 @@
     <string name="chat_read">Read</string>
     <string name="chat_read_count">Read by %1$d of %2$d</string>
     <string name="chat_search">Search messages</string>
+    <string name="chat_summary_title">Summarize unread messages</string>
+    <string name="chat_summary_disclosure">Convo sends the unread text needed for this summary to Groq, an external AI service. The summary is visible only to you.</string>
+    <string name="chat_summary_continue">Summarize with AI</string>
+    <string name="chat_summary_loading">Summarizing unread messages…</string>
+    <string name="chat_summary_empty">There are no unread text messages to summarize.</string>
+    <string name="chat_summary_empty_limited">No unread text messages were found within the scan limit.</string>
+    <string name="chat_summary_unavailable">The summary is unavailable. Try again later.</string>
+    <string name="chat_summary_offline">Connect to the internet to summarize unread messages.</string>
+    <string name="chat_summary_rate_limited">Too many summary requests. Try again in a minute.</string>
+    <string name="chat_summary_changed">The messages changed while preparing the summary. Reopen the group to try again.</string>
+    <string name="chat_summary_no_details">AI found no details to summarize with a source message.</string>
+    <string name="chat_summary_highlight">Key point</string>
+    <string name="chat_summary_decision">Decision</string>
+    <string name="chat_summary_action">Action item</string>
+    <string name="chat_summary_line">%1$s · %2$s</string>
+    <plurals name="chat_summary_limited">
+        <item quantity="one">Partial summary of the latest %d eligible message in this unread range.</item>
+        <item quantity="other">Partial summary of the latest %d eligible messages in this unread range.</item>
+    </plurals>
     <string name="chat_search_cached">Search this device</string>
     <string name="chat_search_progress">%1$s · %2$s</string>
     <plurals name="chat_search_scanned">

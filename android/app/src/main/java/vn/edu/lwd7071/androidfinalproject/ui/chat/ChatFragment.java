@@ -27,6 +27,7 @@ import vn.edu.lwd7071.androidfinalproject.BuildConfig;
 import vn.edu.lwd7071.androidfinalproject.ChatApplication;
 import vn.edu.lwd7071.androidfinalproject.R;
 import vn.edu.lwd7071.androidfinalproject.core.ApiResult;
+import vn.edu.lwd7071.androidfinalproject.data.local.dao.ConversationDao.GroupSummaryRange;
 import vn.edu.lwd7071.androidfinalproject.databinding.FragmentChatBinding;
 
 public final class ChatFragment extends Fragment {
@@ -50,6 +51,8 @@ public final class ChatFragment extends Fragment {
     private boolean capturedReadMarker;
     private String firstUnread;
     private vn.edu.lwd7071.androidfinalproject.data.remote.ChatRemote.Position openedAt;
+    private GroupSummaryRange summaryRange;
+    private ChatSummaryDialog summaryDialog;
     private final android.os.Handler typingHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.Set<String> selected = new java.util.LinkedHashSet<>();
     private java.util.List<vn.edu.lwd7071.androidfinalproject.data.local.entity.MessageEntity> pinned =
@@ -500,6 +503,10 @@ public final class ChatFragment extends Fragment {
 
     @Override public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         if (savedInstanceState != null) {
+            if (savedInstanceState.getBoolean("capturedSummaryRange")) {
+                summaryRange = new GroupSummaryRange(
+                        savedInstanceState.getString("summaryAfter"), savedInstanceState.getString("summaryThrough"));
+            }
             attachmentToSave = savedInstanceState.getString("attachmentToSave");
             String name = savedInstanceState.getString("cameraPhoto");
             if (name != null) cameraPhoto = new java.io.File(
@@ -545,12 +552,15 @@ public final class ChatFragment extends Fragment {
                 updateToolbarActions(false, BuildConfig.DEMO_INBOX && id.startsWith("demo-group"));
             }
         }
-        getParentFragmentManager().setFragmentResultListener(
+        var detailsManager = embedded ? requireParentFragment().getParentFragmentManager() : getParentFragmentManager();
+        detailsManager.setFragmentResultListener(
                 ConversationInfoFragment.RESULT_KEY, getViewLifecycleOwner(), (key, bundle) -> {
                     if (binding == null) return;
                     String action = bundle.getString(ConversationInfoFragment.RESULT_ACTION);
                     if (ConversationInfoFragment.ACTION_SEARCH.equals(action)) {
                         ChatSearchDialog.show(this, id);
+                    } else if (ConversationInfoFragment.ACTION_SUMMARY.equals(action)) {
+                        showUnreadSummary();
                     } else if (ConversationInfoFragment.ACTION_JUMP.equals(action)) {
                         String messageId = bundle.getString(ConversationInfoFragment.RESULT_MESSAGE_ID);
                         if (messageId != null && model != null) model.jumpTo(messageId);
@@ -600,6 +610,9 @@ public final class ChatFragment extends Fragment {
                                 }).show());
         var repository = model.repository();
         if (repository != null && repository.canDeliver()) {
+            repository.observeGroupSummaryRange(id).observe(getViewLifecycleOwner(), range -> {
+                if (summaryRange == null && range != null) summaryRange = range;
+            });
             repository.observePreference(id).observe(getViewLifecycleOwner(), value -> preference = value);
             repository.observeSyncState(id).observe(getViewLifecycleOwner(), state -> {
                 if (capturedReadMarker || state == null) return;
@@ -893,6 +906,19 @@ public final class ChatFragment extends Fragment {
                 .setNegativeButton(android.R.string.cancel, null).show();
     }
 
+    private void showUnreadSummary() {
+        if (summaryRange == null) {
+            attachmentFeedback(R.string.chat_summary_unavailable);
+            return;
+        }
+        if (summaryRange.throughId() == null || summaryRange.throughId().equals(summaryRange.afterId())) {
+            attachmentFeedback(R.string.chat_summary_empty);
+            return;
+        }
+        if (summaryDialog == null) summaryDialog = new ChatSummaryDialog(this);
+        summaryDialog.show(summaryRange.afterId(), summaryRange.throughId());
+    }
+
     private void refreshTyping() {
         if (binding == null) return;
         if (room == null || !room.isRemoteCreated()) {
@@ -1050,6 +1076,11 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onSaveInstanceState(@NonNull Bundle outState) {
+        if (summaryRange != null) {
+            outState.putBoolean("capturedSummaryRange", true);
+            outState.putString("summaryAfter", summaryRange.afterId());
+            outState.putString("summaryThrough", summaryRange.throughId());
+        }
         outState.putString("attachmentToSave", attachmentToSave);
         if (cameraPhoto != null) outState.putString("cameraPhoto", cameraPhoto.getName());
         if (binding != null && restoreAnchor == null
@@ -1139,6 +1170,8 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onDestroyView() {
+        if (summaryDialog != null) summaryDialog.close();
+        summaryDialog = null;
         cancelLocationRequest();
         clearPresence();
         if (toolbar != null) {

@@ -117,6 +117,15 @@ public interface ConversationDao {
     @Query("SELECT * FROM chat_sync_state WHERE conversationId = :id")
     LiveData<ChatSyncState> observeSyncState(String id);
 
+    record GroupSummaryRange(String afterId, String throughId) {}
+
+    @Query("""
+            SELECT s.lastReadClientId AS afterId, c.lastMessageId AS throughId
+            FROM conversations c JOIN chat_sync_state s ON s.conversationId = c.id
+            WHERE c.id = :id AND c.type = 'GROUP' AND c.isRemoteCreated = 1
+            """)
+    LiveData<GroupSummaryRange> observeGroupSummaryRange(String id);
+
     @Upsert
     void upsertSyncState(ChatSyncState state);
 
