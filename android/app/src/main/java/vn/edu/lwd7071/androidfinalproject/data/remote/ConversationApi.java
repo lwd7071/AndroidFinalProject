@@ -99,17 +99,13 @@ public final class ConversationApi {
     }
 
     public JSONObject post(JSONObject body, FirebaseUser account) throws Exception {
-        return post(body, account, 15_000);
-    }
-
-    public JSONObject post(JSONObject body, FirebaseUser account, int readTimeoutMs) throws Exception {
         String token = token(account);
         HttpURLConnection connection = (HttpURLConnection) endpoint.openConnection();
         try {
             connection.setRequestMethod("POST");
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(10_000);
-            connection.setReadTimeout(readTimeoutMs);
+            connection.setReadTimeout(15_000);
             connection.setDoOutput(true);
             connection.setRequestProperty("Authorization", "Bearer " + token);
             connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");

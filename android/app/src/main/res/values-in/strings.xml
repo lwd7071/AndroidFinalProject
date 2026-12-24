@@ -132,24 +132,6 @@
     <string name="chat_read">Baca</string>
     <string name="chat_read_count">Dibaca oleh %1$d dari %2$d</string>
     <string name="chat_search">Cari pesan</string>
-    <string name="chat_summary_title">Ringkas pesan belum dibaca</string>
-    <string name="chat_summary_disclosure">Convo mengirim teks belum dibaca yang diperlukan ke Groq, layanan AI eksternal. Hanya Anda yang dapat melihat ringkasannya.</string>
-    <string name="chat_summary_continue">Ringkas dengan AI</string>
-    <string name="chat_summary_loading">Meringkas pesan yang belum dibaca…</string>
-    <string name="chat_summary_empty">Tidak ada pesan teks belum dibaca yang dapat diringkas.</string>
-    <string name="chat_summary_empty_limited">Tidak ada pesan teks belum dibaca dalam cakupan pemindaian.</string>
-    <string name="chat_summary_unavailable">Ringkasan tidak tersedia. Coba lagi nanti.</string>
-    <string name="chat_summary_offline">Hubungkan ke internet untuk meringkas pesan yang belum dibaca.</string>
-    <string name="chat_summary_rate_limited">Terlalu banyak permintaan ringkasan. Coba lagi dalam satu menit.</string>
-    <string name="chat_summary_changed">Pesan berubah saat ringkasan disiapkan. Buka kembali grup untuk mencoba lagi.</string>
-    <string name="chat_summary_no_details">Tidak ada poin yang dapat diringkas dengan merujuk ke pesan asli.</string>
-    <string name="chat_summary_highlight">Poin utama</string>
-    <string name="chat_summary_decision">Keputusan</string>
-    <string name="chat_summary_action">Tindak lanjut</string>
-    <string name="chat_summary_line">%1$s · %2$s</string>
-    <plurals name="chat_summary_limited">
-        <item quantity="other">Ringkasan ini hanya mencakup %d pesan terbaru yang memenuhi syarat dalam rentang belum dibaca.</item>
-    </plurals>
     <string name="chat_search_cached">Cari di perangkat ini</string>
     <string name="chat_search_progress">%1$s · %2$s</string>
     <plurals name="chat_search_scanned">

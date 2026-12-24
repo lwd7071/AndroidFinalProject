@@ -134,24 +134,6 @@
     <string name="chat_read">Đã đọc</string>
     <string name="chat_read_count">%1$d/%2$d người đã đọc</string>
     <string name="chat_search">Tìm tin nhắn</string>
-    <string name="chat_summary_title">Tóm tắt tin chưa đọc</string>
-    <string name="chat_summary_disclosure">Convo gửi phần văn bản chưa đọc cần tóm tắt tới Groq, một dịch vụ AI bên ngoài. Chỉ mình bạn thấy bản tóm tắt.</string>
-    <string name="chat_summary_continue">Tóm tắt bằng AI</string>
-    <string name="chat_summary_loading">Đang tóm tắt tin chưa đọc…</string>
-    <string name="chat_summary_empty">Không có tin nhắn văn bản chưa đọc để tóm tắt.</string>
-    <string name="chat_summary_empty_limited">Không tìm thấy tin văn bản chưa đọc trong phạm vi đã kiểm tra.</string>
-    <string name="chat_summary_unavailable">Chưa thể tóm tắt. Hãy thử lại sau.</string>
-    <string name="chat_summary_offline">Hãy kết nối mạng để tóm tắt tin chưa đọc.</string>
-    <string name="chat_summary_rate_limited">Có quá nhiều yêu cầu tóm tắt. Hãy thử lại sau một phút.</string>
-    <string name="chat_summary_changed">Tin nhắn đã thay đổi trong lúc chuẩn bị bản tóm tắt. Hãy mở lại nhóm để thử lại.</string>
-    <string name="chat_summary_no_details">AI chưa tìm được ý nào có tin nhắn gốc để dẫn lại.</string>
-    <string name="chat_summary_highlight">Ý chính</string>
-    <string name="chat_summary_decision">Việc đã chốt</string>
-    <string name="chat_summary_action">Việc cần làm</string>
-    <string name="chat_summary_line">%1$s · %2$s</string>
-    <plurals name="chat_summary_limited">
-        <item quantity="other">Bản tóm tắt chỉ bao gồm %d tin phù hợp gần nhất trong đoạn chưa đọc.</item>
-    </plurals>
     <string name="chat_search_cached">Tìm trên thiết bị này</string>
     <string name="chat_search_progress">%1$s · %2$s</string>
     <plurals name="chat_search_scanned">

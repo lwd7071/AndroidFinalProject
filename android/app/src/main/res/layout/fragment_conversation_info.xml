@@ -269,16 +269,6 @@
                     android:text="@string/poll_create"
                     android:visibility="gone"
                     app:icon="@drawable/ic_chat_poll" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/row_summary"
-                    style="@style/Widget.Chat.SettingsRow"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="@dimen/touch_target_min"
-                    android:text="@string/chat_summary_title"
-                    android:visibility="gone"
-                    app:icon="@drawable/ic_chat_info" />
             </LinearLayout>
 
             <!-- Nhóm 2: Nhóm & thành viên (chỉ hiện với chat nhóm) -->

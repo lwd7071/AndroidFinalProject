@@ -27,10 +27,7 @@ npm test
 | Media chat, ảnh đại diện và ảnh nền | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
 | Lịch dọn ảnh nền | `CRON_SECRET` |
 | Đăng nhập bằng username | `FIREBASE_WEB_API_KEY` của cùng dự án Firebase |
-| Tóm tắt tin chưa đọc | `GROQ_API_KEY` trên Vercel. Có thể đặt `GROQ_SUMMARY_MODEL` để đổi model mặc định `openai/gpt-oss-20b`. |
 | Gọi qua TURN | Xem [Calls API](#calls-api) |
-
-`POST /api/chat-summary` chia sẻ function với `/api/message-search`. Sau khi đặt key Groq, triển khai lại backend. Endpoint chỉ gửi văn bản phù hợp tới Groq khi thành viên nhóm yêu cầu, tối đa 50 tin và 12.000 byte văn bản mỗi lần.
 
 Deploy Firestore Rules và indexes tương ứng vào cùng dự án Firebase. Android dùng origin HTTPS của deployment trong `MESSAGE_API_BASE_URL`.
 

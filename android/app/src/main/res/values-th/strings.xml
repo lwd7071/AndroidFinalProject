@@ -132,24 +132,6 @@
     <string name="chat_read">อ่านแล้ว</string>
     <string name="chat_read_count">Read by %1$d of %2$d</string>
     <string name="chat_search">ค้นหาข้อความ</string>
-    <string name="chat_summary_title">สรุปข้อความที่ยังไม่ได้อ่าน</string>
-    <string name="chat_summary_disclosure">Convo จะส่งข้อความที่ยังไม่ได้อ่านเฉพาะส่วนที่จำเป็นไปยัง Groq ซึ่งเป็นบริการ AI ภายนอก มีเพียงคุณที่เห็นสรุปนี้</string>
-    <string name="chat_summary_continue">สรุปด้วย AI</string>
-    <string name="chat_summary_loading">กำลังสรุปข้อความที่ยังไม่ได้อ่าน…</string>
-    <string name="chat_summary_empty">ไม่มีข้อความที่ยังไม่ได้อ่านสำหรับสรุป</string>
-    <string name="chat_summary_empty_limited">ไม่พบข้อความที่ยังไม่ได้อ่านในช่วงที่ตรวจสอบ</string>
-    <string name="chat_summary_unavailable">ไม่สามารถสรุปได้ โปรดลองอีกครั้งในภายหลัง</string>
-    <string name="chat_summary_offline">เชื่อมต่ออินเทอร์เน็ตเพื่อสรุปข้อความที่ยังไม่ได้อ่าน</string>
-    <string name="chat_summary_rate_limited">ส่งคำขอสรุปมากเกินไป โปรดลองอีกครั้งในหนึ่งนาที</string>
-    <string name="chat_summary_changed">ข้อความเปลี่ยนไประหว่างจัดทำสรุป โปรดเปิดกลุ่มใหม่แล้วลองอีกครั้ง</string>
-    <string name="chat_summary_no_details">ไม่พบประเด็นที่สามารถอ้างอิงข้อความต้นฉบับได้</string>
-    <string name="chat_summary_highlight">ประเด็นสำคัญ</string>
-    <string name="chat_summary_decision">ข้อสรุป</string>
-    <string name="chat_summary_action">สิ่งที่ต้องทำ</string>
-    <string name="chat_summary_line">%1$s · %2$s</string>
-    <plurals name="chat_summary_limited">
-        <item quantity="other">สรุปเฉพาะ %d ข้อความล่าสุดที่เข้าเกณฑ์ในช่วงที่ยังไม่ได้อ่าน</item>
-    </plurals>
     <string name="chat_search_cached">ค้นหาอุปกรณ์นี้</string>
     <string name="chat_search_progress">%1$s · %2$s</string>
     <plurals name="chat_search_scanned">

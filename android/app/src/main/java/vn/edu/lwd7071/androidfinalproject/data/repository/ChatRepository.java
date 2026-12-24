@@ -28,7 +28,6 @@ import vn.edu.lwd7071.androidfinalproject.core.AppExecutors;
 import vn.edu.lwd7071.androidfinalproject.core.NetworkMonitor;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatAttachmentFile;
 import vn.edu.lwd7071.androidfinalproject.data.local.ChatDatabase;
-import vn.edu.lwd7071.androidfinalproject.data.local.dao.ConversationDao.GroupSummaryRange;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ChatSyncState;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.ConversationEntity;
 import vn.edu.lwd7071.androidfinalproject.data.local.entity.MessageEntity;
@@ -234,11 +233,6 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
         return Transformations.map(db.conversations().observeSyncState(id), row -> current(owner) ? row : null);
     }
 
-    public LiveData<GroupSummaryRange> observeGroupSummaryRange(String id) {
-        Session owner = session;
-        return Transformations.map(db.conversations().observeGroupSummaryRange(id), row -> current(owner) ? row : null);
-    }
-
     public LiveData<List<MessageEntity>> observePinned(String id) {
         Session owner = session;
         return Transformations.map(db.messages().pinned(id), rows ->
@@ -259,47 +253,6 @@ public final class ChatRepository implements ConversationRepository, MessageRepo
 
     public record SearchHit(String id, String text, int start, int end) {}
     public record SearchPage(List<SearchHit> matches, int scanned, String after) {}
-
-    public record SummaryItem(String text, String messageId) {}
-    public record UnreadSummary(List<SummaryItem> highlights, List<SummaryItem> decisions,
-            List<SummaryItem> actionItems, int messageCount, boolean truncated) {}
-
-    public void summarizeUnread(String id, String after, String through,
-            ResultCallback<UnreadSummary> callback) {
-        Session owner = session;
-        network.execute(() -> {
-            if (!current(owner)) { reply(callback, failure("SESSION_CHANGED")); return; }
-            try {
-                var body = new org.json.JSONObject().put("id", id).put("after", after)
-                        .put("through", through).put("language", "vi");
-                var server = new ConversationApi(auth,
-                        vn.edu.lwd7071.androidfinalproject.BuildConfig.MESSAGE_API_BASE_URL,
-                        vn.edu.lwd7071.androidfinalproject.BuildConfig.PHASE2_LOCAL_API, "chat-summary");
-                var result = server.post(body, owner.user(), 25_000);
-                replyFor(owner, callback, new ApiResult.Success<>(new UnreadSummary(
-                        summaryItems(result, "highlights"), summaryItems(result, "decisions"),
-                        summaryItems(result, "actionItems"), result.getInt("messageCount"),
-                        result.getBoolean("truncated"))));
-            } catch (Exception error) {
-                if (error instanceof InterruptedException) Thread.currentThread().interrupt();
-                String code = "SUMMARY_RATE_LIMITED".equals(error.getMessage()) ? "SUMMARY_RATE_LIMITED"
-                        : "SUMMARY_RANGE_EXPIRED".equals(error.getMessage()) ? "SUMMARY_RANGE_EXPIRED" : "UNAVAILABLE";
-                replyFor(owner, callback, failure(code));
-            }
-        });
-    }
-
-    private static List<SummaryItem> summaryItems(org.json.JSONObject result, String section)
-            throws org.json.JSONException {
-        var items = result.optJSONArray(section);
-        if (items == null) return java.util.Collections.emptyList();
-        var values = new ArrayList<SummaryItem>(items.length());
-        for (int i = 0; i < items.length(); i++) {
-            var item = items.getJSONObject(i);
-            values.add(new SummaryItem(item.getString("text"), item.getString("messageId")));
-        }
-        return values;
-    }
 
     public void searchMessages(String id, String query, String after, boolean cached,
             ResultCallback<SearchPage> callback) {

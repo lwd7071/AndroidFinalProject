@@ -132,24 +132,6 @@
     <string name="chat_read">既読</string>
     <string name="chat_read_count">読む %1$d の %2$d</string>
     <string name="chat_search">メッセージの検索</string>
-    <string name="chat_summary_title">未読メッセージを要約</string>
-    <string name="chat_summary_disclosure">Convoは要約に必要な未読テキストを外部AIサービスのGroqに送信します。要約は自分だけに表示されます。</string>
-    <string name="chat_summary_continue">AIで要約する</string>
-    <string name="chat_summary_loading">未読メッセージを要約しています…</string>
-    <string name="chat_summary_empty">要約できる未読のテキストメッセージはありません。</string>
-    <string name="chat_summary_empty_limited">検索範囲内に未読のテキストメッセージが見つかりませんでした。</string>
-    <string name="chat_summary_unavailable">要約できませんでした。時間をおいてお試しください。</string>
-    <string name="chat_summary_offline">インターネットに接続してから要約してください。</string>
-    <string name="chat_summary_rate_limited">要約のリクエストが多すぎます。1分後にお試しください。</string>
-    <string name="chat_summary_changed">要約の準備中にメッセージが変更されました。グループを開き直してお試しください。</string>
-    <string name="chat_summary_no_details">元のメッセージを示せる要点が見つかりませんでした。</string>
-    <string name="chat_summary_highlight">要点</string>
-    <string name="chat_summary_decision">決定事項</string>
-    <string name="chat_summary_action">対応事項</string>
-    <string name="chat_summary_line">%1$s：%2$s</string>
-    <plurals name="chat_summary_limited">
-        <item quantity="other">未読の対象メッセージのうち、最新の%d件を要約しました。</item>
-    </plurals>
     <string name="chat_search_cached">このデバイスを検索</string>
     <string name="chat_search_progress">%1$s · %2$s</string>
     <plurals name="chat_search_scanned">
