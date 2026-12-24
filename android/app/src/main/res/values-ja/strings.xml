@@ -231,10 +231,12 @@
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s %2$s</string>
     <string name="chat_microphone_permission_denied">音声メッセージを録音するには、マイクへのアクセスを許可してください。</string>
+    <string name="chat_location_precise">正確な位置</string>
+    <string name="chat_location_permission_prompt">このメッセージのために位置情報を取得しますか？おおよその位置と正確な位置を選べます。送信前に確認できます。</string>
     <string name="chat_location_permission_denied">おおよその位置情報へのアクセスを許可して、位置情報を共有してください。</string>
-    <string name="chat_location_unavailable">現在地を取得できませんでした。位置情報の設定を確認して、もう一度お試しください。</string>
-    <string name="chat_location_locating">おおよその現在地を取得しています…</string>
-    <string name="chat_location_confirm">おおよその場所を送信しますか?</string>
+    <string name="chat_location_unavailable">現在地を取得できませんでした。窓の近くや屋外で再試行してください。位置情報の画面で正確な位置を選ぶこともできます。</string>
+    <string name="chat_location_locating">現在地を取得しています…</string>
+    <string name="chat_location_confirm">この場所を送信しますか？</string>
     <string name="chat_camera_unavailable">カメラを開けませんでした。</string>
     <string name="chat_recording_error">録画を開始できませんでした。もう一度お試しください。</string>
     <string name="chat_recording_too_short">少なくとも1秒のレコードを録音し、もう一度試してください。</string>

@@ -62,7 +62,7 @@ public final class ChatFragment extends Fragment {
     private androidx.recyclerview.widget.ItemTouchHelper swipeHelper;
     private java.io.File cameraPhoto;
     private ChatVoiceRecording voiceRecording;
-    private androidx.core.os.CancellationSignal locationRequest;
+    private ChatLocationLookup locationRequest;
     private final androidx.activity.result.ActivityResultLauncher<Uri> camera =
             registerForActivityResult(new ActivityResultContracts.TakePicture(), saved -> {
                 var file = cameraPhoto;
@@ -87,6 +87,12 @@ public final class ChatFragment extends Fragment {
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 if (binding == null) return;
                 if (granted) findLocation();
+                else attachmentFeedback(R.string.chat_location_permission_denied);
+            });
+    private final androidx.activity.result.ActivityResultLauncher<String[]> preciseLocationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), permissions -> {
+                if (binding == null) return;
+                if (hasLocationPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)) findLocation();
                 else attachmentFeedback(R.string.chat_location_permission_denied);
             });
     private final androidx.activity.result.ActivityResultLauncher<String> attachmentDestination =
@@ -173,50 +179,64 @@ public final class ChatFragment extends Fragment {
         }, this::attachmentFeedback);
     }
 
-    @android.annotation.SuppressLint("MissingPermission")
+    private void confirmLocationAccess() {
+        if (locationRequest != null) return;
+        var prompt = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.chat_attach_location)
+                .setMessage(R.string.chat_location_permission_prompt)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.permission_action_continue, (dialog, which) -> {
+                    if (binding == null) return;
+                    String permission = android.Manifest.permission.ACCESS_COARSE_LOCATION;
+                    if (hasLocationPermission(permission)) findLocation();
+                    else locationPermission.launch(permission);
+                });
+        if (!hasLocationPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
+            prompt.setNeutralButton(R.string.chat_location_precise, (dialog, which) -> {
+                if (binding == null) return;
+                preciseLocationPermission.launch(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION});
+            });
+        }
+        prompt.show();
+    }
+
+    private boolean hasLocationPermission(String permission) {
+        return androidx.core.content.ContextCompat.checkSelfPermission(requireContext(), permission)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     private void findLocation() {
         if (locationRequest != null) return;
-        var context = requireContext();
-        var service = context.getSystemService(android.location.LocationManager.class);
-        String provider = service.isProviderEnabled("fused") ? "fused"
-                : android.location.LocationManager.NETWORK_PROVIDER;
-        if (!service.isProviderEnabled(provider)) {
-            attachmentFeedback(R.string.chat_location_unavailable);
-            return;
-        }
-        var request = new androidx.core.os.CancellationSignal();
-        locationRequest = request;
-        var timeout = (Runnable) () -> {
-            if (locationRequest != request) return;
-            locationRequest = null;
-            request.cancel();
-            attachmentFeedback(R.string.chat_location_unavailable);
-        };
-        typingHandler.postDelayed(timeout, 15_000);
+        boolean precise = hasLocationPermission(android.Manifest.permission.ACCESS_FINE_LOCATION);
         attachmentFeedback(R.string.chat_location_locating);
-        try {
-            androidx.core.location.LocationManagerCompat.getCurrentLocation(service, provider, request,
-                    androidx.core.content.ContextCompat.getMainExecutor(context), location -> {
-                        typingHandler.removeCallbacks(timeout);
-                        if (binding == null || locationRequest != request) return;
-                        locationRequest = null;
-                        if (location == null) attachmentFeedback(R.string.chat_location_unavailable);
-                        else new MaterialAlertDialogBuilder(requireContext())
-                                .setTitle(R.string.chat_location_confirm)
-                                .setMessage(String.format(java.util.Locale.ROOT, "%.5f, %.5f",
-                                        location.getLatitude(), location.getLongitude()))
-                                .setNegativeButton(android.R.string.cancel, null)
-                                .setPositiveButton(R.string.chat_send, (dialog, which) -> {
-                                    if (binding == null || !model.composerAvailable() || model.repository() == null) return;
-                                    String replyTo = model.replyToId();
-                                    model.repository().sendLocation(conversationId(), location, replyTo,
-                                            result -> attachmentQueued(replyTo, result, R.string.chat_location_unavailable));
-                                }).show();
-                    });
-        } catch (IllegalArgumentException | SecurityException unavailable) {
-            typingHandler.removeCallbacks(timeout);
-            timeout.run();
-        }
+        locationRequest = new ChatLocationLookup(requireContext(), precise, location -> {
+            locationRequest = null;
+            if (binding == null) return;
+            if (location == null) attachmentFeedback(R.string.chat_location_unavailable);
+            else confirmLocation(location);
+        });
+        locationRequest.start();
+    }
+
+    private void cancelLocationRequest() {
+        if (locationRequest == null) return;
+        locationRequest.cancel();
+        locationRequest = null;
+    }
+
+    private void confirmLocation(android.location.Location location) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.chat_location_confirm)
+                .setMessage(String.format(java.util.Locale.ROOT, "%.5f, %.5f",
+                        location.getLatitude(), location.getLongitude()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.chat_send, (dialog, which) -> {
+                    if (binding == null || !model.composerAvailable() || model.repository() == null) return;
+                    String replyTo = model.replyToId();
+                    model.repository().sendLocation(conversationId(), location, replyTo,
+                            result -> attachmentQueued(replyTo, result, R.string.chat_location_unavailable));
+                }).show();
     }
 
     private void chooseChatAttachment() {
@@ -238,7 +258,7 @@ public final class ChatFragment extends Fragment {
             case CAMERA -> takePhoto();
             case AUDIO -> microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO);
             case VIDEO -> videoPicker.launch(new String[]{"video/mp4"});
-            case LOCATION -> locationPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+            case LOCATION -> confirmLocationAccess();
         }
     }
 
@@ -1119,10 +1139,7 @@ public final class ChatFragment extends Fragment {
     }
 
     @Override public void onDestroyView() {
-        if (locationRequest != null) {
-            locationRequest.cancel();
-            locationRequest = null;
-        }
+        cancelLocationRequest();
         clearPresence();
         if (toolbar != null) {
             toolbar.getMenu().clear();

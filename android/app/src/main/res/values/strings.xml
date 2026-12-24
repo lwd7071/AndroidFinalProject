@@ -240,10 +240,12 @@
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
     <string name="chat_microphone_permission_denied">Allow microphone access to record a voice message.</string>
+    <string name="chat_location_precise">Precise</string>
+    <string name="chat_location_permission_prompt">Allow Convo to look up your location for this message? You can choose approximate or precise and review it before sending.</string>
     <string name="chat_location_permission_denied">Allow approximate location access to share your location.</string>
-    <string name="chat_location_unavailable">Could not get your location. Check location settings and try again.</string>
-    <string name="chat_location_locating">Getting your approximate location…</string>
-    <string name="chat_location_confirm">Send this approximate location?</string>
+    <string name="chat_location_unavailable">No current location yet. Try near a window or outdoors. You can also try Precise from the location prompt.</string>
+    <string name="chat_location_locating">Getting your location…</string>
+    <string name="chat_location_confirm">Send this location?</string>
     <string name="chat_camera_unavailable">Could not open the camera.</string>
     <string name="chat_recording_error">Could not start recording. Try again.</string>
     <string name="chat_recording_too_short">Record at least one second and try again.</string>

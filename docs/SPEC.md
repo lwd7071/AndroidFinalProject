@@ -345,9 +345,8 @@ Lưu tùy chọn riêng của từng user cho mỗi phòng chat (chỉ đọc t�
 
 ### 6.5 Vị trí & Bản đồ + Chức năng Sáng tạo
 - **Gửi vị trí hiện tại:**
-  - Xin `ACCESS_COARSE_LOCATION` khi người dùng chọn *"Vị trí"* trong menu đính kèm.
-  - Khi từ chối quyền, app báo trong Chat và người dùng vẫn có thể nhắn tin.
-  - Lấy tọa độ một lần bằng `LocationManagerCompat.getCurrentLocation`, ưu tiên provider fused nếu bật, nếu không dùng network. Hủy yêu cầu sau 15 giây hoặc khi rời màn. App hiện tọa độ để người dùng xác nhận trước khi gửi.
+  - Từ mục **Vị trí** trong menu đính kèm, người dùng có thể tiếp tục với quyền vị trí gần đúng hoặc chọn xin quyền vị trí chính xác. Khi từ chối quyền, app báo trong Chat và người dùng vẫn có thể nhắn tin.
+  - App lấy tọa độ qua Google Play Services và các nguồn định vị Android đang bật. GPS chỉ được dùng khi có quyền vị trí chính xác. App nhận kết quả mới trong vòng 15 giây tuổi và dừng tìm sau 30 giây với quyền gần đúng, 45 giây với quyền chính xác hoặc khi rời màn. App hiện tọa độ để người dùng xác nhận trước khi gửi.
 - **Xem vị trí (`LocationMapFragment`):**
   - Nhận `latitude`, `longitude` qua Safe Args.
   - Hiển thị bản đồ OpenFreeMap bằng MapLibre Native và đánh dấu tọa độ nhận được. Khi bản đồ chưa tải được, màn hình vẫn hiển thị tọa độ và nút mở ứng dụng Bản đồ.

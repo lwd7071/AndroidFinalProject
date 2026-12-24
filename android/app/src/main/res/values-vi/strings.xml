@@ -233,10 +233,12 @@
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
     <string name="chat_microphone_permission_denied">Cho phép dùng micrô để ghi âm tin nhắn.</string>
+    <string name="chat_location_precise">Chính xác</string>
+    <string name="chat_location_permission_prompt">Cho phép Convo lấy vị trí cho tin nhắn này? Bạn có thể chọn vị trí gần đúng hoặc chính xác và xem lại trước khi gửi.</string>
     <string name="chat_location_permission_denied">Cho phép truy cập vị trí gần đúng để chia sẻ vị trí.</string>
-    <string name="chat_location_unavailable">Không lấy được vị trí. Hãy kiểm tra cài đặt vị trí rồi thử lại.</string>
-    <string name="chat_location_locating">Đang lấy vị trí gần đúng…</string>
-    <string name="chat_location_confirm">Gửi vị trí gần đúng này?</string>
+    <string name="chat_location_unavailable">Chưa lấy được vị trí hiện tại. Hãy thử gần cửa sổ hoặc ngoài trời. Bạn cũng có thể chọn Chính xác trong hộp thoại vị trí.</string>
+    <string name="chat_location_locating">Đang lấy vị trí…</string>
+    <string name="chat_location_confirm">Gửi vị trí này?</string>
     <string name="chat_camera_unavailable">Không mở được máy ảnh.</string>
     <string name="chat_recording_error">Không ghi âm được. Hãy thử lại.</string>
     <string name="chat_recording_too_short">Hãy ghi âm ít nhất một giây rồi thử lại.</string>

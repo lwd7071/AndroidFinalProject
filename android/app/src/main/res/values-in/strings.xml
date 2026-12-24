@@ -231,10 +231,12 @@
     <string name="chat_mention_item">%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
     <string name="chat_microphone_permission_denied">Izinkan akses mikrofon untuk merekam pesan suara.</string>
+    <string name="chat_location_precise">Tepat</string>
+    <string name="chat_location_permission_prompt">Izinkan Convo mengambil lokasi untuk pesan ini? Pilih lokasi perkiraan atau tepat dan tinjau sebelum mengirim.</string>
     <string name="chat_location_permission_denied">Izinkan akses lokasi perkiraan untuk membagikan lokasi Anda.</string>
-    <string name="chat_location_unavailable">Tidak dapat mengetahui lokasi Anda. Periksa pengaturan lokasi dan coba lagi.</string>
-    <string name="chat_location_locating">Mendapatkan perkiraan lokasi Anda…</string>
-    <string name="chat_location_confirm">Kirim lokasi perkiraan ini?</string>
+    <string name="chat_location_unavailable">Lokasi saat ini belum tersedia. Coba di dekat jendela atau di luar ruangan. Anda juga dapat memilih Tepat pada dialog lokasi.</string>
+    <string name="chat_location_locating">Mendapatkan lokasi Anda…</string>
+    <string name="chat_location_confirm">Kirim lokasi ini?</string>
     <string name="chat_camera_unavailable">Tidak dapat membuka kamera.</string>
     <string name="chat_recording_error">Tidak dapat memulai perekaman. Coba lagi.</string>
     <string name="chat_recording_too_short">Rekam setidaknya satu detik dan coba lagi.</string>

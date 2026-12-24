@@ -231,10 +231,12 @@
     <string name="chat_mention_item">\@%1$s</string>
     <string name="chat_delivery_timestamp">%1$s  %2$s</string>
     <string name="chat_microphone_permission_denied">อนุญาตให้ไมโครโฟนบันทึกเสียงข้อความเสียงได้</string>
+    <string name="chat_location_precise">แม่นยำ</string>
+    <string name="chat_location_permission_prompt">อนุญาตให้ Convo ระบุตำแหน่งสำหรับข้อความนี้ไหม คุณเลือกตำแหน่งโดยประมาณหรือแม่นยำ และตรวจสอบก่อนส่งได้</string>
     <string name="chat_location_permission_denied">อนุญาตให้เข้าถึงตําแหน่งโดยประมาณ เพื่อแบ่งปันตําแหน่งของคุณ</string>
-    <string name="chat_location_unavailable">ไม่สามารถอ่านตําแหน่งของคุณได้ ตรวจสอบการตั้งค่าที่ตั้งแล้วลองใหม่อีกครั้ง</string>
-    <string name="chat_location_locating">การรู้สถานที่ประมาณของคุณ…</string>
-    <string name="chat_location_confirm">ส่งตําแหน่งประมาณนี้หรือไม่?</string>
+    <string name="chat_location_unavailable">ยังระบุตำแหน่งปัจจุบันไม่ได้ ลองใกล้หน้าต่างหรือกลางแจ้ง หรือเลือกแม่นยำในกล่องโต้ตอบตำแหน่ง</string>
+    <string name="chat_location_locating">กำลังระบุตำแหน่ง…</string>
+    <string name="chat_location_confirm">ส่งตำแหน่งนี้ไหม</string>
     <string name="chat_camera_unavailable">ไม่สามารถเปิดกล้องได้</string>
     <string name="chat_recording_error">ไม่สามารถเริ่มบันทึกได้ ลองอีกที</string>
     <string name="chat_recording_too_short">บันทึกอย่างน้อยหนึ่งวินาทีและลองอีกครั้ง</string>
